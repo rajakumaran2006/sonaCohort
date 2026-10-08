@@ -19,7 +19,7 @@ import { Card, CardContent, Modal, ModalHeader, ModalTitle, ModalBody, ModalFoot
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { BackButton } from '@/components/ui/BackButton'
 import ExamDetailSkeleton from '@/components/skeletons/ExamDetailSkeleton'
-import { ArrowLeft, Download, Search } from 'lucide-react'
+import { ArrowLeft, DownloadSimple, MagnifyingGlass } from '@phosphor-icons/react'
 import ExportButton from '@/components/ui/ExportButton'
 import FilterDropdown from '@/components/ui/FilterDropdown'
 import { useMemo, useEffect } from 'react'
@@ -629,11 +629,11 @@ function ExamDetailsContent() {
                   <div className="flex items-center gap-3 flex-wrap">
                     <div className="relative w-64">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Search className="h-4 w-4 text-gray-400" />
+                        <MagnifyingGlass className="h-4 w-4 text-gray-400" />
                       </div>
                       <input
                         type="text"
-                        placeholder="Search student..."
+                        placeholder="MagnifyingGlass student..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="block w-full pl-10 pr-3 py-2 bg-gray-50/50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
@@ -801,7 +801,7 @@ function ExamDetailsContent() {
                 onClick={() => handleExportToExcel('student-details')}
                 className="w-full justify-start"
               >
-                <Download className="h-4 w-4 mr-2" />
+                <DownloadSimple className="h-4 w-4 mr-2" />
                 Student Details
                 <span className="ml-2 text-xs text-gray-500">(Peer Tutor & Status)</span>
               </Button>
@@ -810,7 +810,7 @@ function ExamDetailsContent() {
                 onClick={() => handleExportToExcel('marks-details')}
                 className="w-full justify-start"
               >
-                <Download className="h-4 w-4 mr-2" />
+                <DownloadSimple className="h-4 w-4 mr-2" />
                 Marks Details
                 <span className="ml-2 text-xs text-gray-500">(Full marks table)</span>
               </Button>

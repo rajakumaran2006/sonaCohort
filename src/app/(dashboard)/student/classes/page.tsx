@@ -17,7 +17,7 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui'
-import { Search, BookOpen } from 'lucide-react'
+import { MagnifyingGlass, BookOpen } from '@phosphor-icons/react'
 import { format } from 'date-fns'
 import { AttendanceHistoryRecord } from '@/lib/services/attendanceService'
 
@@ -171,14 +171,14 @@ function StudentClassesContent() {
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
                 <div className="flex flex-wrap flex-1 gap-3 w-full">
 
-                  {/* Search */}
+                  {/* MagnifyingGlass */}
                   <div className="relative flex-1 min-w-[160px] max-w-sm">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Search className="h-4 w-4 text-gray-400" />
+                      <MagnifyingGlass className="h-4 w-4 text-gray-400" />
                     </div>
                     <input
                       type="text"
-                      placeholder="Search subjects or topics..."
+                      placeholder="MagnifyingGlass subjects or topics..."
                       value={searchTerm}
                       onChange={e => setSearchTerm(e.target.value)}
                       className="block w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-sm bg-gray-50 placeholder-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-gray-900 focus:border-gray-900 transition-all"

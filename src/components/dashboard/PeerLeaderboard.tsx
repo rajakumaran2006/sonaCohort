@@ -1,5 +1,5 @@
 import { Card } from '@/components/ui'
-import { Trophy } from 'lucide-react'
+import { Trophy } from '@phosphor-icons/react'
 
 interface LeaderboardData {
   id: string

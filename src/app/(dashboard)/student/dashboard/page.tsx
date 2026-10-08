@@ -14,7 +14,7 @@ import FeedbackSubmissionModal from '@/components/forms/feedback/FeedbackSubmiss
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import PageHeader from '@/components/layout/PageHeader'
 import { Button, EmptyState } from '@/components/ui'
-import { AlertCircle, CalendarDays, Clock, Video, BookOpen } from 'lucide-react'
+import { WarningCircle, CalendarDots, Clock, VideoCamera, BookOpen } from '@phosphor-icons/react'
 
 import { useStudentDepartment } from '@/lib/contexts/StudentDepartmentContext'
 
@@ -138,7 +138,7 @@ export default function StudentDashboard() {
     return (
       <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen bg-[#F8F9FA] flex items-center justify-center`}>
         <div className="text-center">
-          <AlertCircle className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+          <WarningCircle className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-gray-900 mb-4">Access Denied</h1>
           <p className="text-gray-600 mb-6 font-medium">You are not registered as a student in the system.</p>
           <Button onClick={() => router.push('/login')}>Sign Out</Button>
@@ -208,7 +208,7 @@ export default function StudentDashboard() {
                           </div>
                         ) : (
                           <div className="flex items-center gap-2 text-yellow-300/80">
-                            <AlertCircle className="w-4 h-4" />
+                            <WarningCircle className="w-4 h-4" />
                             <span className="text-xs font-bold uppercase">Not Assigned</span>
                           </div>
                         )}
@@ -352,7 +352,7 @@ export default function StudentDashboard() {
                 {/* Next Three Classes */}
                 <div className="bg-white rounded-[2rem] shadow-sm border border-gray-100 overflow-hidden">
                   <div className="px-6 pt-6 pb-4 border-b border-gray-50 flex items-center gap-2">
-                    <CalendarDays className="w-4 h-4 text-gray-400" />
+                    <CalendarDots className="w-4 h-4 text-gray-400" />
                     <div>
                       <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Upcoming</h3>
                       <span className="text-base font-black text-gray-900 uppercase tracking-tight">Next Classes</span>
@@ -426,7 +426,7 @@ export default function StudentDashboard() {
                                     } transition-colors`}
                                     onClick={e => e.stopPropagation()}
                                   >
-                                    <Video className="w-2.5 h-2.5" /> Join
+                                    <VideoCamera className="w-2.5 h-2.5" /> Join
                                   </a>
                                 )}
                               </div>

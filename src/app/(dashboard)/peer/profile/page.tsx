@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/lib/auth/AuthContext'
-import { Loader2 } from 'lucide-react'
+import { CircleNotch } from '@phosphor-icons/react'
 import { useRouter } from 'next/navigation'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
@@ -86,7 +86,7 @@ function PeerProfileContent() {
     return (
       <div className="min-h-screen bg-[#F8F9FA]">
         <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex items-center justify-center`}>
-          <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+          <CircleNotch className="w-8 h-8 animate-spin text-gray-400" />
         </div>
       </div>
     )

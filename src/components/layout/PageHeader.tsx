@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Menu, ArrowLeft } from 'lucide-react'
+import { List, ArrowLeft } from '@phosphor-icons/react'
 import { AnimatedRefreshButton } from '../ui/AnimatedRefreshButton'
 
 import { usePeerSidebar } from './PeerSidebarContext'
@@ -58,7 +58,7 @@ export default function PageHeader({
                 onClick={toggleSidebar}
                 className="lg:hidden p-2 rounded-md text-gray-700 hover:text-gray-900 hover:bg-gray-100 relative items-center justify-center flex -ml-2 mr-1"
               >
-                <Menu className="w-6 h-6" />
+                <List className="w-6 h-6" />
               </button>
             )}
             {onBack && (

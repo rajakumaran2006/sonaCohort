@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutGrid, BookOpen, User } from 'lucide-react'
+import { GridFour, BookOpen, User } from '@phosphor-icons/react'
 
 const navItems = [
-  { name: 'Dashboard', href: '/student/dashboard', Icon: LayoutGrid },
+  { name: 'Dashboard', href: '/student/dashboard', Icon: GridFour },
   { name: 'Classes', href: '/student/classes', Icon: BookOpen },
   { name: 'Profile', href: '/student/profile', Icon: User },
 ]

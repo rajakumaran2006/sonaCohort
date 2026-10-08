@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import * as XLSX from 'xlsx'
 import { StudentService, Student } from '@/lib/services/studentService'
-import { X, Upload, AlertCircle, CheckCircle, Download } from 'lucide-react'
+import { X, UploadSimple, WarningCircle, CheckCircle, DownloadSimple } from '@phosphor-icons/react'
 import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { createClient } from '@/lib/supabase/client'
@@ -418,7 +418,7 @@ export default function StudentImportModal({
                 </div>
               </div>
 
-              {/* Upload Section */}
+              {/* UploadSimple Section */}
               <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-blue-400 transition-colors">
                 <input
                   ref={fileInputRef}
@@ -427,7 +427,7 @@ export default function StudentImportModal({
                   onChange={handleFileUpload}
                   className="hidden"
                 />
-                <Upload className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                <UploadSimple className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                 <h4 className="text-lg font-semibold text-gray-900 mb-2">UPLOAD EXCEL FILE</h4>
                 <p className="text-sm text-gray-600 mb-4">Click to select or drag and drop</p>
                 <div className="flex gap-3 justify-center">
@@ -436,7 +436,7 @@ export default function StudentImportModal({
                     disabled={isProcessing}
                     className="px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50 flex items-center gap-2"
                   >
-                    <Download className="w-4 h-4" />
+                    <DownloadSimple className="w-4 h-4" />
                     {isProcessing ? 'EXPORT TEMPLATE' : 'EXPORT TEMPLATE'}
                   </button>
                   <button
@@ -481,7 +481,7 @@ export default function StudentImportModal({
                 
                 {hasMissing && (
                   <div className="mt-3 flex items-start gap-2 bg-red-50 border border-red-200 rounded-lg p-3">
-                    <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
+                    <WarningCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
                     <div className="text-xs text-red-800">
                       <strong>{processedData.filter(p => p.status === 'missing').length} STUDENT(S) NOT FOUND</strong>
                       {' '}IN THE SYSTEM OR MICROSOFT.
@@ -521,12 +521,12 @@ export default function StudentImportModal({
                           <td className="px-6 py-4 whitespace-nowrap">
                             {s.status === 'allocated' ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-200">
-                                <AlertCircle className="w-3 h-3 mr-1" />
+                                <WarningCircle className="w-3 h-3 mr-1" />
                                 ALLOCATED
                               </span>
                             ) : s.status === 'missing' ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 border border-red-200">
-                                <AlertCircle className="w-3 h-3 mr-1" />
+                                <WarningCircle className="w-3 h-3 mr-1" />
                                 NOT FOUND IN MICROSOFT
                               </span>
                             ) : s.foundIn === 'microsoft' ? (

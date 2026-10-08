@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Shield, GraduationCap, Users, User, Check, Loader2, LogOut } from 'lucide-react'
+import { Shield, GraduationCap, Users, User, Check, CircleNotch, SignOut } from '@phosphor-icons/react'
 
 type UserRole = 'admin' | 'faculty' | 'peer' | 'student'
 
@@ -87,7 +87,7 @@ export default function RoleSelectionModal({ roles, onSelect, onSwitchAccount, i
                       : 'bg-gray-100 text-gray-500 group-hover:bg-green-100 group-hover:text-green-600'
                   }`}>
                     {isSelected && isTransitioning ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <CircleNotch className="w-5 h-5 animate-spin" />
                     ) : (
                       <Icon className="w-5 h-5" />
                     )}
@@ -116,7 +116,7 @@ export default function RoleSelectionModal({ roles, onSelect, onSwitchAccount, i
               disabled={isTransitioning}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold text-gray-400 hover:text-green-600 uppercase tracking-widest rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
             >
-              <LogOut className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+              <SignOut className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
               Use Different Account
             </button>
           </div>

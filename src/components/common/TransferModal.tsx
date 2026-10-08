@@ -5,7 +5,7 @@ import Modal, { ModalHeader, ModalTitle, ModalBody, ModalFooter } from '@/compon
 import { ClassService } from '@/lib/services/classService'
 import { StudentService } from '@/lib/services/studentService'
 import { peertutorservice as PeerTutorService } from '@/lib/services/peerTutorService'
-import { AlertCircle, CheckCircle, XCircle, Loader2, Users } from 'lucide-react'
+import { WarningCircle, CheckCircle, XCircle, CircleNotch, Users } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
 interface ItemToTransfer {
@@ -205,7 +205,7 @@ export default function TransferModal({
               </div>
             ) : invalidItems.length > 0 && (
               <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                <WarningCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
                 <div className="text-sm text-amber-800">
                   <p className="font-semibold">PARTIAL TRANSFER</p>
                 </div>
@@ -263,7 +263,7 @@ export default function TransferModal({
                     </label>
                     {loading ? (
                       <div className="flex items-center text-sm text-gray-500 h-10 bg-white px-3 rounded-lg border border-gray-200">
-                        <Loader2 className="w-4 h-4 animate-spin mr-2 text-blue-500" />
+                        <CircleNotch className="w-4 h-4 animate-spin mr-2 text-blue-500" />
                         Loading sections...
                       </div>
                     ) : availableSections.length === 0 ? (
@@ -300,7 +300,7 @@ export default function TransferModal({
                 {/* Validation Feedback */}
                 {validating && selectedSection && (
                   <div className="mt-3 flex items-center text-sm text-blue-600 animate-pulse">
-                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    <CircleNotch className="w-4 h-4 animate-spin mr-2" />
                     Checking availability in Section {selectedSection}...
                   </div>
                 )}
@@ -325,7 +325,7 @@ export default function TransferModal({
 
             {error && (
               <div className="flex items-center p-4 text-sm text-red-800 rounded-xl bg-red-50 border border-red-100">
-                <AlertCircle className="w-4 h-4 mr-2 flex-shrink-0" />
+                <WarningCircle className="w-4 h-4 mr-2 flex-shrink-0" />
                 {error}
               </div>
             )}
@@ -354,12 +354,12 @@ export default function TransferModal({
           >
             {confirming ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <CircleNotch className="w-4 h-4 animate-spin" />
                 <span>Transferring...</span>
               </>
             ) : validating ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <CircleNotch className="w-4 h-4 animate-spin" />
                 <span>Validating...</span>
               </>
             ) : (

@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { FacultyService } from '@/lib/services/facultyService'
 import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
 import RoleSelectionModal from '@/components/auth/RoleSelectionModal'
-import { Loader2 } from 'lucide-react'
+import { CircleNotch } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
 type UserRole = 'admin' | 'faculty' | 'peer' | 'student'
@@ -114,7 +114,7 @@ function SelectRoleContent() {
       <div className="min-h-screen flex items-center justify-center bg-white">
         <div className="relative">
           <div className="absolute inset-0 bg-green-500/20 blur-xl rounded-full animate-pulse"></div>
-          <Loader2 className="relative z-10 w-10 h-10 animate-spin text-green-600" />
+          <CircleNotch className="relative z-10 w-10 h-10 animate-spin text-green-600" />
         </div>
       </div>
     )
@@ -144,7 +144,7 @@ export default function SelectRolePage() {
       <div className="min-h-screen flex items-center justify-center bg-white">
         <div className="relative">
           <div className="absolute inset-0 bg-green-500/20 blur-xl rounded-full animate-pulse"></div>
-          <Loader2 className="relative z-10 w-10 h-10 animate-spin text-green-600" />
+          <CircleNotch className="relative z-10 w-10 h-10 animate-spin text-green-600" />
         </div>
       </div>
     }>

@@ -17,11 +17,7 @@ import ClassDetailsModal from '@/components/features/classes/ClassDetailsModal'
 import { Class } from '@/lib/services/classService'
 import { ScheduledClassService } from '@/lib/services/scheduledClassService'
 import { Card } from '@/components/ui'
-import { 
-  ChevronRight,
-  MoreHorizontal,
-  CheckCircle,
-} from 'lucide-react'
+import { CaretRight, DotsThree, CheckCircle } from '@phosphor-icons/react'
 import { peertutors } from '@/lib/services/peerTutorService'
 import { AdditionalClassService } from '@/lib/services/additionalClassService'
 import AdditionalClassModal from '@/components/forms/modals/AdditionalClassModal'
@@ -387,7 +383,7 @@ function PeerDashboardContent() {
                                   ? 'bg-purple-50 text-purple-700 group-hover:bg-purple-600 group-hover:text-white' 
                                   : 'bg-gray-50 text-gray-900 group-hover:bg-gray-900 group-hover:text-white'
                               }`}>
-                                {cl.type === 'scheduled' ? 'Launch' : 'View'} <ChevronRight size={12} />
+                                {cl.type === 'scheduled' ? 'Launch' : 'View'} <CaretRight size={12} />
                               </div>
                             </div>
                           ))
@@ -488,7 +484,7 @@ function PeerDashboardContent() {
                                    </div>
                                    
                                    <div className="hidden sm:block">
-                                      <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-gray-600 transition-colors" />
+                                      <CaretRight className="w-4 h-4 text-gray-300 group-hover:text-gray-600 transition-colors" />
                                    </div>
                                 </div>
                              </div>
@@ -571,7 +567,7 @@ function PeerDashboardContent() {
                                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
                              )}
                           </div>
-                          <MoreHorizontal className="w-5 h-5 text-gray-300" />
+                          <DotsThree className="w-5 h-5 text-gray-300" />
                        </div>
                        
                        <div className="space-y-3">
@@ -615,7 +611,7 @@ function PeerDashboardContent() {
                                          }}
                                          className="text-[9px] font-black text-purple-600 hover:text-purple-700 uppercase tracking-widest flex items-center gap-1 group/btn"
                                       >
-                                         View <ChevronRight size={10} className="group-hover/btn:translate-x-0.5 transition-transform" />
+                                         View <CaretRight size={10} className="group-hover/btn:translate-x-0.5 transition-transform" />
                                       </button>
                                    )}
                                 </div>

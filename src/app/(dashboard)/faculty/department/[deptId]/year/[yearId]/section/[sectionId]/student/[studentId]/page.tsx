@@ -9,7 +9,7 @@ import { AttendanceService, AttendanceHistoryRecord } from '@/lib/services/atten
 import { StudentService, Student } from '@/lib/services/studentService'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { TableSkeleton } from '@/components/ui/TableSkeleton'
-import { ExternalLink, Check, X, Image as ImageIcon } from 'lucide-react'
+import { ArrowSquareOut, Check, X, Image as ImageIcon } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
 export default function StudentClassesPage() {
@@ -205,7 +205,7 @@ export default function StudentClassesPage() {
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50 px-2 py-1 rounded"
                                   >
-                                    <ExternalLink className="w-3.5 h-3.5" /> Class Link
+                                    <ArrowSquareOut className="w-3.5 h-3.5" /> Class Link
                                   </a>
                                 )}
                                 {record.scheduled_classes?.image_link && (
@@ -296,11 +296,11 @@ export default function StudentClassesPage() {
                                       className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded transition-colors"
                                       title="Open Class Link"
                                     >
-                                      <ExternalLink className="w-4 h-4" />
+                                      <ArrowSquareOut className="w-4 h-4" />
                                     </a>
                                   ) : (
                                     <span className="p-1.5 text-gray-300">
-                                      <ExternalLink className="w-4 h-4" />
+                                      <ArrowSquareOut className="w-4 h-4" />
                                     </span>
                                   )}
                                   {record.scheduled_classes?.image_link ? (

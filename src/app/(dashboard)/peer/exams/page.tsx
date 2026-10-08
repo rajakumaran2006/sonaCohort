@@ -16,11 +16,7 @@ import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
 import type { Exam } from '@/lib/services/examService'
 
-import { 
-  FileText,
-  CheckCircle,
-  Clock
-} from 'lucide-react'
+import { FileText, CheckCircle, Clock } from '@phosphor-icons/react'
 
 export default function PeerExamsPage() {
   return (

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import Modal, { ModalHeader, ModalTitle, ModalDescription, ModalBody, ModalFooter } from '@/components/ui/Modal'
-import { RotateCcw, Save } from 'lucide-react'
+import { ArrowCounterClockwise, FloppyDisk } from '@phosphor-icons/react'
 import { LeaderboardScoringConfig, LeaderboardConfigService, ExamConfigItem } from '@/lib/services/leaderboardConfigService'
 import { ExamService, Exam } from '@/lib/services/examService'
 
@@ -417,7 +417,7 @@ export default function LeaderboardScoringModal({
           onClick={handleReset}
           className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-xl transition-colors mr-auto"
         >
-          <RotateCcw className="w-4 h-4" />
+          <ArrowCounterClockwise className="w-4 h-4" />
           Reset
         </button>
         <button
@@ -435,8 +435,8 @@ export default function LeaderboardScoringModal({
               : 'bg-gray-200 text-gray-400 cursor-not-allowed'
           }`}
         >
-          <Save className="w-4 h-4" />
-          {saving ? 'Saving...' : 'Save Rules'}
+          <FloppyDisk className="w-4 h-4" />
+          {saving ? 'Saving...' : 'FloppyDisk Rules'}
         </button>
       </ModalFooter>
     </Modal>

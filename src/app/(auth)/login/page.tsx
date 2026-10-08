@@ -4,7 +4,7 @@ import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import { useAuth } from '@/lib/auth/AuthContext'
-import { ChevronRight, AlertCircle, Loader2, KeyRound, User as UserIcon, Eye, EyeOff } from 'lucide-react'
+import { CaretRight, WarningCircle, CircleNotch, Key, User as UserIcon, Eye, EyeSlash } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 import PixelBlast from '@/components/ui/PixelBlast'
 
@@ -178,7 +178,7 @@ function LoginPageContent() {
           {/* Error Message */}
           {errorMessage && (
             <div className="mb-6 p-4 bg-black backdrop-blur-md border border-red-500/50 rounded-2xl flex items-center gap-3 animate-in slide-in-from-top-2 fade-in relative overflow-hidden">
-              <AlertCircle className="h-5 w-5 text-red-400 flex-shrink-0" />
+              <WarningCircle className="h-5 w-5 text-red-400 flex-shrink-0" />
               <p className="text-xs font-bold text-white">{errorMessage}</p>
             </div>
           )}
@@ -202,7 +202,7 @@ function LoginPageContent() {
               >
                 <span className="relative z-10 flex items-center justify-center gap-2">
                   Continue to Dashboard
-                  <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  <CaretRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                 </span>
               </button>
 
@@ -235,7 +235,7 @@ function LoginPageContent() {
 
                 <div className="space-y-1">
                   <div className="relative flex items-center">
-                    <KeyRound className="absolute left-4 w-5 h-5 text-white/40" />
+                    <Key className="absolute left-4 w-5 h-5 text-white/40" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       placeholder="Password"
@@ -249,7 +249,7 @@ function LoginPageContent() {
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-4 text-white/40 hover:text-white transition-colors"
                     >
-                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      {showPassword ? <EyeSlash className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                     </button>
                   </div>
                 </div>
@@ -262,7 +262,7 @@ function LoginPageContent() {
 
                   <span className="relative z-10 flex items-center justify-center gap-2 text-black font-black tracking-wide">
                     {isLoading ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <CircleNotch className="w-5 h-5 animate-spin" />
                     ) : (
                       'Sign In'
                     )}
@@ -321,7 +321,7 @@ export default function LoginPage() {
   return (
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center bg-black">
-        <Loader2 className="w-8 h-8 animate-spin text-[#B19EEF]" />
+        <CircleNotch className="w-8 h-8 animate-spin text-[#B19EEF]" />
       </div>
     }>
       <LoginPageContent />

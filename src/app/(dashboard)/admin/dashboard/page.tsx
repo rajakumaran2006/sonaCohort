@@ -15,7 +15,7 @@ import { Department } from '@/lib/types'
 import { Button, EmptyState, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui'
 import { AdminDashboardSkeleton } from '@/components/skeletons/AdminDashboardSkeleton'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
-import { Plus, Pencil, Trash2, Building2, Users, GraduationCap, User } from 'lucide-react'
+import { Plus, PencilSimple, Trash, Buildings, Users, GraduationCap, User } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
 export default function AdminDashboardPage() {
@@ -177,7 +177,7 @@ function AdminDashboardContent() {
                    <div className="flex justify-between items-start mb-6">
                       <div className="text-[10px] text-gray-400 uppercase font-black tracking-[0.15em]">Total Departments</div>
                       <div className="p-1.5 bg-gray-50 rounded-lg">
-                         <Building2 className="w-3.5 h-3.5 text-gray-400" />
+                         <Buildings className="w-3.5 h-3.5 text-gray-400" />
                       </div>
                    </div>
                    <div className="text-4xl font-black text-gray-900 mb-6 tracking-tight">{totalDepartments}</div>
@@ -299,14 +299,14 @@ function AdminDashboardContent() {
                                     className="p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all duration-200"
                                     title="Edit Department / Incharge"
                                   >
-                                    <Pencil className="w-4 h-4" />
+                                    <PencilSimple className="w-4 h-4" />
                                   </button>
                                   <button
                                     onClick={() => handleDeleteClick(department)}
                                     className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200"
                                     title="Delete Department"
                                   >
-                                    <Trash2 className="w-4 h-4" />
+                                    <Trash className="w-4 h-4" />
                                   </button>
                                 </div>
                               </TableCell>

@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { RotateCw } from 'lucide-react'
+import { ArrowClockwise } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils/index'
 
 interface AnimatedRefreshButtonProps {
@@ -59,7 +59,7 @@ export const AnimatedRefreshButton: React.FC<AnimatedRefreshButtonProps> = ({
            <div className="absolute inset-[2px] bg-white rounded-full z-0" />
         </div>
 
-        <RotateCw 
+        <ArrowClockwise 
           className={cn(
             "w-5 h-5 relative z-10 transition-all text-gray-700",
             isRefreshing ? "animate-spin text-blue-600" : "group-hover:text-blue-500"

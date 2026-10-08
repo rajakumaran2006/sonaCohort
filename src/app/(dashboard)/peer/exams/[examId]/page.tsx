@@ -26,7 +26,7 @@ import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
 import { Button } from '@/components/ui'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui'
-import { ArrowLeft, Edit, Save, X, Plus, Filter, Calendar, Users, Activity, ChevronLeft, Search } from 'lucide-react'
+import { ArrowLeft, NotePencil, FloppyDisk, X, Plus, Funnel, Calendar, Users, Pulse, CaretLeft, MagnifyingGlass } from '@phosphor-icons/react'
 import ExportButton from '@/components/ui/ExportButton'
 import * as XLSX from 'xlsx'
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from '@/components/ui'
@@ -569,7 +569,7 @@ function PeerExamDetailsContent() {
             className="hidden sm:flex"
             onClick={() => router.push('/peer/exams')}
           >
-            <ChevronLeft className="h-4 w-4 mr-2" />
+            <CaretLeft className="h-4 w-4 mr-2" />
             Back to Exams
           </Button>
         </PageHeader>
@@ -623,7 +623,7 @@ function PeerExamDetailsContent() {
                     <div className="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide">
                       Max Marks
                     </div>
-                    <Activity className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400" />
+                    <Pulse className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400" />
                   </div>
                   <div className="text-xl sm:text-3xl font-bold text-gray-900">
                     {exam.max_marks || 100}
@@ -647,7 +647,7 @@ function PeerExamDetailsContent() {
                      </div>
 
                      <div className="flex flex-wrap gap-2 justify-start sm:justify-end">
-                        {/* Sort Filter */}
+                        {/* Sort Funnel */}
                         <div className="relative" ref={filterRef}>
                            <button
                               onClick={() => setShowFilterDropdown(!showFilterDropdown)}
@@ -655,7 +655,7 @@ function PeerExamDetailsContent() {
                                  sortBy !== 'name' ? 'text-blue-600 border-blue-200 bg-blue-50' : 'text-gray-600'
                               }`}
                            >
-                              <Filter className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                              <Funnel className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                               <span>Sort</span>
                            </button>
 
@@ -694,9 +694,9 @@ function PeerExamDetailsContent() {
                               onClick={() => setIsEditing(true)}
                               className="px-2.5 sm:px-3 py-1.5 sm:py-2 bg-black text-white rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider hover:bg-gray-800 transition-all flex items-center gap-1.5 sm:gap-2"
                            >
-                              <Edit className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                              <span className="hidden xs:inline">Edit Marks</span>
-                              <span className="xs:hidden">Edit</span>
+                              <NotePencil className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                              <span className="hidden xs:inline">NotePencil Marks</span>
+                              <span className="xs:hidden">NotePencil</span>
                            </button>
                         ) : (
                            <>
@@ -713,9 +713,9 @@ function PeerExamDetailsContent() {
                                  disabled={isSaving}
                                  className="px-2.5 sm:px-3 py-1.5 sm:py-2 bg-black text-white rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider hover:bg-gray-800 transition-all flex items-center gap-1.5 sm:gap-2"
                               >
-                                 <Save className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                                 <span className="hidden sm:inline">{isSaving ? 'Saving...' : 'Save'}</span>
-                                 <span className="sm:hidden">{isSaving ? '...' : 'Save'}</span>
+                                 <FloppyDisk className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                                 <span className="hidden sm:inline">{isSaving ? 'Saving...' : 'FloppyDisk'}</span>
+                                 <span className="sm:hidden">{isSaving ? '...' : 'FloppyDisk'}</span>
                               </button>
                            </>
                         )}
@@ -798,7 +798,7 @@ function PeerExamDetailsContent() {
                  ) : (
                    <div className="text-center py-12 px-4">
                      <div className="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                       <Search className="w-5 h-5 text-gray-400" />
+                       <MagnifyingGlass className="w-5 h-5 text-gray-400" />
                      </div>
                      <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-1">No Data Found</h3>
                      <p className="text-[10px] text-gray-500">
@@ -875,7 +875,7 @@ function PeerExamDetailsContent() {
                  ) : (
                    <div className="text-center py-12">
                      <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                       <Search className="w-6 h-6 text-gray-400" />
+                       <MagnifyingGlass className="w-6 h-6 text-gray-400" />
                      </div>
                      <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-1">No Data Found</h3>
                      <p className="text-xs text-gray-500">

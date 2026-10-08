@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useRef, useEffect } from 'react'
-import { Bell, Check, Info, FileText } from 'lucide-react'
+import { Bell, Check, Info, FileText } from '@phosphor-icons/react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 export interface Notification {

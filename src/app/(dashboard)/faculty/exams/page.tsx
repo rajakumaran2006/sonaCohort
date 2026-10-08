@@ -21,7 +21,7 @@ import { Button } from '@/components/ui'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui'
 import CreateExamModal from '@/components/forms/modals/CreateExamModal'
 import DeleteConfirmationModal from '@/components/forms/modals/DeleteConfirmationModal'
-import { FileText, Plus, Trash2 } from 'lucide-react'
+import { FileText, Plus, Trash } from '@phosphor-icons/react'
 import ExportButton from '@/components/ui/ExportButton'
 import * as XLSX from 'xlsx'
 import { calculatepeertutorsAscendScore } from '@/lib/utils/ascendScore'
@@ -582,7 +582,7 @@ function FacultyExamsContent() {
                                 className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center group"
                                 title="Delete Mode"
                               >
-                                <Trash2 className="w-5 h-5 transition-transform group-hover:scale-110" />
+                                <Trash className="w-5 h-5 transition-transform group-hover:scale-110" />
                               </button>
                             )}
 

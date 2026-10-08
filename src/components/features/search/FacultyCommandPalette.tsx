@@ -3,25 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import {
-  Users,
-  GraduationCap,
-  FileText,
-  BarChart3,
-  User,
-  LayoutGrid,
-  ArrowRight,
-  ClipboardList,
-  CreditCard,
-  MessageSquare,
-  Settings,
-  Mail,
-  Building2,
-  Trophy,
-  Clock,
-  LinkIcon,
-  BookOpen
-} from 'lucide-react'
+import { Users, GraduationCap, FileText, ChartBar, User, GridFour, ArrowRight, ClipboardText, CreditCard, ChatText, Gear, Envelope, Buildings, Trophy, Clock, Link, BookOpen } from '@phosphor-icons/react'
 import { SearchIcon } from '@/components/icons/SearchIcon'
 import Modal from '@/components/ui/Modal'
 import { StudentService } from '@/lib/services/studentService'
@@ -117,24 +99,24 @@ export default function FacultyCommandPalette() {
   // Define Static Navigation Pages — all routes with proper hierarchy
   const staticPages = useMemo<SearchResult[]>(() => [
     // ── Main Navigation ──
-    { id: 'nav-dashboard', title: 'Dashboard', subtitle: 'Overview & Statistics', type: 'page', href: '/faculty/dashboard', icon: LayoutGrid, category: 'Navigation' },
+    { id: 'nav-dashboard', title: 'Dashboard', subtitle: 'Overview & Statistics', type: 'page', href: '/faculty/dashboard', icon: GridFour, category: 'Navigation' },
     { id: 'nav-students', title: 'Students', subtitle: 'Manage Students', type: 'page', href: '/faculty/peer-tutor?tab=students', icon: Users, category: 'Navigation' },
     { id: 'nav-peer-tutors', title: 'Peer Tutors', subtitle: 'Manage Peer Tutors', type: 'page', href: '/faculty/peer-tutor?tab=tutors', icon: Users, category: 'Navigation' },
     { id: 'nav-classes', title: 'Classes', subtitle: 'Class Schedules', type: 'page', href: '/faculty/classes', icon: GraduationCap, category: 'Navigation' },
-    { id: 'nav-attendance', title: 'Attendance', subtitle: 'Track Attendance', type: 'page', href: '/faculty/attendance', icon: ClipboardList, category: 'Navigation' },
+    { id: 'nav-attendance', title: 'Attendance', subtitle: 'Track Attendance', type: 'page', href: '/faculty/attendance', icon: ClipboardText, category: 'Navigation' },
     { id: 'nav-exams', title: 'Exams', subtitle: 'Manage Exams', type: 'page', href: '/faculty/exams', icon: FileText, category: 'Navigation' },
-    { id: 'nav-analytics', title: 'Analytics', subtitle: 'Performance Insights', type: 'page', href: '/faculty/analytics', icon: BarChart3, category: 'Navigation' },
+    { id: 'nav-analytics', title: 'Analytics', subtitle: 'Performance Insights', type: 'page', href: '/faculty/analytics', icon: ChartBar, category: 'Navigation' },
     { id: 'nav-manage-faculty', title: 'Manage Faculty', subtitle: 'Faculty Members', type: 'page', href: '/faculty/manage-faculty', icon: User, category: 'Navigation' },
-    { id: 'nav-settings', title: 'Settings', subtitle: 'Profile & Configuration', type: 'page', href: '/faculty/settings', icon: Settings, category: 'Navigation' },
+    { id: 'nav-settings', title: 'Gear', subtitle: 'Profile & Configuration', type: 'page', href: '/faculty/settings', icon: Gear, category: 'Navigation' },
 
     // ── Student Management Tabs ──
-    { id: 'tab-feedback', title: 'Feedback', subtitle: 'Students → Feedback Tab', type: 'page', href: '/faculty/peer-tutor?tab=feedback', icon: MessageSquare, category: 'Student Management' },
+    { id: 'tab-feedback', title: 'Feedback', subtitle: 'Students → Feedback Tab', type: 'page', href: '/faculty/peer-tutor?tab=feedback', icon: ChatText, category: 'Student Management' },
     { id: 'tab-renumeration', title: 'Remuneration', subtitle: 'Students → Remuneration Tab', type: 'page', href: '/faculty/peer-tutor?tab=renumeration', icon: CreditCard, category: 'Student Management' },
     { id: 'tab-leaderboard', title: 'Leaderboard', subtitle: 'Students → Leaderboard Tab', type: 'page', href: '/faculty/peer-tutor?tab=leaderboard', icon: Trophy, category: 'Student Management' },
 
     // ── Department Navigation ──
     ...(department?.name ? [
-      { id: 'nav-dept', title: department.name, subtitle: 'Department Overview', type: 'page' as const, href: `/faculty/department/${department.name}`, icon: Building2, category: 'Department' },
+      { id: 'nav-dept', title: department.name, subtitle: 'Department Overview', type: 'page' as const, href: `/faculty/department/${department.name}`, icon: Buildings, category: 'Department' },
       // Year pages
       { id: 'nav-dept-year-2', title: '2nd Year', subtitle: `${department.name} → 2nd Year`, type: 'page' as const, href: `/faculty/department/${department.name}/year/2`, icon: BookOpen, category: 'Department' },
       { id: 'nav-dept-year-3', title: '3rd Year', subtitle: `${department.name} → 3rd Year`, type: 'page' as const, href: `/faculty/department/${department.name}/year/3`, icon: BookOpen, category: 'Department' },
@@ -153,13 +135,13 @@ export default function FacultyCommandPalette() {
       ))
     ] : []),
 
-    // ── Settings & Mail ──
-    { id: 'settings-send-mail', title: 'Send Mail', subtitle: 'Settings → Compose & Send Email', type: 'page', href: '/faculty/settings?tab=send_mail', icon: Mail, category: 'Settings & Mail' },
-    { id: 'settings-daily-reminder', title: 'Daily Reminder', subtitle: 'Settings → Email Automation', type: 'page', href: '/faculty/settings?tab=daily', icon: Clock, category: 'Settings & Mail' },
-    { id: 'settings-class-config', title: 'Class Configuration', subtitle: 'Settings → Mandatory Class Link', type: 'page', href: '/faculty/settings', icon: LinkIcon, category: 'Settings & Mail' },
+    // ── Gear & Envelope ──
+    { id: 'settings-send-mail', title: 'Send Envelope', subtitle: 'Gear → Compose & Send Email', type: 'page', href: '/faculty/settings?tab=send_mail', icon: Envelope, category: 'Gear & Envelope' },
+    { id: 'settings-daily-reminder', title: 'Daily Reminder', subtitle: 'Gear → Email Automation', type: 'page', href: '/faculty/settings?tab=daily', icon: Clock, category: 'Gear & Envelope' },
+    { id: 'settings-class-config', title: 'Class Configuration', subtitle: 'Gear → Mandatory Class Link', type: 'page', href: '/faculty/settings', icon: Link, category: 'Gear & Envelope' },
 
     // ── Reports & Analytics ──
-    { id: 'nav-feedback-analytics', title: 'Feedback Analytics', subtitle: 'Detailed Feedback Reports', type: 'page', href: '/faculty/feedback-analytics', icon: BarChart3, category: 'Reports & Analytics' },
+    { id: 'nav-feedback-analytics', title: 'Feedback Analytics', subtitle: 'Detailed Feedback Reports', type: 'page', href: '/faculty/feedback-analytics', icon: ChartBar, category: 'Reports & Analytics' },
     { id: 'nav-renumeration-page', title: 'Remuneration Page', subtitle: 'Payment & Compensation', type: 'page', href: '/faculty/renumeration', icon: CreditCard, category: 'Reports & Analytics' },
   ], [department?.name])
 

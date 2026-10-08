@@ -11,14 +11,7 @@ import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
 import Table, { TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
-import { 
-  ArrowLeft, 
-  XCircle, 
-  Percent, 
-  Calendar,
-  Clock,
-  User
-} from 'lucide-react'
+import { ArrowLeft, XCircle, Percent, Calendar, Clock, User } from '@phosphor-icons/react'
 import ExportButton from '@/components/ui/ExportButton'
 import { logger } from '@/lib/logger'
 

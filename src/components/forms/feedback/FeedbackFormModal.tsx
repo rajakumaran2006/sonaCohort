@@ -4,17 +4,7 @@ import { useState, useEffect } from 'react'
 import { FeedbackService, FeedbackForm } from '@/lib/services/feedbackService'
 import { FormEditStrategy } from '@/lib/services/feedbackVersioningService'
 import StarRating from '@/components/ui/StarRating'
-import { 
-  X, 
-  Plus, 
-  Trash2, 
-  AlertCircle, 
-  Check, 
-  Loader2, 
-  MessageSquare, 
-  Settings,
-  AlertTriangle
-} from 'lucide-react'
+import { X, Plus, Trash, WarningCircle, Check, CircleNotch, ChatText, Gear, Warning } from '@phosphor-icons/react'
 
 import { logger } from '@/lib/logger'
 import { cn } from '@/lib/utils'
@@ -246,7 +236,7 @@ export default function FeedbackFormModal({
           <div className="space-y-6">
              <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
                 <div className="flex items-center gap-2 mb-2">
-                   <Settings className="w-4 h-4 text-gray-400" />
+                   <Gear className="w-4 h-4 text-gray-400" />
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Base Information</h4>
                 </div>
                 
@@ -267,7 +257,7 @@ export default function FeedbackFormModal({
                     />
                     {errors.formName && (
                       <p className="mt-1.5 text-xs font-medium text-red-500 ml-1 flex items-center gap-1">
-                        <AlertCircle className="w-3 h-3" /> {errors.formName}
+                        <WarningCircle className="w-3 h-3" /> {errors.formName}
                       </p>
                     )}
                   </div>
@@ -318,7 +308,7 @@ export default function FeedbackFormModal({
           <div className="space-y-4">
             <div className="flex items-center justify-between mb-2">
                <div className="flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-gray-400" />
+                  <ChatText className="w-4 h-4 text-gray-400" />
                   <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Questions ({questions.length})</h4>
                </div>
                <button
@@ -332,7 +322,7 @@ export default function FeedbackFormModal({
 
             {errors.questions && (
               <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-red-600 text-xs font-medium flex items-center gap-2">
-                <AlertCircle className="w-4 h-4" /> {errors.questions}
+                <WarningCircle className="w-4 h-4" /> {errors.questions}
               </div>
             )}
 
@@ -361,7 +351,7 @@ export default function FeedbackFormModal({
                       className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
                       title="Remove Question"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash className="w-4 h-4" />
                     </button>
                   </div>
 
@@ -383,7 +373,7 @@ export default function FeedbackFormModal({
                        />
                        {errors[`question_${questionIndex}`] && (
                          <p className="mt-1 text-[10px] font-medium text-red-500 flex items-center gap-1 ml-1">
-                           <AlertCircle className="w-2.5 h-2.5" /> {errors[`question_${questionIndex}`]}
+                           <WarningCircle className="w-2.5 h-2.5" /> {errors[`question_${questionIndex}`]}
                          </p>
                        )}
                     </div>
@@ -407,7 +397,7 @@ export default function FeedbackFormModal({
               {questions.length === 0 && (
                 <div className="bg-white border-2 border-dashed border-gray-200 rounded-2xl p-12 text-center">
                    <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <MessageSquare className="w-8 h-8 text-gray-300" />
+                      <ChatText className="w-8 h-8 text-gray-300" />
                    </div>
                    <p className="text-gray-900 font-bold uppercase tracking-tight">No Questions Added</p>
                    <p className="text-xs text-gray-400 mt-1">
@@ -450,7 +440,7 @@ export default function FeedbackFormModal({
                 disabled={loading}
                 className="px-8 py-2.5 text-sm font-bold text-white bg-gray-900 hover:bg-black disabled:bg-gray-300 disabled:cursor-not-allowed rounded-xl shadow-lg shadow-gray-200 transition-all duration-200 flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 uppercase"
               >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : editingForm ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {loading ? <CircleNotch className="w-4 h-4 animate-spin" /> : editingForm ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 {loading ? 'SAVING...' : editingForm ? 'UPDATE VERSION' : 'CREATE FORM'}
               </button>
             </div>
@@ -463,7 +453,7 @@ export default function FeedbackFormModal({
         <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-[60] flex items-center justify-center p-4 animate-in fade-in duration-300">
           <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100 p-8 text-center animate-in zoom-in-95 duration-200">
             <div className="w-20 h-20 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-6">
-              <AlertTriangle className="w-10 h-10 text-amber-500" />
+              <Warning className="w-10 h-10 text-amber-500" />
             </div>
             
             <h3 className="text-xl font-bold text-gray-900 uppercase tracking-tight mb-2">
@@ -479,7 +469,7 @@ export default function FeedbackFormModal({
             {editStrategy.warnings.length > 0 && (
               <div className="mb-8 text-left bg-red-50/50 p-4 rounded-2xl border border-red-100 font-medium">
                 <h4 className="text-[10px] font-black text-red-600 uppercase tracking-widest mb-2 flex items-center gap-1.5">
-                   <AlertCircle className="w-3.5 h-3.5" /> Potential Issues
+                   <WarningCircle className="w-3.5 h-3.5" /> Potential Issues
                 </h4>
                 <ul className="space-y-2">
                   {editStrategy.warnings.map((warning, index) => (

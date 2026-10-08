@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { FacultyService, FacultySummary } from '@/lib/services/facultyService'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
-import { Plus, User, Mail, Eye, Pencil, Trash2 } from 'lucide-react'
+import { Plus, User, Envelope, Eye, PencilSimple, Trash } from '@phosphor-icons/react'
 import { SearchIcon } from '@/components/icons/SearchIcon'
 import Image from 'next/image'
 import { TableSkeleton } from '@/components/ui/TableSkeleton'
@@ -223,7 +223,7 @@ function FacultyManageContent() {
                         className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95"
                         title="Delete Mode"
                       >
-                        <Trash2 className="w-5 h-5" />
+                        <Trash className="w-5 h-5" />
                       </button>
                     )}
                   </>
@@ -234,7 +234,7 @@ function FacultyManageContent() {
                       disabled={selectedFacultyEmails.size === 0}
                       className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-red-600 hover:bg-red-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed text-white text-xs font-bold transition-all shadow-lg shadow-red-100 uppercase tracking-widest"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash className="w-4 h-4" />
                       DELETE SELECTED ({selectedFacultyEmails.size})
                     </button>
                     <button
@@ -299,7 +299,7 @@ function FacultyManageContent() {
                               <div>
                                 <div className="font-semibold text-gray-900">{f.name || 'Unknown User'}</div>
                                 <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
-                                  <Mail className="w-3 h-3" />
+                                  <Envelope className="w-3 h-3" />
                                   {f.email}
                                 </div>
                               </div>
@@ -373,7 +373,7 @@ function FacultyManageContent() {
                                   className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                                   title="Edit Assignments"
                                 >
-                                  <Pencil className="w-4 h-4" />
+                                  <PencilSimple className="w-4 h-4" />
                                 </button>
                               </div>
                             </td>

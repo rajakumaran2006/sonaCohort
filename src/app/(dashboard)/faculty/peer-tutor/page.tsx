@@ -35,7 +35,7 @@ import RenumerationTemplatesSkeleton from '@/components/skeletons/RenumerationTe
 import PeerTutorReportsSkeleton from '@/components/skeletons/PeerTutorReportsSkeleton'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
-import { Eye, X, Trash2 } from 'lucide-react'
+import { Eye, X, Trash } from '@phosphor-icons/react'
 import { SearchIcon } from '@/components/icons/SearchIcon'
 import ExportButton from '@/components/ui/ExportButton'
 import UserSelectionModal from '@/components/forms/modals/UserSelectionModal'
@@ -43,7 +43,7 @@ import EmailAssignmentModal from '@/components/forms/modals/EmailAssignmentModal
 import { isManualStudent } from '@/lib/utils/manualStudentUtils'
 import { logger } from '@/lib/logger'
 import { motion } from 'framer-motion'
-import { Trophy, Crown, Medal, Settings } from 'lucide-react'
+import { Trophy, Crown, Medal, Gear } from '@phosphor-icons/react'
 import LeaderboardScoringModal from '@/components/forms/modals/LeaderboardScoringModal'
 import { LeaderboardConfigService, LeaderboardScoringConfig } from '@/lib/services/leaderboardConfigService'
 
@@ -2033,7 +2033,7 @@ function FacultypeertutorsContent() {
                                 className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center group"
                                 title="Delete Mode"
                               >
-                                <Trash2 className="w-5 h-5 transition-transform group-hover:scale-110" />
+                                <Trash className="w-5 h-5 transition-transform group-hover:scale-110" />
                               </button>
                             )}
 
@@ -2481,7 +2481,7 @@ function FacultypeertutorsContent() {
                                 className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center group"
                                 title="Delete Mode"
                               >
-                                <Trash2 className="w-5 h-5 transition-transform group-hover:scale-110" />
+                                <Trash className="w-5 h-5 transition-transform group-hover:scale-110" />
                               </button>
                             )}
 
@@ -2778,7 +2778,7 @@ function FacultypeertutorsContent() {
                                     className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center group"
                                     title="Delete Mode"
                                   >
-                                    <Trash2 className="w-5 h-5 transition-transform group-hover:scale-110" />
+                                    <Trash className="w-5 h-5 transition-transform group-hover:scale-110" />
                                   </button>
                                 )}
                               </>
@@ -3574,7 +3574,7 @@ function FacultypeertutorsContent() {
                                 className="p-2.5 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm group"
                                 title="Configure Scoring Rules"
                               >
-                                <Settings className="w-4 h-4 text-gray-500 group-hover:text-gray-700 transition-colors" />
+                                <Gear className="w-4 h-4 text-gray-500 group-hover:text-gray-700 transition-colors" />
                               </button>
                             </div>
                           </div>
@@ -3976,7 +3976,7 @@ function FacultypeertutorsContent() {
                               className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center group"
                               title="Delete Mode"
                             >
-                              <Trash2 className="w-5 h-5 transition-transform group-hover:scale-110" />
+                              <Trash className="w-5 h-5 transition-transform group-hover:scale-110" />
                             </button>
                           )}
                         </div>

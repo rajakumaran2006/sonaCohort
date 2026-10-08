@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Button } from '@/components/ui'
-import { Trophy, Filter, Download, ChevronRight, Calculator } from 'lucide-react'
+import { Trophy, Funnel, DownloadSimple, CaretRight, Calculator } from '@phosphor-icons/react'
 import LeaderboardScoringModal from '@/components/forms/modals/LeaderboardScoringModal'
 
 interface LeaderboardTutor {
@@ -80,7 +80,7 @@ export default function LeaderboardClient({
           </Button>
           
           <Button className="rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-[10px] font-black tracking-widest uppercase py-6">
-            <Download className="w-4 h-4 mr-2" />
+            <DownloadSimple className="w-4 h-4 mr-2" />
             Export Data
           </Button>
         </div>
@@ -90,7 +90,7 @@ export default function LeaderboardClient({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 bg-white p-6 rounded-[2rem] shadow-sm border border-gray-100 flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-3">
-             <Filter className="w-3.5 h-3.5 text-gray-400" />
+             <Funnel className="w-3.5 h-3.5 text-gray-400" />
              <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Filters</span>
           </div>
           
@@ -172,7 +172,7 @@ export default function LeaderboardClient({
                   </TableCell>
                   <TableCell className="py-5 pr-8 text-right">
                     <button className="p-2 text-gray-300 hover:text-gray-900 hover:bg-white rounded-xl transition-all shadow-none hover:shadow-sm">
-                      <ChevronRight className="w-4 h-4" />
+                      <CaretRight className="w-4 h-4" />
                     </button>
                   </TableCell>
                 </TableRow>

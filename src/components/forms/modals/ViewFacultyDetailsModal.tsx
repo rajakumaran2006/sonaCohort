@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { X, User, Mail, BookOpen, Users } from 'lucide-react'
+import { X, User, Envelope, BookOpen, Users } from '@phosphor-icons/react'
 import { FacultySummary } from '@/lib/services/facultyService'
 import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { createClient } from '@/lib/supabase/client'
@@ -198,7 +198,7 @@ export default function ViewFacultyDetailsModal({
                   {faculty.name}
                 </h2>
                 <div className="flex items-center gap-2 text-sm text-gray-500 mt-1">
-                  <Mail className="w-4 h-4" />
+                  <Envelope className="w-4 h-4" />
                   {faculty.email}
                 </div>
               </div>

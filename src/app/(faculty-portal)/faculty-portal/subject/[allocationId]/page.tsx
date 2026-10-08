@@ -11,7 +11,7 @@ import { AdditionalClassService, AdditionalClass } from '@/lib/services/addition
 import PageHeader from '@/components/layout/PageHeader'
 import { BackButton } from '@/components/ui/BackButton'
 import { Card } from '@/components/ui'
-import { Users, Calendar, Clock, BookOpen, User } from 'lucide-react'
+import { Users, Calendar, Clock, BookOpen, User } from '@phosphor-icons/react'
 
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, EmptyTable } from '@/components/ui'
 

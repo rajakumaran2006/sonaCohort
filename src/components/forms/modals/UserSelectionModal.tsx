@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { peertutorservice, peertutorsAssignment } from '@/lib/services/peerTutorService'
 import { StudentService, StudentAssignment } from '@/lib/services/studentService'
 import { useAuth } from '@/lib/auth/AuthContext'
-import { Search, X, Loader2, User, Mail, Check, AlertCircle, ChevronDown } from 'lucide-react'
+import { MagnifyingGlass, X, CircleNotch, User, Envelope, Check, WarningCircle, CaretDown } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { MicrosoftUser } from '@/lib/types'
 
@@ -79,8 +79,8 @@ export default function UserSelectionModal({
     let searchPlaceholder = 'Select Year and Section first...'
     if (isContextSelected) {
         searchPlaceholder = mode === 'peer-tutor'
-            ? 'Search for peer tutors...'
-            : 'Search for students...'
+            ? 'MagnifyingGlass for peer tutors...'
+            : 'MagnifyingGlass for students...'
     }
 
     const emptySearchMessage = mode === 'peer-tutor'
@@ -91,7 +91,7 @@ export default function UserSelectionModal({
         ? (mode === 'peer-tutor' ? 'Enter a name or email to assign as peer tutor' : 'Enter a name or email to add to this section')
         : 'Please select a Year and Section to start searching'
 
-    // Search logic
+    // MagnifyingGlass logic
     const handleSearch = useCallback(async () => {
         if (!searchQuery.trim()) return
         if (!isContextSelected) return
@@ -411,7 +411,7 @@ export default function UserSelectionModal({
                                                 <option key={y} value={y}>{y}</option>
                                             ))}
                                         </select>
-                                        <ChevronDown className="absolute right-1 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
+                                        <CaretDown className="absolute right-1 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
                                     </div>
                                 )}
 
@@ -436,7 +436,7 @@ export default function UserSelectionModal({
                                                 <option key={s} value={s}>{s}</option>
                                             ))}
                                         </select>
-                                        <ChevronDown className="absolute right-1 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
+                                        <CaretDown className="absolute right-1 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
                                     </div>
                                 )}
                             </div>
@@ -506,18 +506,18 @@ export default function UserSelectionModal({
                                 autoFocus
                             />
                             <p className="text-xs text-blue-600 mt-3 flex items-center gap-2">
-                                <AlertCircle className="w-4 h-4" />
+                                <WarningCircle className="w-4 h-4" />
                                 Email can be assigned later
                             </p>
                         </div>
                     ) : (
                         <>
 
-                            {/* Search Bar - Only visible in 'all' mode */}
+                            {/* MagnifyingGlass Bar - Only visible in 'all' mode */}
                             {viewMode === 'all' && (
                                 <div className="relative mb-6 shrink-0 group">
                                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                        <Search className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                                        <MagnifyingGlass className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
                                     </div>
                                     <input
                                         type="text"
@@ -533,7 +533,7 @@ export default function UserSelectionModal({
                                     />
                                     {isSearching && (
                                         <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
-                                            <Loader2 className="h-5 w-5 text-blue-500 animate-spin" />
+                                            <CircleNotch className="h-5 w-5 text-blue-500 animate-spin" />
                                         </div>
                                     )}
                                 </div>
@@ -542,7 +542,7 @@ export default function UserSelectionModal({
                             {/* Error Message */}
                             {error && (
                                 <div className="mb-6 p-4 bg-red-50 border border-red-100 rounded-xl flex items-start gap-3 text-red-700 shadow-sm shrink-0 animate-in slide-in-from-top-2 fade-in duration-300">
-                                    <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+                                    <WarningCircle className="w-5 h-5 mt-0.5 shrink-0" />
                                     <p className="text-sm font-medium whitespace-pre-line">{error}</p>
                                 </div>
                             )}
@@ -614,7 +614,7 @@ export default function UserSelectionModal({
                                                             )}
                                                         </div>
                                                         <div className="flex items-center gap-2 text-sm overflow-hidden w-full sm:w-auto ml-8 sm:ml-0">
-                                                            <Mail className={cn("w-3.5 h-3.5 shrink-0", isSelected ? "text-blue-400" : "text-gray-400")} />
+                                                            <Envelope className={cn("w-3.5 h-3.5 shrink-0", isSelected ? "text-blue-400" : "text-gray-400")} />
                                                             <span className={cn("truncate", isSelected ? "text-blue-700" : "text-gray-500")}>
                                                                 {key || 'No email provided'}
                                                             </span>
@@ -643,7 +643,7 @@ export default function UserSelectionModal({
                                             ) : ( // Initial State
                                                 <>
                                                     <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm">
-                                                        <Search className="w-8 h-8 text-gray-400" />
+                                                        <MagnifyingGlass className="w-8 h-8 text-gray-400" />
                                                     </div>
                                                     <p className="text-gray-900 font-bold text-lg">{emptySearchMessage}</p>
                                                     <p className="text-sm mt-2 max-w-xs mx-auto text-gray-500 leading-relaxed">
@@ -693,7 +693,7 @@ export default function UserSelectionModal({
                                 }
                                 className="px-6 py-2.5 text-sm font-bold text-white bg-gray-900 hover:bg-gray-800 disabled:bg-gray-300 disabled:cursor-not-allowed rounded-xl shadow-lg shadow-gray-200 transition-all duration-200 flex items-center gap-2 focus:ring-2 focus:ring-gray-900 focus:ring-offset-2"
                             >
-                                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                                {isSubmitting && <CircleNotch className="w-4 h-4 animate-spin" />}
                                 {!isSubmitting && selectedUsers.size > 0 && entryMode === 'microsoft' && <Check className="w-4 h-4" />}
                                 {isSubmitting ? 'PROCESSING...' : (entryMode === 'manual' ? 'ADD STUDENT' : 'ADD SELECTED')}
                             </button>

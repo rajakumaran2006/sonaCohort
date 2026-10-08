@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react'
+import { CaretLeft, CaretRight, Calendar as CalendarIcon } from '@phosphor-icons/react'
 import { 
   format, 
   addMonths, 
@@ -90,7 +90,7 @@ export default function DatePicker({
           onClick={(e) => { e.preventDefault(); prevMonth(); }}
           className="p-1 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors"
         >
-          <ChevronLeft size={20} />
+          <CaretLeft size={20} />
         </button>
         <span className="text-sm font-bold text-gray-900 uppercase tracking-wider">
           {format(currentMonth, 'MMMM yyyy')}
@@ -99,7 +99,7 @@ export default function DatePicker({
           onClick={(e) => { e.preventDefault(); nextMonth(); }}
           className="p-1 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors"
         >
-          <ChevronRight size={20} />
+          <CaretRight size={20} />
         </button>
       </div>
     )

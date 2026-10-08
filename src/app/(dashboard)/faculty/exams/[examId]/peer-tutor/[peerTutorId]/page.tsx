@@ -26,7 +26,7 @@ import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui'
 import { Input } from '@/components/ui'
-import { Edit, Save, Filter, RotateCw } from 'lucide-react'
+import { NotePencil, FloppyDisk, Funnel, ArrowClockwise } from '@phosphor-icons/react'
 import { BackButton } from '@/components/ui/BackButton'
 import ExportButton from '@/components/ui/ExportButton'
 import * as XLSX from 'xlsx'
@@ -581,7 +581,7 @@ function PeerTutorsExamDetailsContent() {
                 className="p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 title="Refresh"
               >
-                <RotateCw className={`w-5 h-5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <ArrowClockwise className={`w-5 h-5 ${isRefreshing ? 'animate-spin' : ''}`} />
               </button>
               <BackButton href={`/faculty/exams/${examId}`} />
             </div>
@@ -681,7 +681,7 @@ function PeerTutorsExamDetailsContent() {
                           }`}
                         title="Sort Students"
                       >
-                        <Filter className="w-5 h-5" />
+                        <Funnel className="w-5 h-5" />
                       </button>
 
                       {showFilterDropdown && (
@@ -711,8 +711,8 @@ function PeerTutorsExamDetailsContent() {
                         onClick={() => setIsEditing(true)}
                         className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-blue-700 transition-all shadow-sm shadow-blue-200"
                       >
-                        <Edit className="w-3.5 h-3.5" />
-                        Edit Marks
+                        <NotePencil className="w-3.5 h-3.5" />
+                        NotePencil Marks
                       </button>
                     ) : (
                       <div className="flex items-center gap-2">
@@ -729,8 +729,8 @@ function PeerTutorsExamDetailsContent() {
                         >
                           {isSaving ? 'Saving...' : (
                             <>
-                              <Save className="w-3.5 h-3.5" />
-                              Save Changes
+                              <FloppyDisk className="w-3.5 h-3.5" />
+                              FloppyDisk Changes
                             </>
                           )}
                         </button>

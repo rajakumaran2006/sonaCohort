@@ -3,13 +3,7 @@
 import React, { useMemo, useState } from 'react'
 import { ScheduledClassWithDetails } from '@/lib/services/scheduledClassService'
 import { AdditionalClassWithAttendance } from '@/lib/services/additionalClassService'
-import {
-  Calendar,
-  Clock,
-  Users,
-  ExternalLink,
-  ChevronDown
-} from 'lucide-react'
+import { Calendar, Clock, Users, ArrowSquareOut, CaretDown } from '@phosphor-icons/react'
 import { Card } from '@/components/ui'
 
 // Inline helper if utility doesn't exist to be safe
@@ -276,7 +270,7 @@ function ClassLogRow({ log }: { log: ClassLogItem }) {
 
           {/* Expand Icon */}
           <div className="hidden md:flex md:col-span-1 justify-end">
-            <ChevronDown size={16} className={`text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+            <CaretDown size={16} className={`text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
           </div>
         </div>
       </div>
@@ -296,7 +290,7 @@ function ClassLogRow({ log }: { log: ClassLogItem }) {
               </div>
               {log.details.link && (
                 <a href={log.details.link} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded-lg transition-colors shadow-sm">
-                  <ExternalLink size={14} className="text-white" />
+                  <ArrowSquareOut size={14} className="text-white" />
                   <span className="font-semibold">Meeting Link</span>
                 </a>
               )}

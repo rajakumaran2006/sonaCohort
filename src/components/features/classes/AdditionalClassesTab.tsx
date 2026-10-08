@@ -10,7 +10,7 @@ import DeleteConfirmationModal from '@/components/forms/modals/DeleteConfirmatio
 import DatePicker from '@/components/ui/DatePicker'
 import * as XLSX from 'xlsx'
 import Table, { TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
-import { Plus, Trash2, ChevronDown, CheckCircle, XCircle, User, FileText, Clock, Search, Calendar } from 'lucide-react'
+import { Plus, Trash, CaretDown, CheckCircle, XCircle, User, FileText, Clock, MagnifyingGlass, Calendar } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { isValidUrl } from '@/lib/utils/validators'
@@ -459,7 +459,7 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
         ['Export Date:', new Date().toLocaleDateString(), 'Export Time:', new Date().toLocaleTimeString()],
         ['Dept:', peertutorsInfo?.dept || 'N/A', 'Year:', peertutorsInfo?.year || 'N/A', 'Section:', peertutorsInfo?.section || 'N/A'],
         ['Filter Applied:', filtersApplied ? 'YES' : 'NO', 'Filters:', [
-          searchTerm ? `Search: ${searchTerm}` : '',
+          searchTerm ? `MagnifyingGlass: ${searchTerm}` : '',
           filterSubject ? `Subject: ${filterSubject}` : '',
           fromDate ? `From: ${fromDate}` : '',
           toDate ? `To: ${toDate}` : ''
@@ -543,7 +543,7 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
                         </>
                       ) : (
                         <>
-                          <Trash2 size={14} strokeWidth={2.5} />
+                          <Trash size={14} strokeWidth={2.5} />
                           <span>Delete</span>
                         </>
                       )}
@@ -579,10 +579,10 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search subject or topic..."
+                  placeholder="MagnifyingGlass subject or topic..."
                   className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 focus:border-blue-400 rounded-xl text-xs transition-all outline-none shadow-sm"
                 />
-                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+                <MagnifyingGlass className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
               </div>
 
               <div className="flex flex-wrap gap-3 w-full lg:w-auto">
@@ -618,7 +618,7 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
                   </select>
-                  <ChevronDown className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={14} />
+                  <CaretDown className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={14} />
                 </div>
 
                 <div className="w-full sm:w-auto flex flex-row gap-2">
@@ -671,7 +671,7 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
                         <option key={subject} value={subject}>{subject}</option>
                       ))}
                     </select>
-                    <ChevronDown className="absolute right-3 top-3 text-gray-400 pointer-events-none" size={16} />
+                    <CaretDown className="absolute right-3 top-3 text-gray-400 pointer-events-none" size={16} />
                  </div>
               )}
             </div>
@@ -860,7 +860,7 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
                                                 : 'bg-white border border-gray-200 text-black hover:text-gray-700'
                                           }`}
                                        >
-                                          <ChevronDown size={12} className={`bg-white transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                                          <CaretDown size={12} className={`bg-white transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
                                        </button>
                                     </div>
                                  </div>
@@ -1023,7 +1023,7 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
                                                    : 'bg-white border-gray-200 text-gray-400 hover:text-gray-600 hover:border-gray-300'
                                              }`}
                                           >  
-                                             <ChevronDown size={14} className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                                             <CaretDown size={14} className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
                                           </button>
                                        </div>
                                     </TableCell>

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 
 import { logger } from '@/lib/logger'
 import { Modal } from '@/components/ui'
-import { X, Check } from 'lucide-react'
+import { X, Check } from '@phosphor-icons/react'
 import { ExamService, CreateExamData } from '@/lib/services/examService'
 
 interface CreateExamModalProps {

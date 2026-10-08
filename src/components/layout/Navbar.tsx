@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Menu, X } from 'lucide-react'
+import { List, X } from '@phosphor-icons/react'
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -85,7 +85,7 @@ export default function Navbar() {
             >
               <span className="sr-only">Open main menu</span>
               {!isMenuOpen ? (
-                <Menu className="block h-6 w-6" />
+                <List className="block h-6 w-6" />
               ) : (
                 <X className="block h-6 w-6" />
               )}
@@ -94,7 +94,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Navigation Menu */}
+      {/* Mobile Navigation List */}
       {isMenuOpen && (
         <div className="md:hidden">
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 bg-white border-t">

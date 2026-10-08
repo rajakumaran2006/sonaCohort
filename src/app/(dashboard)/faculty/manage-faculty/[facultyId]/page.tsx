@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { User, Mail, BookOpen, Users } from 'lucide-react'
+import { User, Envelope, BookOpen, Users } from '@phosphor-icons/react'
 import { FacultyService } from '@/lib/services/facultyService'
 import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { createClient } from '@/lib/supabase/client'
@@ -300,7 +300,7 @@ export default function FacultyDetailsPage() {
                 </h2>
                 <div className="flex flex-wrap items-center gap-6 text-gray-500">
                   <div className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-gray-400" />
+                    <Envelope className="w-4 h-4 text-gray-400" />
                   </div>
                 </div>
 

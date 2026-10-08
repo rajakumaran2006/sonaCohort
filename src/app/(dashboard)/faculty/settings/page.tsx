@@ -7,7 +7,7 @@ import { FacultyService } from '@/lib/services/facultyService'
 import { peertutorservice } from '@/lib/services/peerTutorService'
 import { StudentService } from '@/lib/services/studentService'
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { ArrowLeft, Check, Clock, GraduationCap, Link as LinkIcon, Loader2, Mail, Settings, Shield, Users, X, Send, Paperclip, FileText, Building2, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, Clock, GraduationCap, Link as LinkIcon, CircleNotch, Envelope, Gear, Shield, Users, X, PaperPlaneTilt, Paperclip, FileText, Buildings, Trash } from '@phosphor-icons/react'
 import { ReportService } from '@/lib/services/reportService'
 import { ScheduledClassService } from '@/lib/services/scheduledClassService'
 import { AnimatedRefreshButton } from '@/components/ui/AnimatedRefreshButton'
@@ -77,7 +77,7 @@ function SettingsContent() {
   const searchParams = useSearchParams()
   const tabParam = searchParams.get('tab')
 
-  // Send Mail state
+  // PaperPlaneTilt Envelope state
   const [emailTab, setEmailTab] = useState<'daily' | 'send_mail'>(
     tabParam === 'send_mail' ? 'send_mail' : 'daily'
   )
@@ -107,15 +107,15 @@ function SettingsContent() {
   
   const [superadmins, setSuperadmins] = useState<Superadmin[]>([])
 
-  // Class Settings
+  // Class Gear
   const [isClassLinkMandatory, setIsClassLinkMandatory] = useState(true)
 
-  // Academic Year Settings
+  // Academic Year Gear
   const [academicYear, setAcademicYear] = useState<string>('')
   const [semesterType, setSemesterType] = useState<'odd' | 'even' | ''>('')
   const [savingAcademicYear, setSavingAcademicYear] = useState(false)
 
-  // Email Automation Settings
+  // Email Automation Gear
   const [enableDailyReminders, setEnableDailyReminders] = useState(false)
   const [enablePendingReminders, setEnablePendingReminders] = useState(false)
   const [pendingThreshold, setPendingThreshold] = useState(3)
@@ -234,7 +234,7 @@ function SettingsContent() {
       // Trigger if we are within the same hour:minute window (or up to 2 minutes after)
       if (currentHour === rHour && currentMin >= rMin && currentMin <= rMin + 2) {
         autoSendTriggeredRef.current = todayStr
-        logger.info('[Auto-Send] Time matched! Triggering email automation...')
+        logger.info('[Auto-PaperPlaneTilt] Time matched! Triggering email automation...')
         
         try {
           const res = await fetch('/api/settings/test-email-automation', { method: 'POST' })
@@ -254,7 +254,7 @@ function SettingsContent() {
             autoSendTriggeredRef.current = null
           }
         } catch (e) {
-          logger.error('[Auto-Send] Error:', e)
+          logger.error('[Auto-PaperPlaneTilt] Error:', e)
           toast.error('Auto-send error: ' + String(e))
           autoSendTriggeredRef.current = null
         }
@@ -716,7 +716,7 @@ function SettingsContent() {
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h3 className="text-lg font-black text-gray-900 uppercase tracking-tight flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-gray-700" />
+                  <Buildings className="w-5 h-5 text-gray-700" />
                   Allocated Department Incharge Management
                 </h3>
                 <p className="text-xs font-medium text-gray-400 mt-1">
@@ -734,7 +734,7 @@ function SettingsContent() {
                   >
                     <div className="flex items-center gap-3">
                       <div className="p-3 bg-black text-white rounded-xl font-bold">
-                        <Building2 className="w-5 h-5" />
+                        <Buildings className="w-5 h-5" />
                       </div>
                       <div>
                         <h4 className="font-bold text-gray-900 text-base">{dept.name}</h4>
@@ -747,7 +747,7 @@ function SettingsContent() {
                       className="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-xs flex items-center gap-2 transition-all shadow-sm"
                       title="Delete Department with OTP"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash className="w-4 h-4" />
                       Delete Dept
                     </button>
                   </div>
@@ -756,7 +756,7 @@ function SettingsContent() {
                 <div className="p-5 rounded-2xl border border-gray-100 bg-gray-50/70 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="p-3 bg-black text-white rounded-xl font-bold">
-                      <Building2 className="w-5 h-5" />
+                      <Buildings className="w-5 h-5" />
                     </div>
                     <div>
                       <h4 className="font-bold text-gray-900 text-base">{stats.department || 'Allocated Department'}</h4>
@@ -773,7 +773,7 @@ function SettingsContent() {
                       className="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-xs flex items-center gap-2 transition-all shadow-sm"
                       title="Delete Department with OTP"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash className="w-4 h-4" />
                       Delete Dept
                     </button>
                   )}
@@ -787,11 +787,11 @@ function SettingsContent() {
             <ChangePassword />
           </div>
 
-          {/* Academic Year Settings */}
+          {/* Academic Year Gear */}
           <div className="mb-6">
             <h3 className="text-xs font-black text-gray-400 uppercase tracking-[0.2em] mb-6 px-2 flex items-center gap-2">
               <GraduationCap className="w-4 h-4" />
-              Academic Year Settings
+              Academic Year Gear
             </h3>
           </div>
 
@@ -871,7 +871,7 @@ function SettingsContent() {
           {/* Class Configuration Section */}
           <div className="mb-6">
             <h3 className="text-xs font-black text-gray-400 uppercase tracking-[0.2em] mb-6 px-2 flex items-center gap-2">
-              <Settings className="w-4 h-4" />
+              <Gear className="w-4 h-4" />
               Class Configuration
             </h3>
           </div>
@@ -904,7 +904,7 @@ function SettingsContent() {
             </div>
           </div>
 
-          {/* Email Automation Settings */}
+          {/* Email Automation Gear */}
           <div className="mb-6">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xs font-black text-gray-400 uppercase tracking-[0.2em] px-2 flex items-center gap-2">
@@ -942,8 +942,8 @@ function SettingsContent() {
                         }`}
                     >
                       <div className="flex items-center justify-center gap-2">
-                        <Mail className="w-4 h-4" />
-                        Send Mail
+                        <Envelope className="w-4 h-4" />
+                        PaperPlaneTilt Envelope
                       </div>
                       {emailTab === 'send_mail' && (
                         <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-black" />
@@ -1047,7 +1047,7 @@ function SettingsContent() {
                                     return (
                                       <>
                                         <div className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                                        <p className="text-sm font-bold text-red-700">Failed to Send</p>
+                                        <p className="text-sm font-bold text-red-700">Failed to PaperPlaneTilt</p>
                                       </>
                                     )
                                   }
@@ -1065,7 +1065,7 @@ function SettingsContent() {
                           </div>
                         </div>
 
-                        {/* Save Settings Button */}
+                        {/* Save Gear Button */}
                         <div className="pt-4 border-t border-gray-100">
                           <button
                             onClick={async () => {
@@ -1082,7 +1082,7 @@ function SettingsContent() {
                                     morning_reminder_message: morningMessage,
                                     pending_warning_message: pendingMessage
                                   })
-                                  toast.success('Settings saved successfully!')
+                                  toast.success('Gear saved successfully!')
                                 }
                               } catch (e) {
                                 logger.error('Error saving settings', e)
@@ -1096,13 +1096,13 @@ function SettingsContent() {
                           >
                             {updatingSettings ? (
                               <>
-                                <Loader2 className="w-4 h-4 animate-spin" />
+                                <CircleNotch className="w-4 h-4 animate-spin" />
                                 Saving...
                               </>
                             ) : (
                               <>
                                 <Check className="w-4 h-4" />
-                                Save Settings
+                                Save Gear
                               </>
                             )}
                           </button>
@@ -1111,7 +1111,7 @@ function SettingsContent() {
                     </div>
                     ) : (
                       <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-200">
-                        {/* Send Mail Section Moved Here */}
+                        {/* PaperPlaneTilt Envelope Section Moved Here */}
                         <div className="bg-white rounded-[32px] p-8 border border-gray-100 shadow-sm">
                           {/* Status Message */}
                           {sendStatus && (
@@ -1274,7 +1274,7 @@ function SettingsContent() {
                             <div className="border border-gray-200 rounded-xl max-h-48 overflow-y-auto">
                               {loadingRecipients ? (
                                 <div className="p-4 text-center text-gray-500">
-                                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2" />
+                                  <CircleNotch className="w-5 h-5 animate-spin mx-auto mb-2" />
                                   <span className="text-xs">Loading recipients...</span>
                                 </div>
                               ) : filteredRecipients.length === 0 ? (
@@ -1408,7 +1408,7 @@ function SettingsContent() {
                              )}
                           </div>
 
-                          {/* Send Button */}
+                          {/* PaperPlaneTilt Button */}
                           <button
                             onClick={handleSendMail}
                             disabled={isSending || selectedRecipients.length === 0 || !subject.trim() || !content.trim()}
@@ -1419,13 +1419,13 @@ function SettingsContent() {
                           >
                             {isSending ? (
                               <>
-                                <Loader2 className="w-5 h-5 animate-spin" />
+                                <CircleNotch className="w-5 h-5 animate-spin" />
                                 {generatingReports ? 'Generating Reports...' : 'Sending...'}
                               </>
                             ) : (
                               <>
-                                <Send className="w-5 h-5" />
-                                Send Email
+                                <PaperPlaneTilt className="w-5 h-5" />
+                                PaperPlaneTilt Email
                               </>
                             )}
                           </button>

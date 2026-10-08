@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Search, X, Loader2, User, Mail, AlertCircle, Plus, Trash2, ChevronDown } from 'lucide-react'
+import { MagnifyingGlass, X, CircleNotch, User, Envelope, WarningCircle, Plus, Trash, CaretDown } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { MicrosoftUser } from '@/lib/types'
 import { FacultyService } from '@/lib/services/facultyService'
@@ -58,7 +58,7 @@ export default function AddFacultyModal({
     }
   }, [isOpen])
 
-  // Search Users
+  // MagnifyingGlass Users
   const handleSearch = useCallback(async () => {
     if (!searchQuery.trim()) return
 
@@ -206,7 +206,7 @@ export default function AddFacultyModal({
               {step === 'search' ? 'Add Faculty' : 'Assign Classes'}
             </h3>
             <p className="text-sm text-gray-500 mt-1 font-medium">
-              {step === 'search' ? 'Search for a user to add as faculty' : `Assigning to: ${selectedUser?.displayName}`}
+              {step === 'search' ? 'MagnifyingGlass for a user to add as faculty' : `Assigning to: ${selectedUser?.displayName}`}
             </p>
           </div>
           <button
@@ -221,7 +221,7 @@ export default function AddFacultyModal({
         <div className="flex-1 overflow-y-auto p-8 bg-gray-50/50">
           {error && (
             <div className="mb-6 p-4 bg-red-50 border border-red-100 rounded-xl flex items-start gap-3 text-red-700 shadow-sm">
-              <AlertCircle className="w-5 h-5 mt-0.5" />
+              <WarningCircle className="w-5 h-5 mt-0.5" />
               <p className="text-sm font-medium">{error}</p>
             </div>
           )}
@@ -231,20 +231,20 @@ export default function AddFacultyModal({
               <div className="flex gap-2">
                 <div className="relative group flex-1">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Search className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                    <MagnifyingGlass className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
                   </div>
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                    placeholder="Search by name or email..."
+                    placeholder="MagnifyingGlass by name or email..."
                     className="block w-full pl-11 pr-4 py-4 bg-white border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm text-base"
                     autoFocus
                   />
                   {isSearching && (
                     <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
-                      <Loader2 className="h-5 w-5 text-blue-500 animate-spin" />
+                      <CircleNotch className="h-5 w-5 text-blue-500 animate-spin" />
                     </div>
                   )}
                 </div>
@@ -253,7 +253,7 @@ export default function AddFacultyModal({
                   disabled={isSearching || !searchQuery.trim()}
                   className="px-6 py-4 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-xl transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed uppercase tracking-wide text-sm flex items-center gap-2"
                 >
-                  {isSearching ? 'Searching...' : 'Search'}
+                  {isSearching ? 'Searching...' : 'MagnifyingGlass'}
                 </button>
               </div>
 
@@ -274,7 +274,7 @@ export default function AddFacultyModal({
                           <div>
                             <h4 className="font-semibold text-gray-900">{user.displayName}</h4>
                             <div className="flex items-center gap-1.5 text-sm text-gray-500">
-                              <Mail className="w-3.5 h-3.5" />
+                              <Envelope className="w-3.5 h-3.5" />
                               {user.mail || user.userPrincipalName}
                             </div>
                           </div>
@@ -311,7 +311,7 @@ export default function AddFacultyModal({
                     <h4 className="font-bold text-gray-900 text-sm uppercase tracking-wide">Assignment #{index + 1}</h4>
                     {assignments.length > 1 && (
                       <button onClick={() => removeAssignment(assignment.id)} className="text-gray-400 hover:text-red-500 transition-colors">
-                        <Trash2 className="w-4 h-4" />
+                        <Trash className="w-4 h-4" />
                       </button>
                     )}
                   </div>
@@ -328,7 +328,7 @@ export default function AddFacultyModal({
                           <option value="">Select Year</option>
                           {years.map(y => <option key={y} value={y}>{y}</option>)}
                         </select>
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                        <CaretDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                       </div>
                     </div>
                     <div>
@@ -342,7 +342,7 @@ export default function AddFacultyModal({
                           <option value="">Select Section</option>
                           {sections.map(s => <option key={s} value={s}>{s}</option>)}
                         </select>
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                        <CaretDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                       </div>
                     </div>
                   </div>
@@ -352,7 +352,7 @@ export default function AddFacultyModal({
                     {assignment.year && assignment.section ? (
                       loadingSubjects.has(`${assignment.year}-${assignment.section}`) ? (
                         <div className="flex items-center gap-2 text-sm text-gray-500 py-2">
-                          <Loader2 className="w-4 h-4 animate-spin" /> Loading subjects...
+                          <CircleNotch className="w-4 h-4 animate-spin" /> Loading subjects...
                         </div>
                       ) : (availableSubjectsCache[`${assignment.year}-${assignment.section}`] || []).length > 0 ? (
                         <div className="flex flex-wrap gap-2">
@@ -402,7 +402,7 @@ export default function AddFacultyModal({
               onClick={() => setStep('search')}
               className="text-sm font-semibold text-gray-500 hover:text-gray-800 transition-colors"
             >
-              Back to Search
+              Back to MagnifyingGlass
             </button>
           )}
           <div className={cn("flex gap-3", step === 'search' && "ml-auto")}>
@@ -418,7 +418,7 @@ export default function AddFacultyModal({
                 disabled={isSubmitting}
                 className="px-6 py-2.5 text-sm font-medium text-white bg-gray-900 hover:bg-gray-800 disabled:bg-gray-300 disabled:cursor-not-allowed rounded-xl shadow-lg shadow-gray-200 transition-all flex items-center gap-2"
               >
-                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isSubmitting && <CircleNotch className="w-4 h-4 animate-spin" />}
                 Confirm & Add
               </button>
             )}

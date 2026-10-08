@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { AlertTriangle, KeyRound, Loader2, Mail, ShieldAlert, X, CheckCircle2, Trash2 } from 'lucide-react'
+import { Warning, Key, CircleNotch, Envelope, ShieldWarning, X, CheckCircle, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 interface DeleteDepartmentModalProps {
@@ -132,7 +132,7 @@ export default function DeleteDepartmentModal({
           <div>
             {/* Header Icon */}
             <div className="h-14 w-14 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900/50 flex items-center justify-center mb-6">
-              <ShieldAlert className="w-7 h-7 text-red-600 dark:text-red-400" />
+              <ShieldWarning className="w-7 h-7 text-red-600 dark:text-red-400" />
             </div>
 
             <h3 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
@@ -149,7 +149,7 @@ export default function DeleteDepartmentModal({
             {/* Warning Box */}
             <div className="mt-5 p-4 rounded-2xl bg-red-50/70 dark:bg-red-950/30 border border-red-100 dark:border-red-900/40">
               <div className="flex gap-3">
-                <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
+                <Warning className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
                 <div className="space-y-1.5 text-xs text-red-800 dark:text-red-300">
                   <p className="font-bold uppercase tracking-wider text-[10px] text-red-600 dark:text-red-400">
                     This action will permanently delete:
@@ -166,7 +166,7 @@ export default function DeleteDepartmentModal({
 
             {/* Sonatech ID Notice */}
             <div className="mt-4 flex items-center gap-3 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 font-medium">
-              <Mail className="w-4 h-4 text-blue-600 flex-shrink-0" />
+              <Envelope className="w-4 h-4 text-blue-600 flex-shrink-0" />
               <span>
                 OTP will be sent to Sonatech ID:{' '}
                 <strong className="text-gray-900 dark:text-white font-bold">{targetEmail || 'Your Email'}</strong>
@@ -191,12 +191,12 @@ export default function DeleteDepartmentModal({
               >
                 {isSendingOtp ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <CircleNotch className="w-4 h-4 animate-spin" />
                     Sending OTP...
                   </>
                 ) : (
                   <>
-                    <Mail className="w-4 h-4" />
+                    <Envelope className="w-4 h-4" />
                     Send OTP to Sonatech ID
                   </>
                 )}
@@ -207,7 +207,7 @@ export default function DeleteDepartmentModal({
           <div>
             {/* Step 2: Enter OTP */}
             <div className="h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 flex items-center justify-center mb-6">
-              <KeyRound className="w-7 h-7 text-blue-600 dark:text-blue-400" />
+              <Key className="w-7 h-7 text-blue-600 dark:text-blue-400" />
             </div>
 
             <h3 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
@@ -278,12 +278,12 @@ export default function DeleteDepartmentModal({
               >
                 {isDeleting ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <CircleNotch className="w-4 h-4 animate-spin" />
                     Deleting Department...
                   </>
                 ) : (
                   <>
-                    <Trash2 className="w-4 h-4" />
+                    <Trash className="w-4 h-4" />
                     Verify OTP & Delete Department
                   </>
                 )}

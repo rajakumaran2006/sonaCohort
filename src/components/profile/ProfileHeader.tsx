@@ -1,6 +1,6 @@
 'use client'
 
-import { Building2, AtSign, CalendarDays, Users, School } from 'lucide-react'
+import { Buildings, At, CalendarDots, Users, Student } from '@phosphor-icons/react'
 
 interface ProfileHeaderProps {
   name: string
@@ -41,7 +41,7 @@ export default function ProfileHeader({
         {/* College Name Banner */}
         {collegeName && (
           <div className="flex items-center gap-2 mb-5 px-4 py-2.5 bg-gray-900 text-white rounded-2xl w-fit">
-            <School className="w-4 h-4 flex-shrink-0 text-gray-300" />
+            <Student className="w-4 h-4 flex-shrink-0 text-gray-300" />
             <span className="text-xs font-bold tracking-wide">{collegeName}</span>
           </div>
         )}
@@ -60,7 +60,7 @@ export default function ProfileHeader({
             </span>
             
             <div className="flex items-center justify-center sm:justify-start gap-2 text-gray-400 text-sm font-medium">
-              <AtSign className="w-3.5 h-3.5 flex-shrink-0" />
+              <At className="w-3.5 h-3.5 flex-shrink-0" />
               <span className="truncate">{email}</span>
             </div>
           </div>
@@ -72,7 +72,7 @@ export default function ProfileHeader({
             {department && (
               <div className="flex items-center gap-3 bg-gray-50 rounded-xl px-4 py-3">
                 <div className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center flex-shrink-0">
-                  <Building2 className="w-4 h-4 text-gray-500" />
+                  <Buildings className="w-4 h-4 text-gray-500" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Department</p>
@@ -84,7 +84,7 @@ export default function ProfileHeader({
             {year && (
               <div className="flex items-center gap-3 bg-gray-50 rounded-xl px-4 py-3">
                 <div className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center flex-shrink-0">
-                  <CalendarDays className="w-4 h-4 text-gray-500" />
+                  <CalendarDots className="w-4 h-4 text-gray-500" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Year</p>

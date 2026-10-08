@@ -34,7 +34,7 @@ import { isManualStudent } from '@/lib/utils/manualStudentUtils'
 
 
 import { createClient } from '@/lib/supabase/client'
-import { MoreHorizontal, ArrowUpRight, Plus, Trash2, Upload, X, Eye, ChevronDown, ChevronUp } from 'lucide-react'
+import { DotsThree, ArrowUpRight, Plus, Trash, UploadSimple, X, Eye, CaretDown, CaretUp } from '@phosphor-icons/react'
 import { SearchIcon } from '@/components/icons/SearchIcon'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
@@ -631,7 +631,7 @@ function PeerTutorTab({ peerTutor, students, setIsModalOpen, handleRemovepeertut
                   className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center group"
                   title="Delete peer tutors"
                 >
-                  <Trash2 className="w-5 h-5" />
+                  <Trash className="w-5 h-5" />
                 </button>
               )}
 
@@ -651,7 +651,7 @@ function PeerTutorTab({ peerTutor, students, setIsModalOpen, handleRemovepeertut
                 onClick={() => setShowImportModal(true)}
                 className="h-12 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-sm"
               >
-                <Upload className="w-4 h-4" />
+                <UploadSimple className="w-4 h-4" />
                 IMPORT
               </button>
               {sortedpeerTutor.length > 0 && (
@@ -701,7 +701,7 @@ function PeerTutorTab({ peerTutor, students, setIsModalOpen, handleRemovepeertut
               onClick={handleBulkDelete}
               className="h-12 px-6 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash className="w-4 h-4" />
               DELETE ({selectedpeerTutor.size})
             </button>
           )}
@@ -1246,7 +1246,7 @@ function StudentsTab({ students, peerTutor, setIsStudentModalOpen, handleRemoveS
         <div className="bg-white rounded-[20px] p-5 sm:p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider">Total Students</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{students.length}</div>
           <div className="flex items-center text-emerald-500 text-[10px] sm:text-xs font-bold relative z-10">
@@ -1257,7 +1257,7 @@ function StudentsTab({ students, peerTutor, setIsStudentModalOpen, handleRemoveS
         <div className="bg-white rounded-[20px] p-5 sm:p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider">Assigned / Unassigned</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{students.filter(s => s.assigned_peer_tutor_id).length} <span className="text-gray-300 text-xl sm:text-2xl font-normal">/</span> {students.length}</div>
           <div className="flex items-center text-blue-500 text-[10px] sm:text-xs font-bold relative z-10">
@@ -1292,7 +1292,7 @@ function StudentsTab({ students, peerTutor, setIsStudentModalOpen, handleRemoveS
               onClick={handleBulkDeleteStudents}
               className="h-12 px-6 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash className="w-4 h-4" />
               DELETE ({selectedStudents.size})
             </button>
           )}
@@ -1435,7 +1435,7 @@ function StudentsTab({ students, peerTutor, setIsStudentModalOpen, handleRemoveS
                   className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center group"
                   title="Delete students"
                 >
-                  <Trash2 className="w-5 h-5" />
+                  <Trash className="w-5 h-5" />
                 </button>
               )}
               {/* Import/Export Buttons */}
@@ -1443,7 +1443,7 @@ function StudentsTab({ students, peerTutor, setIsStudentModalOpen, handleRemoveS
                 onClick={() => setShowImportModal(true)}
                 className="h-12 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-sm"
               >
-                <Upload className="w-4 h-4" />
+                <UploadSimple className="w-4 h-4" />
                 IMPORT
               </button>
               {filteredStudents.length > 0 && (
@@ -1886,7 +1886,7 @@ function PeertutorsDetailView({ peertutorsId, peertutorsName, onBack, dept }: Pe
         >
           General
         </button>
-        <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+        <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
         <span className="text-gray-900 font-medium">{peertutorsName}</span>
       </div>
 
@@ -2658,7 +2658,7 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Peer Tutors</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{analytics.totalpeerTutor}</div>
           <div className="flex items-center text-emerald-500 text-xs font-bold relative z-10">
@@ -2669,7 +2669,7 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Students</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{analytics.totalStudents}</div>
           <div className="flex items-center text-blue-500 text-xs font-bold relative z-10">
@@ -2680,7 +2680,7 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Assigned</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{analytics.assignedStudents}</div>
           <div className="flex items-center text-orange-500 text-xs font-bold relative z-10">
@@ -2691,7 +2691,7 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Subjects</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{analytics.totalClasses}</div>
           <div className="flex items-center text-purple-500 text-xs font-bold relative z-10">
@@ -2702,7 +2702,7 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Scheduled</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{analytics.scheduledClasses}</div>
           <div className="flex items-center text-indigo-500 text-xs font-bold relative z-10">
@@ -3114,7 +3114,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
           <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
             <div className="flex justify-between items-start mb-4 relative z-10">
               <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Assigned</h3>
-              <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+              <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
             </div>
             <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{stats.assignedStudents}</div>
             <div className="flex items-center text-emerald-500 text-xs font-bold relative z-10">
@@ -3125,7 +3125,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
           <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
             <div className="flex justify-between items-start mb-4 relative z-10">
               <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Unassigned</h3>
-              <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+              <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
             </div>
             <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{stats.unassignedStudents}</div>
             <div className="flex items-center text-orange-500 text-xs font-bold relative z-10">
@@ -3136,7 +3136,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
           <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
             <div className="flex justify-between items-start mb-4 relative z-10">
               <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Avg Students/Tutor</h3>
-              <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+              <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
             </div>
             <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{stats?.averageStudentsPerTutor || 0}</div>
             <div className="flex items-center text-blue-500 text-xs font-bold relative z-10">
@@ -3147,7 +3147,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
           <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
             <div className="flex justify-between items-start mb-4 relative z-10">
               <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Assignment Rate</h3>
-              <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+              <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
             </div>
             <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{stats?.totalpeerTutor && stats?.totalStudents ? Math.round((stats.assignedStudents / stats.totalStudents) * 100) : 0}%</div>
             <div className="flex items-center text-purple-500 text-xs font-bold relative z-10">
@@ -3169,7 +3169,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
                 onClick={handleAutoAssign}
                 className="h-10 px-5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2 shadow-sm"
               >
-                <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
                 <span>AUTO ASSIGN</span>
               </button>
             </div>
@@ -3227,7 +3227,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
                   onClick={() => setShowImportModal(true)}
                   className="h-10 px-5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2 shadow-sm"
                 >
-                  <Upload className="w-4 h-4" />
+                  <UploadSimple className="w-4 h-4" />
                   IMPORT
                 </button>
                 {peerTutorWithStudents.some(({ students }) => students.length > 0) && (
@@ -3241,7 +3241,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
                 onClick={handleBulkUnassign}
                 className="h-10 px-5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2 shadow-sm"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash className="w-4 h-4" />
                 <span>Unassign ({selectedStudents.size})</span>
               </button>
             )}
@@ -3251,7 +3251,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
                 className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center group"
                 title={isDeleteMode ? 'Exit delete mode' : 'Enter delete mode'}
               >
-                <Trash2 className="w-5 h-5 transition-transform group-hover:scale-110" />
+                <Trash className="w-5 h-5 transition-transform group-hover:scale-110" />
               </button>
             )}
           </div>
@@ -3403,7 +3403,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 animate-in zoom-in-95 duration-200">
             <div className="p-6">
               <div className="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full mb-4">
-                <Trash2 className="w-6 h-6 text-red-600" />
+                <Trash className="w-6 h-6 text-red-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 text-center mb-2">
                 Unassign Selected Students?
@@ -3440,7 +3440,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
             <div className="p-6">
               <div className="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full mb-4">
-                <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 text-center mb-2">
                 Unassign All Students?
@@ -3947,7 +3947,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Total Subjects</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{classes.length}</div>
           <div className="flex items-center text-emerald-500 text-xs font-bold relative z-10">
@@ -3958,7 +3958,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Scheduled Classes</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">{scheduledClasses.length}</div>
           <div className="flex items-center text-blue-500 text-xs font-bold relative z-10">
@@ -3969,7 +3969,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Pending Classes</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">
             {scheduledClasses.filter((sc: any) => sc.completion_status === 'pending' || sc.completion_status === 'not_started').length}
@@ -3982,7 +3982,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
         <div className="bg-white rounded-[20px] p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 relative overflow-hidden group">
           <div className="flex justify-between items-start mb-4 relative z-10">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Avg Classes/Subject</h3>
-            <button className="text-gray-300 hover:text-gray-500 transition-colors"><MoreHorizontal className="w-5 h-5" /></button>
+            <button className="text-gray-300 hover:text-gray-500 transition-colors"><DotsThree className="w-5 h-5" /></button>
           </div>
           <div className="text-4xl font-extrabold text-gray-900 mb-4 relative z-10">
             {classes.length > 0 ? (scheduledClasses.length / classes.length).toFixed(1) : '0'}
@@ -4027,7 +4027,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
                   onClick={() => setShowClassImportModal(true)}
                   className="h-10 px-5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2 shadow-sm"
                 >
-                  <Upload className="w-4 h-4" />
+                  <UploadSimple className="w-4 h-4" />
                   <span>IMPORT</span>
                 </button>
               )}
@@ -4039,7 +4039,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
                   onClick={() => setShowDateAssignmentModal(true)}
                   className="h-10 px-5 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2 shadow-sm"
                 >
-                  <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                  <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
                   <span>ASSIGN</span>
                 </button>
               )}
@@ -4052,7 +4052,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
                     className="p-3 rounded-xl bg-white border border-gray-200 text-red-600 hover:bg-red-50 transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center group text-red-600"
                     title="Delete subjects"
                   >
-                    <Trash2 className="w-5 h-5 transition-transform group-hover:scale-110" />
+                    <Trash className="w-5 h-5 transition-transform group-hover:scale-110" />
                   </button>
 
 
@@ -4075,7 +4075,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
                   onClick={activeSubTab === 'all' ? handleBulkDelete : handleBulkDeleteScheduledGroups}
                   className="h-12 px-6 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash className="w-4 h-4" />
                   Delete ({activeSubTab === 'all' ? selectedSubjects.size : selectedScheduledGroups.size})
                 </button>
               )}
@@ -4213,7 +4213,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
                             {filterByClass || 'All Subjects'}
                           </span>
                           <span className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
-                            <ChevronDown className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                            <CaretDown className="h-5 w-5 text-gray-400" aria-hidden="true" />
                           </span>
                         </button>
 
@@ -4511,7 +4511,7 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
                 onClick={() => setShowExportModal(false)}
                 className="text-gray-400 hover:text-gray-600"
               >
-                <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
               </button>
             </div>
 
@@ -5346,7 +5346,7 @@ function AttendanceTab({ dept, year, section, facultyId }: AttendanceTabProps) {
                       </div>
                     </div>
                     <div className="flex-shrink-0 ml-3">
-                      <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                      <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
                     </div>
                   </div>
                 </div>
@@ -5385,7 +5385,7 @@ function AttendanceTab({ dept, year, section, facultyId }: AttendanceTabProps) {
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center">
                               <div className="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center mr-3">
-                                <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                                <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
                               </div>
                               <button
                                 onClick={() => toggleExpandClass(classItem.subject_name)}
@@ -5411,9 +5411,9 @@ function AttendanceTab({ dept, year, section, facultyId }: AttendanceTabProps) {
                                 aria-label={expandedClassRows.has(classItem.subject_name) ? 'Collapse' : 'Expand'}
                               >
                                 {expandedClassRows.has(classItem.subject_name) ? (
-                                  <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                                  <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
                                 ) : (
-                                  <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                                  <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
                                 )}
                               </button>
                             </div>
@@ -5542,7 +5542,7 @@ function AttendanceTab({ dept, year, section, facultyId }: AttendanceTabProps) {
               onClick={handleBackToClasses}
               className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors duration-200"
             >
-              <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+              <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
             </button>
             <div className="flex-1 min-w-0">
               <h3 className="text-sm sm:text-base lg:text-lg font-medium text-gray-900 truncate">
@@ -5714,9 +5714,9 @@ function AttendanceTab({ dept, year, section, facultyId }: AttendanceTabProps) {
                                   aria-label={expandedpeertutorsRows.has(peertutors.peer_tutor_id) ? 'Collapse' : 'Expand'}
                                 >
                                   {expandedpeertutorsRows.has(peertutors.peer_tutor_id) ? (
-                                    <ChevronUp className="w-5 h-5" />
+                                    <CaretUp className="w-5 h-5" />
                                   ) : (
-                                    <ChevronDown className="w-5 h-5" />
+                                    <CaretDown className="w-5 h-5" />
                                   )}
                                 </button>
                               )}
@@ -5806,7 +5806,7 @@ function AttendanceTab({ dept, year, section, facultyId }: AttendanceTabProps) {
         ) : (
           <div className="bg-white rounded-lg border border-gray-200 p-6 sm:p-8 text-center">
             <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+              <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
             </div>
             <h3 className="text-base sm:text-lg font-medium text-gray-900 mb-2">No attendance records found</h3>
             <p className="text-sm text-gray-500 px-4">No attendance has been marked for this class yet.</p>
@@ -5836,7 +5836,7 @@ function AttendanceTab({ dept, year, section, facultyId }: AttendanceTabProps) {
                   onClick={handleBackTopeerTutor}
                   className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors duration-200"
                 >
-                  <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                  <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
                 </button>
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm sm:text-base lg:text-lg font-medium text-gray-900 truncate">
@@ -5866,7 +5866,7 @@ function AttendanceTab({ dept, year, section, facultyId }: AttendanceTabProps) {
                   onClick={handleBackTopeerTutor}
                   className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors duration-200"
                 >
-                  <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                  <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
                 </button>
               </div>
             </div>
@@ -6023,7 +6023,7 @@ function AttendanceTab({ dept, year, section, facultyId }: AttendanceTabProps) {
               ) : (
                 <div className="bg-white rounded-lg border border-gray-200 p-6 sm:p-8 text-center">
                   <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <Trash2 className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
+                    <Trash className="w-5 h-5 text-white group-hover:text-red-100 transition-colors" />
                   </div>
                   <h3 className="text-base sm:text-lg font-medium text-gray-900 mb-2">No student records found</h3>
                   <p className="text-sm text-gray-500 px-4">No attendance has been marked for this peer tutor yet.</p>
@@ -6070,7 +6070,7 @@ function BreadcrumbSelect({ value, options, onChange, className = '' }: Breadcru
         className={`flex items-center gap-1 transition-colors ${className}`}
       >
         <span>{options[value] || value}</span>
-        <ChevronDown className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <CaretDown className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (

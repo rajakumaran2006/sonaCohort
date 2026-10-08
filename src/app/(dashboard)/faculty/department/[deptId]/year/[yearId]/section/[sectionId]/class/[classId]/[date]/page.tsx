@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation'
 import PageHeader from '@/components/layout/PageHeader'
 import FacultySidebar from '@/components/layout/FacultySidebar'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
-import { ChevronDown } from 'lucide-react'
+import { CaretDown } from '@phosphor-icons/react'
 import { AttendanceRecord } from '@/lib/services/attendanceService'
 import { BackButton } from '@/components/ui/BackButton'
 import { TableSkeleton } from '@/components/ui/TableSkeleton'
@@ -199,7 +199,7 @@ export default function ClassDetailsPage() {
                                   }`}
                               >
                                 View
-                                <ChevronDown className={`w-3 h-3 transition-transform ${expandedRows.has(tutor.id) ? 'rotate-180' : ''}`} />
+                                <CaretDown className={`w-3 h-3 transition-transform ${expandedRows.has(tutor.id) ? 'rotate-180' : ''}`} />
                               </button>
                             )}
                           </td>

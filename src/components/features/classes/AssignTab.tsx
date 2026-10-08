@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { AssignmentService, AssignmentStats, Assignment } from '@/lib/services/assignmentService'
 import { StudentService, Student } from '@/lib/services/studentService'
 import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
-import { Upload, Download } from 'lucide-react'
+import { UploadSimple, DownloadSimple } from '@phosphor-icons/react'
 import AssignmentImportModal from '@/components/forms/import-export/AssignmentImportModal'
 import PeerTutorsMappingExport from '@/components/forms/import-export/PeerTutorMappingExport'
 import { logger } from '@/lib/logger'
@@ -204,7 +204,7 @@ export default function AssignTab({ dept, year, section }: AssignTabProps) {
               onClick={() => setShowImportModal(true)}
               className="bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 flex items-center shadow-sm"
             >
-              <Upload className="w-4 h-4 mr-2" />
+              <UploadSimple className="w-4 h-4 mr-2" />
               Import
             </button>
             
@@ -214,7 +214,7 @@ export default function AssignTab({ dept, year, section }: AssignTabProps) {
                 onClick={() => setShowExportModal(true)}
                 className="bg-white border border-green-200 text-green-700 hover:bg-green-50 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 flex items-center shadow-sm"
               >
-                <Download className="w-4 h-4 mr-2" />
+                <DownloadSimple className="w-4 h-4 mr-2" />
                 Export
               </button>
             )}

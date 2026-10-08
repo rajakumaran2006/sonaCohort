@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
-import { LayoutGrid, Users, GraduationCap, ClipboardList, FileText, BarChart3, User, LogOut, ChevronLeft, ChevronRight, Building2 } from 'lucide-react'
+import { GridFour, Users, GraduationCap, ClipboardText, FileText, ChartBar, User, SignOut, CaretLeft, CaretRight, Buildings } from '@phosphor-icons/react'
 import Image from 'next/image'
 import { logger } from '@/lib/logger'
 import FacultyCommandPalette from '@/components/features/search/FacultyCommandPalette'
@@ -77,17 +77,17 @@ export default function FacultySidebar({ isOpen, onClose, onToggleCollapse }: Fa
     {
       name: 'DASHBOARD',
       href: '/faculty/dashboard',
-      Icon: LayoutGrid,
+      Icon: GridFour,
       relatedPaths: ['/faculty/department', '/faculty/renumeration']
     },
     { name: 'STUDENTS', href: '/faculty/peer-tutor', Icon: Users },
     { name: 'CLASSES', href: '/faculty/classes', Icon: GraduationCap },
-    { name: 'ATTENDANCE', href: '/faculty/attendance', Icon: ClipboardList },
+    { name: 'ATTENDANCE', href: '/faculty/attendance', Icon: ClipboardText },
     { name: 'EXAMS', href: '/faculty/exams', Icon: FileText },
     {
       name: 'ANALYTICS',
       href: '/faculty/analytics',
-      Icon: BarChart3,
+      Icon: ChartBar,
       relatedPaths: ['/faculty/feedback-analytics']
     },
     { name: 'FACULTY', href: '/faculty/manage-faculty', Icon: User },
@@ -195,7 +195,7 @@ export default function FacultySidebar({ isOpen, onClose, onToggleCollapse }: Fa
               onClick={handleToggleCollapse}
               className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors duration-200"
             >
-              {isCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
+              {isCollapsed ? <CaretRight className="h-5 w-5" /> : <CaretLeft className="h-5 w-5" />}
             </button>
           </div>
 
@@ -240,7 +240,7 @@ export default function FacultySidebar({ isOpen, onClose, onToggleCollapse }: Fa
               className={`flex-shrink-0 p-2 rounded-lg hover:bg-white/5 transition-colors text-gray-400 hover:text-red-400 ${showCollapsed ? 'lg:hidden' : ''}`}
               title="Sign Out"
             >
-              <LogOut className="w-5 h-5" />
+              <SignOut className="w-5 h-5" />
             </button>
           </div>
 
@@ -253,7 +253,7 @@ export default function FacultySidebar({ isOpen, onClose, onToggleCollapse }: Fa
                 className="w-full flex justify-center py-3 rounded-lg hover:bg-white/5 transition-colors text-gray-400 hover:text-red-400"
                 title="Sign Out"
               >
-                <LogOut className="w-5 h-5" />
+                <SignOut className="w-5 h-5" />
               </button>
             </div>
           )}

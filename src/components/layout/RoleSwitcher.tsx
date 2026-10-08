@@ -4,17 +4,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { RoleDetectionService, UserRole } from '@/lib/services/roleDetectionService'
-import { 
-  ShieldCheck, 
-  Building2, 
-  GraduationCap, 
-  BookOpen, 
-  ChevronDown, 
-  Check, 
-  RefreshCw, 
-  Loader2,
-  Sparkles
-} from 'lucide-react'
+import { ShieldCheck, Buildings, GraduationCap, BookOpen, CaretDown, Check, ArrowsClockwise, CircleNotch, Sparkle } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 import { cn } from '@/lib/utils'
 
@@ -41,7 +31,7 @@ export const ROLE_CONFIG: Record<UserRole, {
     shortLabel: 'Faculty',
     description: 'Department & class management',
     path: '/faculty/dashboard',
-    icon: Building2,
+    icon: Buildings,
     badgeBg: 'bg-emerald-400/10 border-emerald-400/30',
     badgeText: 'text-emerald-400',
   },
@@ -210,7 +200,7 @@ export default function RoleSwitcher({
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] flex items-center gap-1.5">
                 Switch Role
               </span>
-              {loadingRoles && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
+              {loadingRoles && <CircleNotch className="w-3 h-3 animate-spin text-gray-400" />}
             </div>
 
             <div className="py-1 space-y-1 max-h-64 overflow-y-auto custom-scrollbar">
@@ -241,7 +231,7 @@ export default function RoleSwitcher({
                     </div>
 
                     {isProcessing ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
+                      <CircleNotch className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
                     ) : isSelected ? (
                       <Check className="w-4 h-4 text-[#bef264] flex-shrink-0 ml-2" />
                     ) : null}
@@ -309,7 +299,7 @@ export default function RoleSwitcher({
           </div>
         </div>
 
-        <ChevronDown
+        <CaretDown
           className={cn(
             'w-4 h-4 text-gray-400 group-hover:text-white transition-transform duration-200 flex-shrink-0 ml-2',
             isOpen && 'rotate-180 text-[#bef264]'
@@ -328,7 +318,7 @@ export default function RoleSwitcher({
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] flex items-center gap-1.5">
              Select User Role
             </span>
-            {loadingRoles && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
+            {loadingRoles && <CircleNotch className="w-3 h-3 animate-spin text-gray-400" />}
           </div>
 
           <div className="space-y-1 max-h-60 overflow-y-auto custom-scrollbar">
@@ -359,7 +349,7 @@ export default function RoleSwitcher({
                   </div>
 
                   {isProcessing ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-white uppercase flex-shrink-0 ml-2" />
+                    <CircleNotch className="w-4 h-4 animate-spin text-white uppercase flex-shrink-0 ml-2" />
                   ) : isSelected ? (
                     <span className="flex items-center gap-1 px-2 py-0.5 rounded-md uppercase text-white/90 bg-[#bef264]/20 text-[#bef264] text-[10px] font-bold">
                       <Check className="w-3 h-3" /> Active

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { FacultyService } from '@/lib/services/facultyService'
 import PageHeader from '@/components/layout/PageHeader'
 import ChangePassword from '@/components/profile/ChangePassword'
-import { BookOpen, User, Users, Calendar } from 'lucide-react'
+import { BookOpen, User, Users, Calendar } from '@phosphor-icons/react'
 
 export default function FacultyPortalProfile() {
   const { user } = useAuth()

@@ -2,7 +2,7 @@
 
 import { useState, Suspense, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react'
+import { CircleNotch, Key, CheckCircle, WarningCircle } from '@phosphor-icons/react'
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
 import PixelBlast from '@/components/ui/PixelBlast'
@@ -103,7 +103,7 @@ function UpdatePasswordPageContent() {
           {error && (
             <div className="mb-6 p-4 bg-red-500/10 backdrop-blur-md border border-red-500/50 rounded-2xl flex items-center gap-3 animate-in slide-in-from-top-2 fade-in relative overflow-hidden">
                <div className="absolute left-0 top-0 bottom-0 w-1 bg-red-500"></div>
-              <AlertCircle className="h-5 w-5 text-red-400 flex-shrink-0" />
+              <WarningCircle className="h-5 w-5 text-red-400 flex-shrink-0" />
               <p className="text-xs font-bold text-red-200">{error}</p>
             </div>
           )}
@@ -112,7 +112,7 @@ function UpdatePasswordPageContent() {
             <div className="space-y-6 animate-in zoom-in-95 duration-500">
               <div className="flex justify-center mb-6">
                 <div className="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center border border-green-500/50">
-                  <CheckCircle2 className="w-10 h-10 text-green-400" />
+                  <CheckCircle className="w-10 h-10 text-green-400" />
                 </div>
               </div>
               
@@ -135,7 +135,7 @@ function UpdatePasswordPageContent() {
               <form onSubmit={handleUpdatePassword} className="space-y-4">
                 <div className="space-y-1">
                   <div className="relative flex items-center">
-                    <KeyRound className="absolute left-4 w-5 h-5 text-white/40" />
+                    <Key className="absolute left-4 w-5 h-5 text-white/40" />
                     <input
                       type="password"
                       placeholder="New Password"
@@ -149,7 +149,7 @@ function UpdatePasswordPageContent() {
 
                 <div className="space-y-1">
                   <div className="relative flex items-center">
-                    <KeyRound className="absolute left-4 w-5 h-5 text-white/40" />
+                    <Key className="absolute left-4 w-5 h-5 text-white/40" />
                     <input
                       type="password"
                       placeholder="Confirm New Password"
@@ -168,7 +168,7 @@ function UpdatePasswordPageContent() {
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2 text-black font-black tracking-wide">
                     {isLoading ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <CircleNotch className="w-5 h-5 animate-spin" />
                     ) : (
                       'Save Password'
                     )}
@@ -188,7 +188,7 @@ export default function UpdatePasswordPage() {
   return (
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center bg-black">
-        <Loader2 className="w-8 h-8 animate-spin text-[#B19EEF]" />
+        <CircleNotch className="w-8 h-8 animate-spin text-[#B19EEF]" />
       </div>
     }>
       <UpdatePasswordPageContent />

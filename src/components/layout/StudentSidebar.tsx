@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import Image from 'next/image'
-import { LayoutGrid, BookOpen, User, LogOut, ChevronLeft, ChevronRight, Building2 } from 'lucide-react'
+import { GridFour, BookOpen, User, SignOut, CaretLeft, CaretRight, Buildings } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 import { useStudentDepartment } from '@/lib/contexts/StudentDepartmentContext'
 
@@ -68,7 +68,7 @@ export default function StudentSidebar({ isOpen, onClose, isCollapsed: initialCo
   }
 
   const navigation = [
-    { name: 'Dashboard', href: '/student/dashboard', Icon: LayoutGrid },
+    { name: 'Dashboard', href: '/student/dashboard', Icon: GridFour },
     { name: 'Classes', href: '/student/classes', Icon: BookOpen },
   ]
 
@@ -134,7 +134,7 @@ export default function StudentSidebar({ isOpen, onClose, isCollapsed: initialCo
           {!showCollapsed && allocations.length > 1 && (
             <div className="mt-4 px-1">
               <label className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] block mb-1.5 flex items-center gap-1.5">
-                <Building2 className="w-3 h-3" /> Select Department
+                <Buildings className="w-3 h-3" /> Select Department
               </label>
               <select
                 value={student?.id || ''}
@@ -153,7 +153,7 @@ export default function StudentSidebar({ isOpen, onClose, isCollapsed: initialCo
           {!showCollapsed && allocations.length === 1 && student && (
             <div className="mt-4 px-1">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-[#bef264]/10 text-[#bef264] border border-[#bef264]/20">
-                <Building2 className="w-3 h-3" />
+                <Buildings className="w-3 h-3" />
                 {student.dept} (Sec {student.section})
               </span>
             </div>
@@ -208,7 +208,7 @@ export default function StudentSidebar({ isOpen, onClose, isCollapsed: initialCo
             onClick={handleToggleCollapse}
             className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors duration-200 border border-transparent hover:border-white/10"
           >
-            {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {isCollapsed ? <CaretRight className="h-4 w-4" /> : <CaretLeft className="h-4 w-4" />}
           </button>
         </div>
         </nav>
@@ -251,7 +251,7 @@ export default function StudentSidebar({ isOpen, onClose, isCollapsed: initialCo
                 `}
                 title="Sign Out"
               >
-                <LogOut className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                <SignOut className="w-4 h-4 group-hover:scale-110 transition-transform" />
               </button>
             ) : (
                <button
@@ -260,7 +260,7 @@ export default function StudentSidebar({ isOpen, onClose, isCollapsed: initialCo
                 className="flex-shrink-0 p-2 rounded-lg text-gray-400 hover:text-red-400 transition-colors"
                 title="Sign Out"
               >
-                <LogOut className="w-4 h-4" />
+                <SignOut className="w-4 h-4" />
               </button>
             )}
           </div>

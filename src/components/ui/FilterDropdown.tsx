@@ -1,5 +1,5 @@
 import React from 'react'
-import { ChevronDown } from 'lucide-react'
+import { CaretDown } from '@phosphor-icons/react'
 
 interface FilterDropdownProps {
   value: string
@@ -49,7 +49,7 @@ export default function FilterDropdown({
         ))}
       </select>
       <div className="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-gray-500">
-        <ChevronDown className="w-4 h-4" />
+        <CaretDown className="w-4 h-4" />
       </div>
     </div>
   )

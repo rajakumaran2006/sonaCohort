@@ -10,7 +10,7 @@ import { FacultyService } from '@/lib/services/facultyService'
 import { AnalyticsService, PendingClassStudent } from '@/lib/services/analyticsService'
 import { TableSkeleton } from '@/components/ui/TableSkeleton'
 import { Card } from '@/components/ui'
-import { Users, Search, Download } from 'lucide-react'
+import { Users, MagnifyingGlass, DownloadSimple } from '@phosphor-icons/react'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 
@@ -230,17 +230,17 @@ function AnalyticsContent() {
                 </h3>
 
                 <div className="flex items-center gap-3 w-full sm:w-auto">
-                  {/* Search Bar */}
+                  {/* MagnifyingGlass Bar */}
                   <div className={`flex items-center gap-2 transition-all duration-300 ${isSearchExpanded ? 'w-full sm:w-64' : 'w-auto'
                     }`}>
                     {isSearchExpanded ? (
                       <div className="relative flex-1">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                        <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input
                           type="text"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search by name..."
+                          placeholder="MagnifyingGlass by name..."
                           className="w-full pl-10 pr-4 py-2 bg-gray-50 border-2 border-gray-200 rounded-xl text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-blue-500 transition-colors"
                           autoFocus
                           onBlur={() => {
@@ -267,9 +267,9 @@ function AnalyticsContent() {
                       <button
                         onClick={() => setIsSearchExpanded(true)}
                         className="p-2 bg-gray-50 hover:bg-gray-100 rounded-xl transition-colors"
-                        title="Search students"
+                        title="MagnifyingGlass students"
                       >
-                        <Search className="w-4 h-4 text-gray-600" />
+                        <MagnifyingGlass className="w-4 h-4 text-gray-600" />
                       </button>
                     )}
                   </div>
@@ -284,7 +284,7 @@ function AnalyticsContent() {
                       }`}
                     title="Export to CSV"
                   >
-                    <Download className="w-4 h-4" />
+                    <DownloadSimple className="w-4 h-4" />
                     <span className="hidden sm:inline">EXPORT</span>
                   </button>
                 </div>
@@ -370,7 +370,7 @@ function AnalyticsContent() {
               ) : searchQuery ? (
                 <div className="py-12 flex flex-col items-center justify-center text-center">
                   <div className="w-16 h-16 bg-gray-50 rounded-3xl flex items-center justify-center mb-4">
-                    <Search className="text-gray-300 w-8 h-8" />
+                    <MagnifyingGlass className="text-gray-300 w-8 h-8" />
                   </div>
                   <p className="text-sm font-black text-gray-900 uppercase tracking-tight">No Results Found</p>
                   <p className="text-xs text-gray-500 mt-1">Try searching with a different name</p>

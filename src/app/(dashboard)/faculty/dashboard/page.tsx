@@ -24,16 +24,7 @@ import {
   BarChart, Bar, XAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell
 } from 'recharts'
-import {
-  ArrowUpRight,
-  ArrowDownRight,
-  ChevronRight,
-  GraduationCap,
-  Users,
-  Banknote,
-  MessageSquare,
-  Clock
-} from 'lucide-react'
+import { ArrowUpRight, ArrowDownRight, CaretRight, GraduationCap, Users, Money, ChatText, Clock } from '@phosphor-icons/react'
 
 interface RecentClass {
   subject_name: string
@@ -909,10 +900,10 @@ function FacultyDashboardContent() {
                             </span>
                           ) : (
                             <div className="w-6 h-6 rounded-lg bg-white shadow-sm flex items-center justify-center">
-                              <Banknote className="w-3 h-3 text-gray-400" />
+                              <Money className="w-3 h-3 text-gray-400" />
                             </div>
                           )}
-                          <ChevronRight size={14} className="text-gray-300 group-hover:text-emerald-500 transform group-hover:translate-x-1 transition-all" />
+                          <CaretRight size={14} className="text-gray-300 group-hover:text-emerald-500 transform group-hover:translate-x-1 transition-all" />
                         </div>
                       </button>
 
@@ -931,10 +922,10 @@ function FacultyDashboardContent() {
                             </span>
                           ) : (
                             <div className="w-6 h-6 rounded-lg bg-white shadow-sm flex items-center justify-center">
-                              <MessageSquare className="w-3 h-3 text-gray-400" />
+                              <ChatText className="w-3 h-3 text-gray-400" />
                             </div>
                           )}
-                          <ChevronRight size={14} className="text-gray-300 group-hover:text-blue-500 transform group-hover:translate-x-1 transition-all" />
+                          <CaretRight size={14} className="text-gray-300 group-hover:text-blue-500 transform group-hover:translate-x-1 transition-all" />
                         </div>
                       </button>
 

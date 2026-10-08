@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { AlertCircle, X } from 'lucide-react'
+import { WarningCircle, X } from '@phosphor-icons/react'
 
 interface ConfirmationModalProps {
   isOpen: boolean
@@ -47,7 +47,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         <div className="p-6">
           <div className="flex items-center justify-between mb-4">
             <div className={`p-3 rounded-full ${iconStyles[type]}`}>
-              <AlertCircle size={24} />
+              <WarningCircle size={24} />
             </div>
             <button 
               onClick={onClose}

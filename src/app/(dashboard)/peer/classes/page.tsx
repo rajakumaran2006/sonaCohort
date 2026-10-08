@@ -23,15 +23,7 @@ import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
 import FilterDropdown from '@/components/ui/FilterDropdown'
 import ExportButton from '@/components/ui/ExportButton'
 import Table, { TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table'
-import { 
-  Clock, 
-  Calendar, 
-  Search, 
-  Lock,
-  ChevronDown,
-  User,
-
-} from 'lucide-react'
+import { Clock, Calendar, MagnifyingGlass, Lock, CaretDown, User } from '@phosphor-icons/react'
 import * as XLSX from 'xlsx'
 import { logger } from '@/lib/logger'
 import { formatTimeTo12Hour } from '@/lib/utils/formatters'
@@ -317,7 +309,7 @@ function PeerClassesContent() {
        ['Export Date:', new Date().toLocaleDateString(), 'Export Time:', new Date().toLocaleTimeString()],
        ['Dept:', tutorInfoData?.dept || 'N/A', 'Year:', tutorInfoData?.year || 'N/A', 'Section:', tutorInfoData?.section || 'N/A'],
        ['Filter Applied:', filtersApplied ? 'YES' : 'NO', 'Filters:', [
-         searchTerm ? `Search: ${searchTerm}` : '',
+         searchTerm ? `MagnifyingGlass: ${searchTerm}` : '',
          filterSubject ? `Subject: ${filterSubject}` : '',
          fromDate ? `From: ${fromDate}` : '',
          toDate ? `To: ${toDate}` : ''
@@ -717,10 +709,10 @@ function PeerClassesContent() {
                              type="text"
                              value={searchTerm}
                              onChange={(e) => setSearchTerm(e.target.value)}
-                             placeholder="Search..."
+                             placeholder="MagnifyingGlass..."
                              className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 focus:border-blue-400 rounded-xl text-xs transition-all outline-none shadow-sm"
                            />
-                           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
+                           <MagnifyingGlass className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
                         </div>
                         
                         <div className="flex flex-wrap gap-3 w-full lg:w-auto">
@@ -844,7 +836,7 @@ function PeerClassesContent() {
                                 {loadingClassDetails.has(classItem.scheduled_class_id) ? (
                                   <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
                                 ) : (
-                                  <ChevronDown size={18} className={`transition-transform duration-200 ${expandedRows.has(classItem.scheduled_class_id) ? 'rotate-180' : ''}`} />
+                                  <CaretDown size={18} className={`transition-transform duration-200 ${expandedRows.has(classItem.scheduled_class_id) ? 'rotate-180' : ''}`} />
                                 )}
                               </button>
                             )}
@@ -942,7 +934,7 @@ function PeerClassesContent() {
                         ) : (
                           <div className="flex flex-col items-center justify-center">
                             <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mb-3">
-                              <Search className="w-5 h-5 text-gray-300" />
+                              <MagnifyingGlass className="w-5 h-5 text-gray-300" />
                             </div>
                             <p className="text-xs font-bold text-gray-900 uppercase tracking-wider">No classes found</p>
                             <p className="text-[10px] text-gray-400 mt-1">Try adjusting your filters or search terms</p>
@@ -1035,7 +1027,7 @@ function PeerClassesContent() {
                                                 {loadingClassDetails.has(classItem.scheduled_class_id) ? (
                                                   <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
                                                 ) : (
-                                                  <ChevronDown size={16} className={`transition-transform duration-200 ${expandedRows.has(classItem.scheduled_class_id) ? 'rotate-180' : ''}`} />
+                                                  <CaretDown size={16} className={`transition-transform duration-200 ${expandedRows.has(classItem.scheduled_class_id) ? 'rotate-180' : ''}`} />
                                                 )}
                                              </button>
                                           )}
@@ -1161,7 +1153,7 @@ function PeerClassesContent() {
                                     ) : (
                                        <div className="flex flex-col items-center justify-center">
                                           <div className="w-12 h-12 bg-gray-50 rounded-[2rem] flex items-center justify-center mb-3">
-                                             <Search className="w-5 h-5 text-gray-300" />
+                                             <MagnifyingGlass className="w-5 h-5 text-gray-300" />
                                           </div>
                                           <p className="text-xs font-bold text-gray-900 uppercase tracking-wider">No classes found</p>
                                           <p className="text-[10px] text-gray-400 mt-1">Try adjusting your filters or search terms</p>

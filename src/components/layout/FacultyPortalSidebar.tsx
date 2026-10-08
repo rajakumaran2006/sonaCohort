@@ -5,7 +5,7 @@ import   { useAuth } from '@/lib/auth/AuthContext'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
-import { User, LogOut, ChevronLeft, ChevronRight, BookOpen } from 'lucide-react'
+import { User, SignOut, CaretLeft, CaretRight, BookOpen } from '@phosphor-icons/react'
 import Image from 'next/image'
 import { logger } from '@/lib/logger'
 
@@ -125,7 +125,7 @@ export default function FacultyPortalSidebar({ isOpen, onClose }: FacultyPortalS
               onClick={handleToggleCollapse}
               className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors duration-200"
             >
-              {isCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
+              {isCollapsed ? <CaretRight className="h-5 w-5" /> : <CaretLeft className="h-5 w-5" />}
             </button>
           </div>
         </nav>
@@ -152,7 +152,7 @@ export default function FacultyPortalSidebar({ isOpen, onClose }: FacultyPortalS
               className="p-2 rounded-lg hover:bg-red-500/10 hover:text-red-400 text-gray-400 transition-colors"
               title="Sign Out"
             >
-              <LogOut className="w-5 h-5" />
+              <SignOut className="w-5 h-5" />
             </button>
           </div>
         </div>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { X, Loader2, Send } from 'lucide-react'
+import { X, CircleNotch, PaperPlaneTilt } from '@phosphor-icons/react'
 import { peertutors } from '@/lib/services/peerTutorService'
 import { logger } from '@/lib/logger'
 
@@ -85,7 +85,7 @@ export default function SendNotificationModal({
           <div className="flex items-center gap-3">
             <div>
               <h3 className="text-xl font-bold uppercase text-gray-900 tracking-tight">
-                Send Notification
+                PaperPlaneTilt Notification
               </h3>
               <p className="text-sm text-gray-500 mt-0.5">
                 Notify peer tutors about important updates
@@ -117,7 +117,7 @@ export default function SendNotificationModal({
                 />
                 <div className="flex-1">
                   <p className="text-sm font-medium text-gray-900">All Peer Tutors</p>
-                  <p className="text-xs text-gray-500 mt-0.5">Send to all {peerTutors.length} peer tutors</p>
+                  <p className="text-xs text-gray-500 mt-0.5">PaperPlaneTilt to all {peerTutors.length} peer tutors</p>
                 </div>
               </label>
               
@@ -131,7 +131,7 @@ export default function SendNotificationModal({
                   />
                   <div className="flex-1">
                     <p className="text-sm font-medium text-gray-900">Selected Peer Tutors</p>
-                    <p className="text-xs text-gray-500 mt-0.5">Send to {selectedPeerTutorIds.length} selected peer tutors</p>
+                    <p className="text-xs text-gray-500 mt-0.5">PaperPlaneTilt to {selectedPeerTutorIds.length} selected peer tutors</p>
                   </div>
                 </label>
               )}
@@ -189,13 +189,13 @@ export default function SendNotificationModal({
               >
                 {isSending ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <CircleNotch className="w-4 h-4 animate-spin" />
                     Sending...
                   </>
                 ) : (
                   <>
-                    <Send className="w-4 h-4" />
-                    Send Notification
+                    <PaperPlaneTilt className="w-4 h-4" />
+                    PaperPlaneTilt Notification
                   </>
                 )}
               </button>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { X, Search, Loader2, Mail, User, CheckCircle, AlertCircle } from 'lucide-react'
+import { X, MagnifyingGlass, CircleNotch, Envelope, User, CheckCircle, WarningCircle } from '@phosphor-icons/react'
 import { StudentService, Student } from '@/lib/services/studentService'
 import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
 import { MicrosoftUser } from '@/lib/types'
@@ -115,27 +115,27 @@ export default function EmailAssignmentModal({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 min-h-0">
           {!showConfirmation ? (
             <>
-              {/* Search Bar */}
+              {/* MagnifyingGlass Bar */}
               <div className="relative mb-4 sm:mb-6">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <Search className="h-5 w-5 text-gray-400" />
+                  <MagnifyingGlass className="h-5 w-5 text-gray-400" />
                 </div>
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search for user..."
+                  placeholder="MagnifyingGlass for user..."
                   className="block w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm text-sm sm:text-base"
                   autoFocus
                 />
                 {isSearching && (
                   <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
-                    <Loader2 className="h-5 w-5 text-blue-500 animate-spin" />
+                    <CircleNotch className="h-5 w-5 text-blue-500 animate-spin" />
                   </div>
                 )}
               </div>
 
-              {/* Search Results */}
+              {/* MagnifyingGlass Results */}
               <div className="bg-gray-50 rounded-xl border border-gray-200 min-h-[300px] max-h-[400px] overflow-y-auto">
                 {searchResults.length > 0 ? (
                   <div className="divide-y divide-gray-200">
@@ -156,7 +156,7 @@ export default function EmailAssignmentModal({
                                 {user.displayName || 'Unknown Name'}
                               </p>
                               <div className="flex items-center gap-1 text-xs text-gray-600">
-                                <Mail className="w-3 h-3" />
+                                <Envelope className="w-3 h-3" />
                                 <span className="truncate">
                                   {user.mail || user.userPrincipalName || 'No email'}
                                 </span>
@@ -170,13 +170,13 @@ export default function EmailAssignmentModal({
                   </div>
                 ) : searchQuery ? (
                   <div className="flex flex-col items-center justify-center h-[300px] text-gray-400">
-                    <Search className="w-12 h-12 mb-3 opacity-50" />
+                    <MagnifyingGlass className="w-12 h-12 mb-3 opacity-50" />
                     <p className="font-semibold">NO RESULTS FOUND</p>
                     <p className="text-xs mt-1">Try searching with a different query</p>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center h-[300px] text-gray-400">
-                    <Search className="w-12 h-12 mb-3 opacity-50" />
+                    <MagnifyingGlass className="w-12 h-12 mb-3 opacity-50" />
                     <p className="font-semibold">SEARCH FOR USERS</p>
                     <p className="text-xs mt-1">Enter a name or email to search Microsoft Graph</p>
                   </div>
@@ -188,7 +188,7 @@ export default function EmailAssignmentModal({
             <div className="space-y-6">
               <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-5">
                 <div className="flex items-start gap-3">
-                  <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+                  <WarningCircle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
                   <div className="flex-1">
                     <h4 className="text-sm font-bold text-yellow-900 mb-1">NAME WILL BE UPDATED</h4>
                     <p className="text-xs text-yellow-800">
@@ -251,7 +251,7 @@ export default function EmailAssignmentModal({
             >
               {isAssigning ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <CircleNotch className="w-4 h-4 animate-spin" />
                   ASSIGNING...
                 </>
               ) : (

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { KeyRound, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff, X } from 'lucide-react'
+import { Key, CircleNotch, CheckCircle, WarningCircle, Eye, EyeSlash, X } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
 export default function ChangePassword() {
@@ -76,7 +76,7 @@ export default function ChangePassword() {
         onClick={() => setIsOpen(true)}
         className="flex items-center gap-2.5 px-5 py-3 bg-gray-900 hover:bg-gray-800 text-white rounded-xl font-bold text-sm transition-all hover:shadow-lg hover:scale-[1.02] active:scale-[0.98]"
       >
-        <KeyRound className="w-4 h-4" />
+        <Key className="w-4 h-4" />
         Change Password
       </button>
 
@@ -102,7 +102,7 @@ export default function ChangePassword() {
             {/* Header */}
             <div className="flex items-center gap-3 mb-6">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#84cc16] to-[#65a30d] flex items-center justify-center shadow-lg">
-                <KeyRound className="w-5 h-5 text-black" />
+                <Key className="w-5 h-5 text-black" />
               </div>
               <div>
                 <h2 className="text-lg font-black text-gray-900">Change Password</h2>
@@ -112,14 +112,14 @@ export default function ChangePassword() {
 
             {error && (
               <div className="mb-5 p-3.5 bg-red-50 border border-red-200 rounded-xl flex items-center gap-3 animate-in slide-in-from-top-2">
-                <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
+                <WarningCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
                 <p className="text-xs font-bold text-red-700">{error}</p>
               </div>
             )}
 
             {success && (
               <div className="mb-5 p-3.5 bg-green-50 border border-green-200 rounded-xl flex items-center gap-3 animate-in slide-in-from-top-2">
-                <CheckCircle2 className="h-4 w-4 text-green-500 flex-shrink-0" />
+                <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
                 <p className="text-xs font-bold text-green-700">{success}</p>
               </div>
             )}
@@ -128,7 +128,7 @@ export default function ChangePassword() {
               <div>
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 block">New Password</label>
                 <div className="relative flex items-center">
-                  <KeyRound className="absolute left-3.5 w-4 h-4 text-gray-400" />
+                  <Key className="absolute left-3.5 w-4 h-4 text-gray-400" />
                   <input
                     type={showNewPassword ? 'text' : 'password'}
                     placeholder="Enter new password"
@@ -142,7 +142,7 @@ export default function ChangePassword() {
                     onClick={() => setShowNewPassword(!showNewPassword)}
                     className="absolute right-3.5 text-gray-400 hover:text-gray-700 transition-colors"
                   >
-                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showNewPassword ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
@@ -150,7 +150,7 @@ export default function ChangePassword() {
               <div>
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 block">Confirm Password</label>
                 <div className="relative flex items-center">
-                  <KeyRound className="absolute left-3.5 w-4 h-4 text-gray-400" />
+                  <Key className="absolute left-3.5 w-4 h-4 text-gray-400" />
                   <input
                     type={showConfirmPassword ? 'text' : 'password'}
                     placeholder="Re-enter new password"
@@ -164,7 +164,7 @@ export default function ChangePassword() {
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="absolute right-3.5 text-gray-400 hover:text-gray-700 transition-colors"
                   >
-                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showConfirmPassword ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
@@ -186,7 +186,7 @@ export default function ChangePassword() {
                   <span className="flex items-center justify-center gap-2 text-black font-black tracking-wide">
                     {isLoading ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <CircleNotch className="w-4 h-4 animate-spin" />
                         Updating...
                       </>
                     ) : (

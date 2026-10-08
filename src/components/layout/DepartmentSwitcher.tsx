@@ -3,16 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
-import { 
-  Building2, 
-  ChevronDown, 
-  Check, 
-  RefreshCw, 
-  Loader2, 
-  Sparkles,
-  Calendar,
-  Layers
-} from 'lucide-react'
+import { Buildings, CaretDown, Check, ArrowsClockwise, CircleNotch, Sparkle, Calendar, Stack } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { logger } from '@/lib/logger'
 
@@ -86,7 +77,7 @@ function FacultyDepartmentSwitcher({
             className={cn('p-2.5 rounded-xl border flex items-center justify-center', containerBg)} 
             title={`Dept: ${currentName}`}
           >
-            <Building2 className="w-5 h-5 text-[#bef264]" />
+            <Buildings className="w-5 h-5 text-[#bef264]" />
           </div>
         </div>
       )
@@ -102,7 +93,7 @@ function FacultyDepartmentSwitcher({
           )}
           title={`Switch Department (${departments.length} Available)`}
         >
-          <Building2 className="w-5 h-5 text-[#bef264] group-hover:scale-110 transition-transform" />
+          <Buildings className="w-5 h-5 text-[#bef264] group-hover:scale-110 transition-transform" />
           <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#bef264] rounded-full ring-2 ring-[#0f291e]" />
         </button>
 
@@ -115,9 +106,9 @@ function FacultyDepartmentSwitcher({
           >
             <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between">
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3" /> Switch Department
+                <Sparkle className="w-3 h-3" /> Switch Department
               </span>
-              {isLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
+              {isLoading && <CircleNotch className="w-3 h-3 animate-spin text-gray-400" />}
             </div>
 
             <div className="py-1 space-y-1 max-h-64 overflow-y-auto custom-scrollbar">
@@ -147,7 +138,7 @@ function FacultyDepartmentSwitcher({
                     </div>
 
                     {isProcessing ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
+                      <CircleNotch className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
                     ) : isSelected ? (
                       <Check className="w-4 h-4 text-[#bef264] flex-shrink-0 ml-2" />
                     ) : null}
@@ -167,14 +158,14 @@ function FacultyDepartmentSwitcher({
       <div className={cn('my-2 px-3', className)}>
         <div className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 mb-1.5 flex items-center px-1">
           <span className="flex items-center gap-1.5 text-gray-300">
-            <Building2 className="w-3 h-3 text-[#bef264]" /> Department
+            <Buildings className="w-3 h-3 text-[#bef264]" /> Department
           </span>
         </div>
 
         <div className={cn('w-full p-2.5 rounded-2xl border flex items-center justify-between opacity-90', containerBg)}>
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="p-2 rounded-xl border flex-shrink-0 bg-emerald-400/10 border-emerald-400/30">
-              <Building2 className="w-4 h-4 text-emerald-400" />
+              <Buildings className="w-4 h-4 text-emerald-400" />
             </div>
             <div className="truncate">
               <span className="text-xs font-bold text-white uppercase tracking-wide truncate block">
@@ -215,7 +206,7 @@ function FacultyDepartmentSwitcher({
           </div>
         </div>
 
-        <ChevronDown
+        <CaretDown
           className={cn(
             'w-4 h-4 text-gray-400 group-hover:text-white transition-transform duration-200 flex-shrink-0 ml-2',
             isOpen && 'rotate-180 text-[#bef264]'
@@ -234,7 +225,7 @@ function FacultyDepartmentSwitcher({
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] flex items-center gap-1.5">
              Select Department
             </span>
-            {isLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
+            {isLoading && <CircleNotch className="w-3 h-3 animate-spin text-gray-400" />}
           </div>
 
           <div className="space-y-1 max-h-60 overflow-y-auto custom-scrollbar">
@@ -276,7 +267,7 @@ function FacultyDepartmentSwitcher({
                   </div>
 
                   {isProcessing ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
+                    <CircleNotch className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
                   ) : isSelected ? (
                     <Check className="w-4 h-4 text-[#bef264] flex-shrink-0 ml-2" />
                   ) : null}
@@ -342,7 +333,7 @@ function PeerDepartmentSwitcher({
       return (
         <div className={cn('flex justify-center my-2 opacity-80', className)}>
           <div className={cn('p-2.5 rounded-xl border flex items-center justify-center', containerBg)} title={`Dept: ${currentName}`}>
-            <Building2 className="w-5 h-5 text-[#bef264]" />
+            <Buildings className="w-5 h-5 text-[#bef264]" />
           </div>
         </div>
       )
@@ -358,7 +349,7 @@ function PeerDepartmentSwitcher({
           )}
           title={`Switch Allocation (${allocations.length} Available)`}
         >
-          <Building2 className="w-5 h-5 text-[#bef264] group-hover:scale-110 transition-transform" />
+          <Buildings className="w-5 h-5 text-[#bef264] group-hover:scale-110 transition-transform" />
           <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#bef264] rounded-full ring-2 ring-[#0f291e]" />
         </button>
 
@@ -366,9 +357,9 @@ function PeerDepartmentSwitcher({
           <div className={cn('absolute left-full ml-3 top-0 w-64 p-2 rounded-2xl border z-50 animate-in fade-in zoom-in-95 duration-150', popoverBg)}>
             <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between">
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3" /> Switch Allocation
+                <Sparkle className="w-3 h-3" /> Switch Allocation
               </span>
-              {isLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
+              {isLoading && <CircleNotch className="w-3 h-3 animate-spin text-gray-400" />}
             </div>
 
             <div className="py-1 space-y-1 max-h-64 overflow-y-auto custom-scrollbar">
@@ -392,7 +383,7 @@ function PeerDepartmentSwitcher({
                     </div>
 
                     {isProcessing ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
+                      <CircleNotch className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
                     ) : isSelected ? (
                       <Check className="w-4 h-4 text-[#bef264] flex-shrink-0 ml-2" />
                     ) : null}
@@ -411,14 +402,14 @@ function PeerDepartmentSwitcher({
       <div className={cn('my-2 px-3', className)}>
         <div className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 mb-1.5 flex items-center px-1">
           <span className="flex items-center gap-1.5 text-gray-300">
-            <Building2 className="w-3 h-3 text-[#bef264]" /> Allocation
+            <Buildings className="w-3 h-3 text-[#bef264]" /> Allocation
           </span>
         </div>
 
         <div className={cn('w-full p-2.5 rounded-2xl border flex items-center justify-between opacity-90', containerBg)}>
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="p-2 rounded-xl border flex-shrink-0 bg-sky-400/10 border-sky-400/30">
-              <Building2 className="w-4 h-4 text-sky-400" />
+              <Buildings className="w-4 h-4 text-sky-400" />
             </div>
             <div className="truncate">
               <span className="text-xs font-bold text-white uppercase tracking-wide truncate block">
@@ -436,7 +427,7 @@ function PeerDepartmentSwitcher({
     <div className={cn('relative my-2 px-3', className)} ref={popoverRef}>
       <div className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 mb-1.5 flex items-center justify-between px-1">
         <span className="flex items-center gap-1.5 text-gray-300">
-          <RefreshCw className="w-3 h-3 text-[#bef264]" /> Active Dept
+          <ArrowsClockwise className="w-3 h-3 text-[#bef264]" /> Active Dept
         </span>
         <span className="text-[9px] bg-[#bef264]/20 text-[#bef264] px-2 py-0.5 rounded-full font-bold">
           {allocations.length} Available
@@ -452,7 +443,7 @@ function PeerDepartmentSwitcher({
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="p-2 rounded-xl border flex-shrink-0 bg-sky-400/10 border-sky-400/30">
-            <Building2 className="w-4 h-4 text-sky-400" />
+            <Buildings className="w-4 h-4 text-sky-400" />
           </div>
           <div className="truncate">
             <div className="flex items-center gap-1.5">
@@ -464,7 +455,7 @@ function PeerDepartmentSwitcher({
           </div>
         </div>
 
-        <ChevronDown
+        <CaretDown
           className={cn(
             'w-4 h-4 text-gray-400 group-hover:text-white transition-transform duration-200 flex-shrink-0 ml-2',
             isOpen && 'rotate-180 text-[#bef264]'
@@ -476,9 +467,9 @@ function PeerDepartmentSwitcher({
         <div className={cn('absolute left-3 right-3 bottom-full mb-2 p-2 rounded-2xl border z-50 animate-in fade-in slide-in-from-bottom-2 duration-150', popoverBg)}>
           <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between mb-1">
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] flex items-center gap-1.5">
-              <Sparkles className="w-3 h-3" /> Select Department / Section
+              <Sparkle className="w-3 h-3" /> Select Department / Section
             </span>
-            {isLoading && <Loader2 className="w-3 h-3 animate-spin text-gray-400" />}
+            {isLoading && <CircleNotch className="w-3 h-3 animate-spin text-gray-400" />}
           </div>
 
           <div className="space-y-1 max-h-60 overflow-y-auto custom-scrollbar">
@@ -502,7 +493,7 @@ function PeerDepartmentSwitcher({
                   </div>
 
                   {isProcessing ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
+                    <CircleNotch className="w-4 h-4 animate-spin text-[#bef264] flex-shrink-0 ml-2" />
                   ) : isSelected ? (
                     <Check className="w-4 h-4 text-[#bef264] flex-shrink-0 ml-2" />
                   ) : null}

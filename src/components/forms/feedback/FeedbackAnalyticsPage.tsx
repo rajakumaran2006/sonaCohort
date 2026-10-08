@@ -7,7 +7,7 @@ import { FeedbackAnalyticsService, ResponseAnalytics, StudentResponseAnalytics }
 import { DepartmentService } from '@/lib/services/departmentService'
 import { TableSkeleton } from '@/components/ui/TableSkeleton'
 import jsPDF from 'jspdf'
-import { Star, Users, Clock, Download, Filter, X, UserX } from 'lucide-react'
+import { Star, Users, Clock, DownloadSimple, Funnel, X, UserMinus } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
 // Helper functions
@@ -153,7 +153,7 @@ export default function FeedbackAnalyticsPage({ form }: FeedbackAnalyticsPagePro
   const [error, setError] = useState<string | null>(null)
   const [trends, setTrends] = useState<Array<{ date: string; responses: number }>>([])
   
-  // Filter state
+  // Funnel state
   const [startDate, setStartDate] = useState<string>('')
   const [endDate, setEndDate] = useState<string>('')
   const [selectedQuestionId, setSelectedQuestionId] = useState<string>('')
@@ -598,7 +598,7 @@ export default function FeedbackAnalyticsPage({ form }: FeedbackAnalyticsPagePro
           <div className="flex justify-between items-start mb-4">
             <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Pending</h3>
             <div className="p-2 border border-gray-100 rounded-lg group-hover:bg-gray-50 transition-colors">
-              <UserX className="w-4 h-4 text-orange-500" />
+              <UserMinus className="w-4 h-4 text-orange-500" />
             </div>
           </div>
           <div className="text-4xl font-extrabold text-orange-500 mb-2">
@@ -615,7 +615,7 @@ export default function FeedbackAnalyticsPage({ form }: FeedbackAnalyticsPagePro
                   : 'bg-orange-700 text-white hover:bg-orange-800 cursor-pointer'
               }`}
             >
-              <Download className="w-3 h-3" />
+              <DownloadSimple className="w-3 h-3" />
               Export
             </button>
           </div>
@@ -782,7 +782,7 @@ export default function FeedbackAnalyticsPage({ form }: FeedbackAnalyticsPagePro
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                {/* Filter Dropdown */}
+                {/* Funnel Dropdown */}
                 <div className="relative" ref={filterDropdownRef}>
                   <button
                     onClick={() => setShowFilters(!showFilters)}
@@ -792,8 +792,8 @@ export default function FeedbackAnalyticsPage({ form }: FeedbackAnalyticsPagePro
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   >
-                    <Filter className="w-4 h-4" />
-                    Filter
+                    <Funnel className="w-4 h-4" />
+                    Funnel
                   </button>
                   
                   {showFilters && (
@@ -838,7 +838,7 @@ export default function FeedbackAnalyticsPage({ form }: FeedbackAnalyticsPagePro
                       : 'bg-gray-900 text-white hover:bg-gray-800'
                   }`}
                 >
-                  <Download className="w-4 h-4" />
+                  <DownloadSimple className="w-4 h-4" />
                   Export PDF
                 </button>
               </div>

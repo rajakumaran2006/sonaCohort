@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react'
+import { DownloadSimple } from '@phosphor-icons/react'
 
 interface ExportButtonProps {
   onClick: () => void
@@ -33,7 +33,7 @@ export default function ExportButton({
         ${className}
       `}
     >
-      <Download className={`w-3.5 h-3.5 ${isLoading ? 'animate-bounce' : ''}`} />
+      <DownloadSimple className={`w-3.5 h-3.5 ${isLoading ? 'animate-bounce' : ''}`} />
       <span>{isLoading ? 'EXPORTING...' : text}</span>
     </button>
   )

@@ -12,10 +12,7 @@ import { AdditionalClassService } from '@/lib/services/additionalClassService'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { useRouter, useParams } from 'next/navigation'
 import { useState, useEffect, useCallback } from 'react'
-import {
-  ArrowUpRight,
-  LayoutGrid
-} from 'lucide-react'
+import { ArrowUpRight, GridFour } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 import { AnimatedRefreshButton } from '@/components/ui/AnimatedRefreshButton'
 import { BackButton } from '@/components/ui/BackButton'
@@ -343,7 +340,7 @@ function YearContent() {
                 {sectionStats.length === 0 ? (
                   <div className="bg-white p-8 rounded-[28px] border border-gray-100 shadow-sm text-center">
                     <div className="w-16 h-16 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
-                      <LayoutGrid className="w-8 h-8 text-gray-300" />
+                      <GridFour className="w-8 h-8 text-gray-300" />
                     </div>
                     <p className="text-sm font-bold text-gray-400 uppercase tracking-widest">No sections found</p>
                     <p className="text-xs text-gray-400 mt-2">Sections will appear here once configured</p>

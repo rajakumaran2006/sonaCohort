@@ -7,13 +7,7 @@ import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
 import { ScheduledClassService } from '@/lib/services/scheduledClassService'
 import { createClient } from '@/lib/supabase/client'
 import { motion, AnimatePresence, Variants } from 'framer-motion'
-import { 
-  X, 
-  ArrowRight, 
-  Loader2,
-  CheckCircle,
-  XCircle
-} from 'lucide-react'
+import { X, ArrowRight, CircleNotch, CheckCircle, XCircle } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { isValidUrl } from '@/lib/utils/validators'
@@ -676,7 +670,7 @@ export default function ClassDetailsModal({ isOpen, onClose, classItem, userEmai
                                         disabled={!topics.trim() || !startTime || !endTime || !meetingLink || saving}
                                         className="flex items-center justify-center gap-2 bg-gray-900 text-white px-6 sm:px-8 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-bold text-sm sm:text-base shadow-xl shadow-gray-200 hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:scale-100"
                                     >
-                                        {saving ? <Loader2 className="animate-spin" size={18} /> : 'NEXT'} <ArrowRight size={18} />
+                                        {saving ? <CircleNotch className="animate-spin" size={18} /> : 'NEXT'} <ArrowRight size={18} />
                                     </button>
                                 </div>
                                 </div>
@@ -787,7 +781,7 @@ export default function ClassDetailsModal({ isOpen, onClose, classItem, userEmai
                                                     disabled={saving}
                                                     className="flex items-center gap-2 bg-gray-900 text-white uppercase px-10 py-4 rounded-2xl font-bold shadow-xl shadow-gray-200 hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 min-w-[200px] justify-center"
                                                 >
-                                                    {saving ? <Loader2 className="animate-spin" size={20} /> : 'UPDATE'}
+                                                    {saving ? <CircleNotch className="animate-spin" size={20} /> : 'UPDATE'}
                                                 </button>
                                              </div>
                                          );
@@ -801,7 +795,7 @@ export default function ClassDetailsModal({ isOpen, onClose, classItem, userEmai
                                                 disabled={saving}
                                                 className="flex items-center gap-2 bg-gray-900 text-white px-10 py-4 rounded-2xl font-bold shadow-xl shadow-gray-200 hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 min-w-[200px] justify-center"
                                             >
-                                                {saving ? <Loader2 className="animate-spin" size={20} /> : 'Submit Class'}
+                                                {saving ? <CircleNotch className="animate-spin" size={20} /> : 'Submit Class'}
                                             </button>
                                          </div>
                                      );

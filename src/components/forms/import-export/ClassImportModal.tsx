@@ -5,7 +5,7 @@ import { ClassService } from '@/lib/services/classService'
 import { ScheduledClassService } from '@/lib/services/scheduledClassService'
 import { toast } from 'sonner'
 import * as XLSX from 'xlsx'
-import { X, Upload, AlertCircle, Calendar } from 'lucide-react'
+import { X, UploadSimple, WarningCircle, Calendar } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
 interface ClassImportModalProps {
@@ -548,7 +548,7 @@ export default function ClassImportModal({
                   onChange={handleFileUpload}
                   className="hidden"
                 />
-                <Upload className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                <UploadSimple className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                 <h4 className="text-lg font-semibold text-gray-900 mb-2">UPLOAD EXCEL FILE</h4>
                 <p className="text-sm text-gray-600 mb-8">Click to select or drag and drop</p>
                 
@@ -634,7 +634,7 @@ export default function ClassImportModal({
               {invalidCount > 0 && (
                 <div className="flex items-start gap-3 bg-red-50/50 border border-red-100 rounded-2xl p-4">
                   <div className="p-2 bg-red-100 rounded-lg">
-                    <AlertCircle className="w-4 h-4 text-red-600" />
+                    <WarningCircle className="w-4 h-4 text-red-600" />
                   </div>
                   <div className="flex-1 text-xs text-red-800">
                     <p className="font-black uppercase tracking-wider mb-0.5">Validation Failure</p>

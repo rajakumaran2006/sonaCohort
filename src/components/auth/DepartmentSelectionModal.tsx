@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Building2, Check, Loader2, LogOut, Calendar } from 'lucide-react'
+import { Buildings, Check, CircleNotch, SignOut, Calendar } from '@phosphor-icons/react'
 
 export interface SelectableDepartment {
   id: string
@@ -50,7 +50,7 @@ export default function DepartmentSelectionModal({
         {/* Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#bef264]/20 border border-[#bef264]/40 text-[#225039] mb-3 shadow-inner">
-            <Building2 className="w-6 h-6 text-[#163a2b]" />
+            <Buildings className="w-6 h-6 text-[#163a2b]" />
           </div>
           <h2 className="text-2xl font-black text-gray-900 uppercase tracking-tight mb-1">{title}</h2>
           <p className="text-gray-500 font-medium text-xs tracking-wide">{subtitle}</p>
@@ -78,9 +78,9 @@ export default function DepartmentSelectionModal({
                     : 'bg-gray-100 text-gray-500 group-hover:bg-[#bef264]/30 group-hover:text-[#163a2b]'
                 }`}>
                   {isSelected && isTransitioning ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <CircleNotch className="w-5 h-5 animate-spin" />
                   ) : (
-                    <Building2 className="w-5 h-5" />
+                    <Buildings className="w-5 h-5" />
                   )}
                 </div>
 
@@ -132,7 +132,7 @@ export default function DepartmentSelectionModal({
               disabled={isTransitioning}
               className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold text-gray-400 hover:text-green-700 uppercase tracking-widest rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
             >
-              <LogOut className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+              <SignOut className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
               Use Different Account
             </button>
           </div>

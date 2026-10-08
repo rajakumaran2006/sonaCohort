@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { X, Mail, Download, CheckCircle2 } from 'lucide-react'
+import { X, Envelope, DownloadSimple, CheckCircle } from '@phosphor-icons/react'
 import { EmailService, ExportOption, AVAILABLE_EXPORTS } from '@/lib/services/emailService'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
@@ -100,7 +100,7 @@ export default function EmailExportModal({
         <div className="px-6 py-5 border-b border-gray-200 flex items-center justify-between bg-gradient-to-r from-blue-50 to-white">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-100 rounded-lg">
-              <Mail className="w-5 h-5 text-blue-600" />
+              <Envelope className="w-5 h-5 text-blue-600" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-gray-900">Send Data to Admin</h2>
@@ -123,7 +123,7 @@ export default function EmailExportModal({
               <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-xl">
                 <div className="flex items-start gap-3">
                   <div className="p-1.5 bg-blue-100 rounded-lg mt-0.5">
-                    <Mail className="w-4 h-4 text-blue-600" />
+                    <Envelope className="w-4 h-4 text-blue-600" />
                   </div>
                   <div className="flex-1">
                     <h3 className="text-sm font-bold text-blue-900 mb-1">How it works</h3>
@@ -181,7 +181,7 @@ export default function EmailExportModal({
                               <div className="flex items-center gap-2">
                                 <h5 className="text-sm font-bold text-gray-900">{exportOption.label}</h5>
                                 {selectedExports.has(exportOption.id) && (
-                                  <CheckCircle2 className="w-4 h-4 text-blue-600" />
+                                  <CheckCircle className="w-4 h-4 text-blue-600" />
                                 )}
                               </div>
                               <p className="text-xs text-gray-600 mt-1">{exportOption.description}</p>
@@ -210,7 +210,7 @@ export default function EmailExportModal({
           {step === 'ready' && (
             <div className="flex flex-col items-center justify-center py-12">
               <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-6">
-                <CheckCircle2 className="w-10 h-10 text-green-600" />
+                <CheckCircle className="w-10 h-10 text-green-600" />
               </div>
               <h3 className="text-lg font-bold text-gray-900 mb-2">Email Sent Successfully!</h3>
               <p className="text-sm text-gray-600 text-center max-w-md">
@@ -240,7 +240,7 @@ export default function EmailExportModal({
                 }
               `}
             >
-              <Download className="w-4 h-4" />
+              <DownloadSimple className="w-4 h-4" />
               Generate & Send ({selectedExports.size})
             </button>
           </div>

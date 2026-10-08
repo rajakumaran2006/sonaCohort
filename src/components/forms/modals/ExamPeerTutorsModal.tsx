@@ -7,7 +7,7 @@ import { Exam } from '@/lib/services/examService'
 import { logger } from '@/lib/logger'
 import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { useQuery } from '@tanstack/react-query'
-import { Filter, Eye } from 'lucide-react'
+import { Funnel, Eye } from '@phosphor-icons/react'
 
 interface ExampeerTutorModalProps {
   isOpen: boolean
@@ -45,7 +45,7 @@ export default function ExampeerTutorModal({ isOpen, onClose, exam }: ExampeerTu
     return Array.from(new Set(filtered.map(pt => pt.section))).sort()
   }, [peerTutor, selectedYear])
 
-  // Filter peer tutors based on selected filters
+  // Funnel peer tutors based on selected filters
   const filteredpeerTutor = useMemo(() => {
     if (!peerTutor) return []
     
@@ -115,12 +115,12 @@ export default function ExampeerTutorModal({ isOpen, onClose, exam }: ExampeerTu
         <div className="mb-6 space-y-4">
           <div className="flex items-center space-x-4">
             <div className="flex items-center space-x-2">
-              <Filter className="h-5 w-5 text-gray-500" />
+              <Funnel className="h-5 w-5 text-gray-500" />
               <span className="text-sm font-medium text-gray-700">Filters:</span>
             </div>
             
             <div className="flex-1 flex items-center space-x-4">
-              {/* Year Filter */}
+              {/* Year Funnel */}
               <div className="flex-1">
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Year
@@ -139,7 +139,7 @@ export default function ExampeerTutorModal({ isOpen, onClose, exam }: ExampeerTu
                 </select>
               </div>
 
-              {/* Section Filter */}
+              {/* Section Funnel */}
               <div className="flex-1">
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Section

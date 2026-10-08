@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { FacultyService } from '@/lib/services/facultyService'
 import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
 import DepartmentSelectionModal, { SelectableDepartment } from '@/components/auth/DepartmentSelectionModal'
-import { Loader2 } from 'lucide-react'
+import { CircleNotch } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
 function SelectDepartmentContent() {
@@ -126,7 +126,7 @@ function SelectDepartmentContent() {
       <div className="min-h-screen flex items-center justify-center bg-white">
         <div className="relative flex flex-col items-center gap-3">
           <div className="absolute inset-0 bg-green-500/20 blur-xl rounded-full animate-pulse"></div>
-          <Loader2 className="relative z-10 w-10 h-10 animate-spin text-green-600" />
+          <CircleNotch className="relative z-10 w-10 h-10 animate-spin text-green-600" />
           <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Loading Departments...</p>
         </div>
       </div>
@@ -163,7 +163,7 @@ export default function SelectDepartmentPage() {
       <div className="min-h-screen flex items-center justify-center bg-white">
         <div className="relative">
           <div className="absolute inset-0 bg-green-500/20 blur-xl rounded-full animate-pulse"></div>
-          <Loader2 className="relative z-10 w-10 h-10 animate-spin text-green-600" />
+          <CircleNotch className="relative z-10 w-10 h-10 animate-spin text-green-600" />
         </div>
       </div>
     }>

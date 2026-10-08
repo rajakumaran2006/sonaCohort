@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { BookOpen, Mail, Clock, Loader2 } from 'lucide-react'
+import { BookOpen, Envelope, Clock, CircleNotch } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { ScheduledClassService } from '@/lib/services/scheduledClassService'
@@ -192,7 +192,7 @@ export default function PeerTutorClassesPage() {
             
             {loading ? (
               <div className="flex justify-center items-center h-64">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+                <CircleNotch className="w-8 h-8 animate-spin text-blue-600" />
               </div>
             ) : (
               <>
@@ -209,7 +209,7 @@ export default function PeerTutorClassesPage() {
                           {peerTutor.name}
                         </h2>
                         <div className="flex items-center gap-2 text-gray-500">
-                          <Mail className="w-4 h-4 text-gray-400" />
+                          <Envelope className="w-4 h-4 text-gray-400" />
                           <span className="text-sm font-medium">{peerTutor.email}</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-4 mt-6">

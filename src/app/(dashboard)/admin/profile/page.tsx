@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/lib/auth/AuthContext'
-import { Loader2, School } from 'lucide-react'
+import { CircleNotch, Student } from '@phosphor-icons/react'
 import { useRouter } from 'next/navigation'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import PageHeader from '@/components/layout/PageHeader'
@@ -90,7 +90,7 @@ export default function AdminProfilePage() {
     return (
       <div className="min-h-screen bg-[#F8F9FA]">
         <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex items-center justify-center`}>
-          <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+          <CircleNotch className="w-8 h-8 animate-spin text-gray-400" />
         </div>
       </div>
     )
@@ -118,7 +118,7 @@ export default function AdminProfilePage() {
             <div className="mt-6 bg-white rounded-[24px] p-6 border border-gray-100 shadow-sm">
               <div className="flex items-center gap-3 mb-5">
                 <div className="p-2.5 bg-gray-100 rounded-xl">
-                  <School className="w-5 h-5 text-gray-700" />
+                  <Student className="w-5 h-5 text-gray-700" />
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-gray-900 uppercase tracking-wide">College Name</h3>

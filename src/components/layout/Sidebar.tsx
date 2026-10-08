@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
-import { LayoutGrid, BarChart3, User, LogOut, ChevronLeft, ChevronRight } from 'lucide-react'
+import { GridFour, ChartBar, User, SignOut, CaretLeft, CaretRight } from '@phosphor-icons/react'
 import Image from 'next/image'
 import { logger } from '@/lib/logger'
 
@@ -54,8 +54,8 @@ export default function Sidebar({ isOpen, onClose, onToggleCollapse }: SidebarPr
   }
 
   const navigation = [
-    { name: 'Dashboard', href: '/admin/dashboard', Icon: LayoutGrid },
-    { name: 'Analytics', href: '/admin/analytics', Icon: BarChart3 },
+    { name: 'Dashboard', href: '/admin/dashboard', Icon: GridFour },
+    { name: 'Analytics', href: '/admin/analytics', Icon: ChartBar },
   ]
 
   const handleSignOut = async () => {
@@ -152,7 +152,7 @@ export default function Sidebar({ isOpen, onClose, onToggleCollapse }: SidebarPr
               onClick={handleToggleCollapse}
               className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors duration-200 lg:flex hidden"
             >
-              {isCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
+              {isCollapsed ? <CaretRight className="h-5 w-5" /> : <CaretLeft className="h-5 w-5" />}
             </button>
             </div>
 
@@ -196,7 +196,7 @@ export default function Sidebar({ isOpen, onClose, onToggleCollapse }: SidebarPr
                 className="flex-shrink-0 p-2 rounded-lg hover:bg-white/5 transition-colors text-gray-400 hover:text-red-400"
                 title="Sign Out"
               >
-                <LogOut className="w-5 h-5" />
+                <SignOut className="w-5 h-5" />
               </button>
             )}
           </div>
@@ -210,7 +210,7 @@ export default function Sidebar({ isOpen, onClose, onToggleCollapse }: SidebarPr
                 className="w-full flex justify-center py-3 rounded-lg hover:bg-white/5 transition-colors text-gray-400 hover:text-red-400"
                 title="Sign Out"
               >
-                <LogOut className="w-5 h-5" />
+                <SignOut className="w-5 h-5" />
               </button>
             </div>
           )}

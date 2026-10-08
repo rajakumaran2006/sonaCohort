@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { X, CheckCircle, XCircle, FileText, ChevronDown, Clock, Link as LinkIcon } from 'lucide-react'
+import { X, CheckCircle, XCircle, FileText, CaretDown, Clock, Link as LinkIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { AdditionalClassService } from '@/lib/services/additionalClassService'
 import { FacultyService } from '@/lib/services/facultyService'
@@ -206,7 +206,7 @@ export default function AdditionalClassModal({
                     <option key={subject} value={subject}>{subject}</option>
                   ))}
                 </select>
-                <ChevronDown className="absolute right-4 top-4 text-gray-400 pointer-events-none" size={16} />
+                <CaretDown className="absolute right-4 top-4 text-gray-400 pointer-events-none" size={16} />
               </div>
             </div>
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Bell, X } from 'lucide-react'
+import { Bell, X } from '@phosphor-icons/react'
 import { NotificationService, Notification } from '@/lib/services/notificationService'
 import { formatDistanceToNow } from 'date-fns'
 import { logger } from '@/lib/logger'

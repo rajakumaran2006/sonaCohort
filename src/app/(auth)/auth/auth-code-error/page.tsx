@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
 import { motion, Variants } from 'framer-motion'
-import { RefreshCw, Home } from 'lucide-react'
+import { ArrowsClockwise, House } from '@phosphor-icons/react'
 
 export default function AuthCodeError() {
   return (
@@ -107,7 +107,7 @@ function AuthCodeErrorContent() {
                   href="/login"
                   className="w-full flex items-center text-white uppercase justify-center gap-2 bg-black hover:bg-neutral-800 px-8 py-4 rounded-xl transition-colors font-bold text-sm tracking-wide"
                 >
-                  <RefreshCw className="w-5 h-5 group-hover:rotate-180 transition-transform duration-500" />
+                  <ArrowsClockwise className="w-5 h-5 group-hover:rotate-180 transition-transform duration-500" />
                   Try Again
                 </Link>
               </motion.div>
@@ -117,8 +117,8 @@ function AuthCodeErrorContent() {
                   href="/"
                   className="w-full flex items-center uppercase justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 hover:text-gray-900 px-8 py-4 rounded-xl font-bold text-base border border-gray-200 hover:border-gray-300 transition-all duration-200 active:scale-[0.98]"
                 >
-                  <Home className="w-5 h-5" />
-                  Return to Home
+                  <House className="w-5 h-5" />
+                  Return to House
                 </Link>
               </motion.div>
             </div>

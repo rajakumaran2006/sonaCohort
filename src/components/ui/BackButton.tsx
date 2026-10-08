@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@phosphor-icons/react'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils/index'
 

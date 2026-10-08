@@ -11,16 +11,7 @@ import { Department } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
 import { AdminAnalyticsSkeleton } from '@/components/skeletons/AdminAnalyticsSkeleton'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
-import { 
-  Users, 
-  User, 
-  Building2, 
-  GraduationCap, 
-  Search, 
-  Download, 
-  ChevronDown,
-  X 
-} from 'lucide-react'
+import { Users, User, Buildings, GraduationCap, MagnifyingGlass, DownloadSimple, CaretDown, X } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
 interface peertutorsWithDetails extends Basepeertutors {
@@ -299,7 +290,7 @@ function AnalyticsContent() {
                    <StatCard 
                       title="Total Departments" 
                       value={departments.length} 
-                      icon={Building2} 
+                      icon={Buildings} 
                       color="gray" 
                    />
                    <StatCard 
@@ -338,9 +329,9 @@ function AnalyticsContent() {
                                disabled={filteredpeerTutor.length === 0}
                                className="flex items-center gap-2 bg-gray-900 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-gray-800 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                               <Download className="w-4 h-4" />
+                               <DownloadSimple className="w-4 h-4" />
                                <span>Export Data</span>
-                               <ChevronDown className={`w-3 h-3 transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
+                               <CaretDown className={`w-3 h-3 transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
                             </button>
 
                              {/* Dropdown Menu */}
@@ -366,10 +357,10 @@ function AnalyticsContent() {
                       {/* Filters */}
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                          <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                            <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                             <input
                                type="text"
-                               placeholder="Search..."
+                               placeholder="MagnifyingGlass..."
                                value={searchQuery}
                                onChange={(e) => setSearchQuery(e.target.value)}
                                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0f291e]/20 focus:border-[#0f291e] transition-all"
@@ -387,7 +378,7 @@ function AnalyticsContent() {
                       {filteredpeerTutor.length === 0 ? (
                          <div className="flex flex-col items-center justify-center py-16 text-center">
                             <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
-                               <Search className="w-6 h-6 text-gray-400" />
+                               <MagnifyingGlass className="w-6 h-6 text-gray-400" />
                             </div>
                             <h3 className="text-lg font-bold text-gray-900 mb-1">No results found</h3>
                             <p className="text-sm text-gray-500">Try adjusting your filters or search query.</p>
@@ -545,7 +536,7 @@ function SelectFilter({ value, onChange, options, placeholder }: { value: string
                <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
          </select>
-         <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+         <CaretDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
       </div>
    )
 }

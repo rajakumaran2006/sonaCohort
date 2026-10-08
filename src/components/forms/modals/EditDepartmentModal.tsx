@@ -6,7 +6,7 @@ import { DepartmentService } from '@/lib/services/departmentService'
 import { MicrosoftUser, Department } from '@/lib/types'
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, Input, Button } from '@/components/ui'
 import { logger } from '@/lib/logger'
-import { UserCheck, Search } from 'lucide-react'
+import { UserCheck, MagnifyingGlass } from '@phosphor-icons/react'
 
 interface EditDepartmentModalProps {
   isOpen: boolean
@@ -112,19 +112,19 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
             className="rounded-xl border-gray-200 focus:border-[#0f291e] focus:ring-[#0f291e]/20"
           />
 
-          {/* Quick Search Faculty from Directory */}
+          {/* Quick MagnifyingGlass Faculty from Directory */}
           <div>
             <label className="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wide text-[11px]">
-              Search Directory (Optional)
+              MagnifyingGlass Directory (Optional)
             </label>
             <div className="relative">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
+              <MagnifyingGlass className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
               <input
                 type="text"
                 value={facultySearch}
                 onChange={(e) => setFacultySearch(e.target.value)}
                 className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-4 focus:ring-[#0f291e]/10 focus:border-[#0f291e] transition-all"
-                placeholder="Search by name or email to auto-fill"
+                placeholder="MagnifyingGlass by name or email to auto-fill"
               />
               {isSearching && (
                 <div className="absolute right-3.5 top-3">
@@ -133,7 +133,7 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
               )}
             </div>
 
-            {/* Search Results */}
+            {/* MagnifyingGlass Results */}
             {searchResults.length > 0 && (
               <div className="mt-2 border border-gray-100 rounded-xl max-h-48 overflow-y-auto bg-white shadow-lg custom-scrollbar">
                 {searchResults.map((user) => (

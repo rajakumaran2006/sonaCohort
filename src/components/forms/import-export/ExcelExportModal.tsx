@@ -2,7 +2,7 @@
 import React, { useState } from 'react'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as XLSX from 'xlsx'
-import { Download } from 'lucide-react'
+import { DownloadSimple } from '@phosphor-icons/react'
 import { peertutorsReportData } from '@/lib/services/reportService'
 import { ReportService } from '@/lib/services/reportService'
 import { AdditionalClassService } from '@/lib/services/additionalClassService'
@@ -434,7 +434,7 @@ export default function ExcelExportModal({ isOpen, onClose, peertutorsInfo, repo
               disabled={exporting}
               className="flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-gray-200 rounded-full text-[10px] font-black text-gray-600 uppercase tracking-widest hover:bg-gray-50 hover:text-gray-900 hover:border-gray-300 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
             >
-              <Download className={`w-3.5 h-3.5 ${exporting ? 'animate-bounce' : ''}`} />
+              <DownloadSimple className={`w-3.5 h-3.5 ${exporting ? 'animate-bounce' : ''}`} />
               <span>{exporting ? 'EXPORTING...' : 'EXPORT EXCEL'}</span>
             </button>
           </div>

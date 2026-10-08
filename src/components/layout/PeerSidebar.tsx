@@ -12,7 +12,7 @@ import { logger } from '@/lib/logger'
 import { ExamService } from '@/lib/services/examService'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
-import { FileText, LogOut, User, Building2 } from 'lucide-react'
+import { FileText, SignOut, User, Buildings } from '@phosphor-icons/react'
 import { DashboardIcon, ClassesIcon, AttendanceIcon, ReportsIcon, LeftArrowIcon } from './PeerSidebarIcons'
 
 import RoleSwitcher from '@/components/layout/RoleSwitcher'
@@ -245,7 +245,7 @@ export default function PeerSidebar({ isOpen, onClose }: PeerSidebarProps) {
               className={`flex-shrink-0 p-2 rounded-lg hover:bg-red-500/10 text-gray-400 hover:text-red-400 transition-all duration-200 group ${showCollapsed ? 'lg:hidden' : ''}`}
               title="Sign Out"
             >
-              <LogOut className="w-4 h-4 group-hover:scale-110 transition-transform" />
+              <SignOut className="w-4 h-4 group-hover:scale-110 transition-transform" />
             </button>
           </div>
           
@@ -258,7 +258,7 @@ export default function PeerSidebar({ isOpen, onClose }: PeerSidebarProps) {
                 className="flex-shrink-0 p-2 rounded-lg text-gray-400 hover:text-red-400 transition-colors"
                 title="Sign Out"
               >
-                <LogOut className="w-4 h-4" />
+                <SignOut className="w-4 h-4" />
               </button>
             </div>
           )}
