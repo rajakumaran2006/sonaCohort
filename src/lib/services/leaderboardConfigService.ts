@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
+import { isMissingSchemaError, isValidUUID } from '@/lib/utils/departmentFilter'
 
 export interface ExamConfigItem {
   exam_id: string
@@ -11,6 +12,7 @@ export interface ExamConfigItem {
 export interface LeaderboardScoringConfig {
   id?: string
   department: string
+  department_id?: string | null
   scheduled_classes_weight: number
   additional_classes_weight: number
   exam_weight: number
@@ -48,21 +50,46 @@ const DEFAULT_CONFIG: Omit<LeaderboardScoringConfig, 'id' | 'department' | 'crea
 export class LeaderboardConfigService {
 
   /**
-   * Get the scoring config for a department. Returns defaults if none exists.
+   * Get the scoring config for a batch (keyed by department_id when available, fallback department name).
    */
-  static async getConfig(department: string): Promise<LeaderboardScoringConfig> {
+  static async getConfig(department: string, departmentId?: string): Promise<LeaderboardScoringConfig> {
     try {
       const supabase = createClient()
+
+      if (isValidUUID(departmentId)) {
+        const { data: byId, error: byIdErr } = await supabase
+          .from('leaderboard_scoring_config')
+          .select('*')
+          .eq('department_id', departmentId)
+          .maybeSingle()
+
+        if (!byIdErr && byId) {
+          return {
+            ...byId,
+            feedback_weight: byId.feedback_weight ?? 0,
+            exam_config: byId.exam_config || [],
+          } as LeaderboardScoringConfig
+        }
+        if (byIdErr && !isMissingSchemaError(byIdErr)) {
+          logger.error('Error fetching leaderboard config by department_id:', byIdErr)
+        }
+      }
 
       const { data, error } = await supabase
         .from('leaderboard_scoring_config')
         .select('*')
         .eq('department', department)
-        .single()
+        .limit(1)
+        .maybeSingle()
 
       if (error || !data) {
-        logger.info('No leaderboard config found for department, using defaults:', department)
-        return { department, ...DEFAULT_CONFIG }
+        logger.info('No leaderboard config found for batch, using defaults:', { department, departmentId })
+        return { department, department_id: departmentId || null, ...DEFAULT_CONFIG }
+      }
+
+      // Do not leak a config belonging to a different batch UUID
+      if (isValidUUID(departmentId) && isValidUUID(data.department_id) && data.department_id !== departmentId) {
+        return { department, department_id: departmentId, ...DEFAULT_CONFIG }
       }
 
       return {
@@ -72,12 +99,12 @@ export class LeaderboardConfigService {
       } as LeaderboardScoringConfig
     } catch (error) {
       logger.error('Error fetching leaderboard config:', error)
-      return { department, ...DEFAULT_CONFIG }
+      return { department, department_id: departmentId || null, ...DEFAULT_CONFIG }
     }
   }
 
   /**
-   * Upsert the scoring config for a department.
+   * Upsert the scoring config for a batch (keyed by department_id when available).
    */
   static async upsertConfig(
     department: string,
@@ -87,7 +114,8 @@ export class LeaderboardConfigService {
       exam_weight: number
       feedback_weight: number
       exam_config: ExamConfigItem[]
-    }
+    },
+    departmentId?: string
   ): Promise<{ success: boolean; error?: string }> {
     try {
       const total =
@@ -112,21 +140,49 @@ export class LeaderboardConfigService {
       }
 
       const supabase = createClient()
+      const basePayload = {
+        department,
+        scheduled_classes_weight: config.scheduled_classes_weight,
+        additional_classes_weight: config.additional_classes_weight,
+        exam_weight: config.exam_weight,
+        feedback_weight: config.feedback_weight,
+        exam_config: config.exam_config,
+        updated_at: new Date().toISOString(),
+      }
+
+      if (isValidUUID(departmentId)) {
+        // Check existing row by department_id first so it works cleanly with partial unique index
+        const { data: existing, error: selErr } = await supabase
+          .from('leaderboard_scoring_config')
+          .select('id')
+          .eq('department_id', departmentId)
+          .maybeSingle()
+
+        if (!selErr) {
+          if (existing?.id) {
+            const { error: updErr } = await supabase
+              .from('leaderboard_scoring_config')
+              .update({ ...basePayload, department_id: departmentId })
+              .eq('id', existing.id)
+            if (!updErr) return { success: true }
+            return { success: false, error: updErr.message }
+          } else {
+            const { error: insErr } = await supabase
+              .from('leaderboard_scoring_config')
+              .insert({ ...basePayload, department_id: departmentId })
+            if (!insErr) return { success: true }
+            if (!isMissingSchemaError(insErr)) {
+              return { success: false, error: insErr.message }
+            }
+          }
+        } else if (!isMissingSchemaError(selErr)) {
+          return { success: false, error: selErr.message }
+        }
+      }
 
       const { error } = await supabase
         .from('leaderboard_scoring_config')
-        .upsert(
-          {
-            department,
-            scheduled_classes_weight: config.scheduled_classes_weight,
-            additional_classes_weight: config.additional_classes_weight,
-            exam_weight: config.exam_weight,
-            feedback_weight: config.feedback_weight,
-            exam_config: config.exam_config,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'department' }
-        )
+        .upsert(basePayload, { onConflict: 'department' })
 
       if (error) {
         logger.error('Error upserting leaderboard config:', {

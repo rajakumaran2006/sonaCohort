@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Class } from '@/lib/services/classService'
 import { AttendanceService, AttendanceRecord } from '@/lib/services/attendanceService'
-import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
+import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
 import { ScheduledClassService } from '@/lib/services/scheduledClassService'
 import { createClient } from '@/lib/supabase/client'
 import { motion, AnimatePresence, Variants } from 'framer-motion'
@@ -27,6 +27,8 @@ const getInitials = (name: string): string => name.split(' ').map(word => word.c
 
 
 export default function ClassDetailsModal({ isOpen, onClose, classItem, userEmail, availableSubjects, onSuccess }: ClassDetailsModalProps) {
+  const { activePeerTutor } = usePeerDepartment()
+  void userEmail
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
   const [topics, setTopics] = useState<string>('')
   const [startTime, setStartTime] = useState<string>('')
@@ -65,7 +67,7 @@ export default function ClassDetailsModal({ isOpen, onClose, classItem, userEmai
     setLoading(true)
 
     try {
-      const tutorIdToUse = (classItem as { peer_tutor_id?: string })?.peer_tutor_id || (await peertutorsAuthService.getpeertutorsByEmail(userEmail))?.id
+      const tutorIdToUse = (classItem as { peer_tutor_id?: string })?.peer_tutor_id || activePeerTutor?.id
       if (!tutorIdToUse) return
       setpeertutorsId(tutorIdToUse)
 

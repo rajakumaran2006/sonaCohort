@@ -103,31 +103,32 @@ function FacultyAttendanceContent() {
   }>>([])
   const [loadingpeerTutor, setLoadingpeerTutor] = useState(false)
 
-  // Keep facultyDepartment synced with context's activeDepartment
+  // Keep facultyDepartment synced with context's activeDepartment & reset filters on batch switch
   useEffect(() => {
     if (activeDepartment?.name) {
       setFacultyDepartment(activeDepartment.name)
     }
-  }, [activeDepartment])
+    setFilters({ year: '', section: '', subject: '', date: '' })
+  }, [activeDepartment?.id, activeDepartment?.name])
 
   useEffect(() => {
     loadInitialData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [activeDepartment?.id])
 
   useEffect(() => {
-    if (facultyDepartment) {
+    if (facultyDepartment || activeDepartment?.id) {
       loadClassStatus()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [facultyDepartment, lastRefresh])
+  }, [facultyDepartment, activeDepartment?.id, lastRefresh])
 
   useEffect(() => {
-    if (facultyDepartment) {
+    if (facultyDepartment || activeDepartment?.id) {
       loadTableData()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [facultyDepartment, filters])
+  }, [facultyDepartment, activeDepartment?.id, filters])
 
   // Extract unique subjects from class status data
   useEffect(() => {
@@ -181,12 +182,12 @@ function FacultyAttendanceContent() {
         setFacultyDepartment(activeDepartment.name)
       }
 
-      // Load years
-      const yearData = await DepartmentService.getYears()
+      // Load years strictly scoped to active batch
+      const yearData = await DepartmentService.getYears(activeDepartment?.id)
       setYears(yearData)
 
-      // Load sections
-      const sectionData = await DepartmentService.getSections()
+      // Load sections strictly scoped to active batch
+      const sectionData = await DepartmentService.getSections(activeDepartment?.id)
       setSections(sectionData)
 
       // Load subjects from the classes data

@@ -36,12 +36,12 @@ export default function DateAssignmentModal({
     try {
       // Get subjects from all sections of the same year, not just current section
       // This allows users to schedule classes for subjects that exist in other sections
-      const sections = await ClassService.getSectionsForYear(dept, year)
+      const sections = await ClassService.getSectionsForYear(dept, year, faculty_id)
       
       // Get unique subjects from all sections of this year
       const subjectSet = new Set<string>()
       for (const sec of sections) {
-        const sectionSubjects = await ClassService.getUniqueSubjects(dept, year, sec)
+        const sectionSubjects = await ClassService.getUniqueSubjects(dept, year, sec, faculty_id)
         sectionSubjects.forEach(sub => subjectSet.add(sub))
       }
       
@@ -50,22 +50,22 @@ export default function DateAssignmentModal({
       logger.error('Error loading subjects:', error)
       // Fallback to current section only
       try {
-        const uniqueSubjects = await ClassService.getUniqueSubjects(dept, year, section)
+        const uniqueSubjects = await ClassService.getUniqueSubjects(dept, year, section, faculty_id)
         setSubjects(uniqueSubjects)
       } catch {
         setError('Failed to load subjects')
       }
     }
-  }, [dept, year, section])
+  }, [dept, year, section, faculty_id])
 
   const loadOccupiedDates = useCallback(async () => {
     try {
-      const dates = await ScheduledClassService.getOccupiedDates(dept, year, section)
+      const dates = await ScheduledClassService.getOccupiedDates(dept, year, section, faculty_id)
       setOccupiedDates(dates)
     } catch (error) {
       logger.error('Error loading occupied dates:', error)
     }
-  }, [dept, year, section])
+  }, [dept, year, section, faculty_id])
 
   useEffect(() => {
     if (isOpen) {
@@ -85,8 +85,8 @@ export default function DateAssignmentModal({
     setError('')
 
     try {
-      // 1. Get all sections for this year and department
-      const sections = await ClassService.getSectionsForYear(dept, year) // e.g., ['A', 'B', 'C']
+      // 1. Get all sections for this year and batch
+      const sections = await ClassService.getSectionsForYear(dept, year, faculty_id) // e.g., ['A', 'B', 'C']
       
       const results = {
         success: [] as string[],
@@ -98,7 +98,7 @@ export default function DateAssignmentModal({
       for (const currentSection of sections) {
         try {
           // A. Ensure Class (Subject) Exists in this Section
-          let classes = await ClassService.getClassesByYearSection(dept, year, currentSection)
+          let classes = await ClassService.getClassesByYearSection(dept, year, currentSection, faculty_id)
           let targetClass = classes.find(cls => cls.subject_name === selectedSubject)
 
           if (!targetClass) {
@@ -112,7 +112,7 @@ export default function DateAssignmentModal({
             })
 
             // Re-fetch to confirm creation and get ID
-            classes = await ClassService.getClassesByYearSection(dept, year, currentSection)
+            classes = await ClassService.getClassesByYearSection(dept, year, currentSection, faculty_id)
             targetClass = classes.find(cls => cls.subject_name === selectedSubject)
 
             if (!targetClass) {
@@ -123,7 +123,7 @@ export default function DateAssignmentModal({
           }
 
           // B. Check for Date Conflicts in this Section
-          const isDateFree = await ScheduledClassService.isDateAvailable(selectedDate, dept, year, currentSection)
+          const isDateFree = await ScheduledClassService.isDateAvailable(selectedDate, dept, year, currentSection, undefined, faculty_id)
           if (!isDateFree) {
             results.conflicts.push(currentSection)
             logger.warn(`Date ${selectedDate} already occupied in Section ${currentSection}`)

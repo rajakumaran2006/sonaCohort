@@ -29,7 +29,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
     
-    const { to, subject, content, attachments } = body
+    const { to, subject, content, attachments, departmentId } = body
+    const activeDeptId = (typeof departmentId === 'string' && departmentId)
+      ? departmentId
+      : request.cookies.get('active_faculty_dept_id')?.value
 
     // Validate required fields
     if (!to || !Array.isArray(to) || to.length === 0) {
@@ -52,22 +55,22 @@ export async function POST(request: NextRequest) {
     const { data: superadmin } = await supabase
       .from('superadmin')
       .select('id')
-      .eq('email', userEmail)
+      .ilike('email', userEmail)
       .maybeSingle()
     
     if (!superadmin) {
-        // Not a superadmin, so we enforce department restrictions
+        // Not a superadmin, so we enforce batch restrictions
         isRestricted = true
         
-        // 2. Check if Faculty is an Incharge (has department access)
-        const facultyDept = await FacultyService.verifyFacultyAccess(userEmail, supabase)
+        // 2. Check if Faculty is an Incharge for the active batch
+        const facultyDept = await FacultyService.verifyFacultyAccess(userEmail, supabase, activeDeptId)
         
         if (!facultyDept) {
-             return NextResponse.json({ error: 'Access denied: You are not authorized to send department emails.' }, { status: 403 })
+             return NextResponse.json({ error: 'Access denied: You are not authorized to send batch emails.' }, { status: 403 })
         }
         
-        // 3. Get allowed emails for this department
-        const deptEmails = await FacultyService.getAllDepartmentEmails(facultyDept.name, supabase)
+        // 3. Get allowed emails strictly for this batch
+        const deptEmails = await FacultyService.getAllDepartmentEmails(facultyDept.name, supabase, facultyDept.id)
         deptEmails.forEach(e => allowedEmails.add(e.toLowerCase().trim()))
         
         // 4. Also allow sending TO superadmins (in case Incharge needs to contact admin)
@@ -84,7 +87,7 @@ export async function POST(request: NextRequest) {
        if (invalidEmails.length > 0) {
           logger.warn(`[send-mail] Blocked attempt to send email to invalid recipients by ${userEmail}:`, invalidEmails)
           return NextResponse.json({ 
-            error: `Access Denied: You can only send emails to members of your allocated department. blocked recipients: ${invalidEmails.join(', ')}` 
+            error: `Access Denied: You can only send emails to members of your allocated batch. Blocked recipients: ${invalidEmails.join(', ')}` 
           }, { status: 403 })
        }
     }

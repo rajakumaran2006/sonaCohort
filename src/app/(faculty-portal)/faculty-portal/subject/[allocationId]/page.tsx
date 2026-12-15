@@ -3,7 +3,7 @@
 
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FacultyService } from '@/lib/services/facultyService'
 import { peertutorservice } from '@/lib/services/peerTutorService'
 import { ScheduledClassService, ScheduledClassWithDetails } from '@/lib/services/scheduledClassService'
@@ -26,6 +26,7 @@ export default function SubjectDetailView() {
   const params = useParams()
   const router = useRouter()
   const allocationId = params.allocationId as string
+  const queryClient = useQueryClient()
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [selectedTutorId, setSelectedTutorId] = useState<string | null>(null)
 
@@ -36,45 +37,50 @@ export default function SubjectDetailView() {
     enabled: !!allocationId
   })
 
-  // 2. Fetch Peer Tutors for this Section
+  // 2. Fetch Peer Tutors strictly for this batch & section
   const { data: peerTutors, isLoading: isTutorsLoading } = useQuery({
-    queryKey: ['peer-tutors-section', allocation?.dept, allocation?.year, allocation?.section],
+    queryKey: ['peer-tutors-section', allocation?.department_id, allocation?.dept, allocation?.year, allocation?.section],
     queryFn: async () => {
       if (!allocation) return []
-      return await peertutorservice.getpeerTutorBySection(allocation.dept, allocation.year, allocation.section)
+      return await peertutorservice.getpeerTutorBySection(
+        allocation.dept,
+        allocation.year,
+        allocation.section,
+        allocation.department_id || undefined
+      )
     },
     enabled: !!allocation
   })
 
 
-  // 3. Fetch Scheduled Classes (filtered by subject)
+  // 3. Fetch Scheduled Classes strictly scoped to batch & subject
   const { data: classes, isLoading: isClassesLoading } = useQuery({
-    queryKey: ['scheduled-classes-subject', allocation?.dept, allocation?.year, allocation?.section, allocation?.subject_name],
+    queryKey: ['scheduled-classes-subject', allocation?.department_id, allocation?.dept, allocation?.year, allocation?.section, allocation?.subject_name],
     queryFn: async () => {
       if (!allocation) return []
-      // Fetch all classes for section, then filter by subject
       const allClasses = await ScheduledClassService.getScheduledClassesByYearSection(
         allocation.dept,
         allocation.year,
-        allocation.section
+        allocation.section,
+        undefined,
+        allocation.department_id || undefined
       )
 
-      // Filter logic: Check if the class's subject_name matches the allocation's subject_name
       return allClasses.filter(c => c.class?.subject_name === allocation.subject_name)
     },
     enabled: !!allocation
   })
 
-  // 4. Fetch Additional Classes (filtered by subject & section)
+  // 4. Fetch Additional Classes strictly scoped to batch, section & subject
   const { data: additionalClasses, isLoading: isAdditionalLoading } = useQuery({
-    queryKey: ['additional-classes-subject', allocation?.dept, allocation?.year, allocation?.section, allocation?.subject_name],
+    queryKey: ['additional-classes-subject', allocation?.department_id, allocation?.dept, allocation?.year, allocation?.section, allocation?.subject_name],
     queryFn: async () => {
       if (!allocation) return []
-      // Fetch all additional classes for department
-      const allDeptClasses = await AdditionalClassService.getAllAdditionalClassesForDepartment(allocation.dept)
+      const allDeptClasses = await AdditionalClassService.getAllAdditionalClassesForDepartment(
+        allocation.dept,
+        allocation.department_id || undefined
+      )
 
-      // Filter by year, section, and subject
-      // Filter by year, section, and subject
       return allDeptClasses.filter(ac => {
         const pt = (ac as unknown as AdditionalClassWithTutorInfo).peer_tutors
         return (
@@ -89,9 +95,16 @@ export default function SubjectDetailView() {
 
   const handleRefresh = async () => {
     setIsRefreshing(true)
-    // Invalidate queries or refetch relevant data
-    // For simplicity, we just reload the page or let RQ handle cache invalidation
-    setTimeout(() => setIsRefreshing(false), 500)
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['faculty-allocation', allocationId] }),
+        queryClient.invalidateQueries({ queryKey: ['peer-tutors-section'] }),
+        queryClient.invalidateQueries({ queryKey: ['scheduled-classes-subject'] }),
+        queryClient.invalidateQueries({ queryKey: ['additional-classes-subject'] }),
+      ])
+    } finally {
+      setTimeout(() => setIsRefreshing(false), 500)
+    }
   }
 
   const isLoading = isAllocationLoading || isTutorsLoading || isClassesLoading || isAdditionalLoading

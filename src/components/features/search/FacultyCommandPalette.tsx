@@ -9,9 +9,8 @@ import Modal from '@/components/ui/Modal'
 import { StudentService } from '@/lib/services/studentService'
 import { peertutorservice } from '@/lib/services/peerTutorService'
 import { ExamService } from '@/lib/services/examService'
-import { FacultyService } from '@/lib/services/facultyService'
 import { ClassService } from '@/lib/services/classService'
-import { useAuth } from '@/lib/auth/AuthContext'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { cn } from '@/lib/utils'
 
 interface SearchResult {
@@ -29,7 +28,7 @@ export default function FacultyCommandPalette() {
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const router = useRouter()
-  const { user } = useAuth()
+  const { activeDepartment: department } = useFacultyDepartment()
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Toggle with Cmd+K / Ctrl+K
@@ -56,43 +55,32 @@ export default function FacultyCommandPalette() {
     }
   }, [isOpen])
 
-  // Verify faculty access to get department
-  const { data: department } = useQuery({
-    queryKey: ['faculty-department', user?.email],
-    queryFn: async () => {
-      if (!user?.email) return null
-      return await FacultyService.verifyFacultyAccess(user.email)
-    },
-    enabled: !!user?.email && isOpen,
-    staleTime: 10 * 60 * 1000,
-  })
-
-  // Fetch Data
+  // Fetch Data scoped strictly to the active batch
   const { data: students } = useQuery({
-    queryKey: ['all-students', department?.name],
-    queryFn: async () => department?.name ? await StudentService.getStudentsWithpeerTutorByDepartment(department.name) : [],
-    enabled: !!department?.name && isOpen,
+    queryKey: ['all-students', department?.id, department?.name],
+    queryFn: async () => department?.id ? await StudentService.getStudentsWithpeerTutorByDepartment(department.name, department.id) : [],
+    enabled: !!department?.id && isOpen,
     staleTime: 5 * 60 * 1000
   })
 
   const { data: peerTutor } = useQuery({
-    queryKey: ['all-peer-tutors', department?.name],
-    queryFn: async () => department?.name ? await peertutorservice.getpeerTutorByDepartment(department.name) : [],
-    enabled: !!department?.name && isOpen,
+    queryKey: ['all-peer-tutors', department?.id, department?.name],
+    queryFn: async () => department?.id ? await peertutorservice.getpeerTutorByDepartment(department.name, department.id) : [],
+    enabled: !!department?.id && isOpen,
     staleTime: 5 * 60 * 1000
   })
 
   const { data: exams } = useQuery({
-    queryKey: ['faculty-exams'],
-    queryFn: async () => await ExamService.getAllExams(),
-    enabled: isOpen,
+    queryKey: ['faculty-exams', department?.id],
+    queryFn: async () => department?.id ? await ExamService.getAllExams(department.id) : [],
+    enabled: !!department?.id && isOpen,
     staleTime: 5 * 60 * 1000
   })
 
   const { data: classes } = useQuery({
-    queryKey: ['all-classes'],
-    queryFn: async () => await ClassService.getAllClasses(),
-    enabled: isOpen,
+    queryKey: ['all-classes', department?.id],
+    queryFn: async () => department?.id ? await ClassService.getClassesByFaculty(department.id) : [],
+    enabled: !!department?.id && isOpen,
     staleTime: 5 * 60 * 1000
   })
 
@@ -114,13 +102,13 @@ export default function FacultyCommandPalette() {
     { id: 'tab-renumeration', title: 'Remuneration', subtitle: 'Students → Remuneration Tab', type: 'page', href: '/faculty/peer-tutor?tab=renumeration', icon: CreditCard, category: 'Student Management' },
     { id: 'tab-leaderboard', title: 'Leaderboard', subtitle: 'Students → Leaderboard Tab', type: 'page', href: '/faculty/peer-tutor?tab=leaderboard', icon: Trophy, category: 'Student Management' },
 
-    // ── Department Navigation ──
-    ...(department?.name ? [
-      { id: 'nav-dept', title: department.name, subtitle: 'Department Overview', type: 'page' as const, href: `/faculty/department/${department.name}`, icon: Buildings, category: 'Department' },
+    // ── Batch Navigation ──
+    ...(department?.id && department?.name ? [
+      { id: 'nav-dept', title: department.name, subtitle: 'Batch Overview', type: 'page' as const, href: `/faculty/department/${department.id}`, icon: Buildings, category: 'Batch' },
       // Year pages
-      { id: 'nav-dept-year-2', title: '2nd Year', subtitle: `${department.name} → 2nd Year`, type: 'page' as const, href: `/faculty/department/${department.name}/year/2`, icon: BookOpen, category: 'Department' },
-      { id: 'nav-dept-year-3', title: '3rd Year', subtitle: `${department.name} → 3rd Year`, type: 'page' as const, href: `/faculty/department/${department.name}/year/3`, icon: BookOpen, category: 'Department' },
-      { id: 'nav-dept-year-4', title: '4th Year', subtitle: `${department.name} → 4th Year`, type: 'page' as const, href: `/faculty/department/${department.name}/year/4`, icon: BookOpen, category: 'Department' },
+      { id: 'nav-dept-year-2', title: '2nd Year', subtitle: `${department.name} → 2nd Year`, type: 'page' as const, href: `/faculty/department/${department.id}/year/2`, icon: BookOpen, category: 'Batch' },
+      { id: 'nav-dept-year-3', title: '3rd Year', subtitle: `${department.name} → 3rd Year`, type: 'page' as const, href: `/faculty/department/${department.id}/year/3`, icon: BookOpen, category: 'Batch' },
+      { id: 'nav-dept-year-4', title: '4th Year', subtitle: `${department.name} → 4th Year`, type: 'page' as const, href: `/faculty/department/${department.id}/year/4`, icon: BookOpen, category: 'Batch' },
       // Section pages for each year
       ...(['2', '3', '4'].flatMap(year => 
         ['A', 'B', 'C'].map(section => ({
@@ -128,9 +116,9 @@ export default function FacultyCommandPalette() {
           title: `Year ${year} — Section ${section}`,
           subtitle: `${department.name} → Year ${year} → Section ${section}`,
           type: 'page' as const,
-          href: `/faculty/department/${department.name}/year/${year}/section/${section}`,
+          href: `/faculty/department/${department.id}/year/${year}/section/${section}`,
           icon: GraduationCap,
-          category: 'Department Sections'
+          category: 'Batch Sections'
         }))
       ))
     ] : []),
@@ -143,7 +131,7 @@ export default function FacultyCommandPalette() {
     // ── Reports & Analytics ──
     { id: 'nav-feedback-analytics', title: 'Feedback Analytics', subtitle: 'Detailed Feedback Reports', type: 'page', href: '/faculty/feedback-analytics', icon: ChartBar, category: 'Reports & Analytics' },
     { id: 'nav-renumeration-page', title: 'Remuneration Page', subtitle: 'Payment & Compensation', type: 'page', href: '/faculty/renumeration', icon: CreditCard, category: 'Reports & Analytics' },
-  ], [department?.name])
+  ], [department?.id, department?.name])
 
   // Filter and Compute Results
   const filteredResults = useMemo(() => {
@@ -176,7 +164,7 @@ export default function FacultyCommandPalette() {
             title: cls.subject_name,
             subtitle: `Class • ${cls.dept} • ${cls.year} - ${cls.section}`,
             type: 'class',
-            href: `/faculty/department/${cls.dept}/year/${yearId}/section/${sectionId}?tab=classes`,
+            href: `/faculty/department/${department?.id || cls.dept}/year/${yearId}/section/${sectionId}?tab=classes`,
             icon: GraduationCap,
             category: 'Classes'
           })
@@ -239,7 +227,7 @@ export default function FacultyCommandPalette() {
     }
 
     return results.slice(0, 50) // Limit results
-  }, [query, staticPages, students, peerTutor, exams, classes])
+  }, [query, staticPages, students, peerTutor, exams, classes, department?.id])
 
   // Grouping
   const groupedResults = useMemo(() => {

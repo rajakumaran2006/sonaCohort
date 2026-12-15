@@ -13,16 +13,31 @@ export async function getLeaderboardAction(departmentId: string): Promise<Leader
   }
 }
 
-export async function getStudentDepartmentInfoAction(email: string) {
+export async function getStudentDepartmentInfoAction(
+  email: string,
+  studentId?: string,
+  facultyId?: string
+) {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from('peer_students')
     .select('id, faculty_id, dept, year')
-    .eq('email', email)
-    .single();
+    .ilike('email', email.trim());
+
+  if (studentId) {
+    query = query.eq('id', studentId);
+  }
+  if (facultyId) {
+    query = query.eq('faculty_id', facultyId);
+  }
+
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   if (error) {
-    logger.error("Error fetching student dept info:", error);
+    logger.error("Error fetching student batch info:", error);
     return null;
   }
   return data;

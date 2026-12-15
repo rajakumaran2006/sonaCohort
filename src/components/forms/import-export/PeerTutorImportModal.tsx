@@ -6,8 +6,9 @@ import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { X, UploadSimple, WarningCircle, CheckCircle, DownloadSimple } from '@phosphor-icons/react'
 import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
 import { useAuth } from '@/lib/auth/AuthContext'
-
-import { createClient } from '@/lib/supabase/client'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
+import { StudentService } from '@/lib/services/studentService'
+import { FacultyService } from '@/lib/services/facultyService'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
@@ -15,6 +16,7 @@ interface peertutorsImportModalProps {
   dept: string
   year: string
   section: string
+  facultyId?: string
   onClose: () => void
   onSuccess: () => void
 }
@@ -36,10 +38,13 @@ export default function PeerTutorImportModal({
   dept,
   year,
   section,
+  facultyId,
   onClose,
   onSuccess
 }: peertutorsImportModalProps) {
   const { user } = useAuth()
+  const { activeDepartment } = useFacultyDepartment()
+  const effectiveFacultyId = facultyId || activeDepartment?.id
   const [isProcessing, setIsProcessing] = useState(false)
   const [processedData, setProcessedData] = useState<Processedpeertutors[]>([])
   const [showPreview, setShowPreview] = useState(false)
@@ -59,12 +64,9 @@ export default function PeerTutorImportModal({
       
       let peerTutor: peertutors[] = []
       if (dept && year && section) {
-        peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section)
+        peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section, effectiveFacultyId)
       } else {
-        peerTutor = await peertutorservice.getAllpeerTutor()
-        if (dept) {
-          peerTutor = peerTutor.filter(pt => pt.dept === dept)
-        }
+        peerTutor = await peertutorservice.getpeerTutorByDepartment(dept, effectiveFacultyId)
       }
       
       const exportData = [
@@ -116,7 +118,7 @@ export default function PeerTutorImportModal({
       const worksheet = workbook.Sheets[workbook.SheetNames[0]]
       const jsonData = XLSX.utils.sheet_to_json(worksheet) as Record<string, unknown>[]
       
-      const existingpeerTutor = await peertutorservice.getAllpeerTutor()
+      const existingpeerTutor = await peertutorservice.getpeerTutorByDepartment(dept, effectiveFacultyId)
       
       const processed: Processedpeertutors[] = []
 
@@ -192,29 +194,17 @@ export default function PeerTutorImportModal({
       return { tutor: null, microsoftUser: null, foundIn: 'not_found' }
     }
 
-    // Check if email already exists in other roles (students, faculty/admin)
+    // Check if email already exists in other roles within this batch (students, faculty/admin)
     if (email) {
-      const supabase = createClient()
-      
-      // Check students table
-      const { data: studentExists } = await supabase
-        .from('students')
-        .select('id')
-        .eq('email', email.toLowerCase().trim())
-        .single()
-      
+      const cleanEmail = email.toLowerCase().trim()
+
+      const studentExists = await StudentService.isStudent(cleanEmail, effectiveFacultyId)
       if (studentExists) {
         logger.info(`❌ Email "${email}" already allocated as STUDENT`)
         return { tutor: null, microsoftUser: null, foundIn: 'allocated' }
       }
-      
-      // Check faculty table (admins)
-      const { data: facultyExists } = await supabase
-        .from('faculty')
-        .select('id')
-        .eq('email', email.toLowerCase().trim())
-        .single()
-      
+
+      const facultyExists = await FacultyService.verifyFacultyAccess(cleanEmail, undefined, effectiveFacultyId)
       if (facultyExists) {
         logger.info(`❌ Email "${email}" already allocated as FACULTY/ADMIN`)
         return { tutor: null, microsoftUser: null, foundIn: 'allocated' }
@@ -269,14 +259,8 @@ export default function PeerTutorImportModal({
       if (exactMatch) {
          // Check if this user is already allocated (by email check since we now have their email)
          if (exactMatch.mail) {
-            const supabase = createClient()
-            
-            const { data: studentExists } = await supabase
-              .from('students')
-              .select('id')
-              .eq('email', exactMatch.mail.toLowerCase().trim())
-              .single()
-              
+            const studentExists = await StudentService.isStudent(exactMatch.mail, effectiveFacultyId)
+
             if (studentExists) {
                logger.info(`❌ Name "${name}" (Email: ${exactMatch.mail}) already allocated as STUDENT`)
                return { tutor: null, microsoftUser: null, foundIn: 'allocated' }
@@ -300,7 +284,10 @@ export default function PeerTutorImportModal({
   }
 
   const handleImport = async () => {
-    if (!user?.id) return
+    if (!user?.id || !effectiveFacultyId) {
+      toast.error('Active batch not selected. Please select a batch and try again.')
+      return
+    }
     
     try {
       setIsProcessing(true)
@@ -329,7 +316,7 @@ export default function PeerTutorImportModal({
               userPrincipalName: item.microsoftUser.userPrincipalName,
               id: ''
             },
-            user.id,
+            effectiveFacultyId,
             dept,
             item.year || year || '',
             item.section || section || ''

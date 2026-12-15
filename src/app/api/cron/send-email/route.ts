@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
     
-    const { from, to, subject, content } = body
+    const { from, to, subject, content, departmentId } = body
 
     // Validate required fields
     if (!from || typeof from !== 'string') {
@@ -42,12 +42,19 @@ export async function POST(request: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     )
     
-    // Find the faculty department record
-    const { data: deptData, error: deptError } = await supabase
+    // Find the faculty batch record (supports multi-batch faculty without PGRST116)
+    let deptQuery = supabase
       .from('departments')
       .select('*')
       .ilike('faculty_email', from.trim())
-      .maybeSingle()
+    if (departmentId && typeof departmentId === 'string') {
+      deptQuery = deptQuery.eq('id', departmentId)
+    }
+    const { data: deptRows, error: deptError } = await deptQuery
+      .order('created_at', { ascending: false })
+      .limit(1)
+
+    const deptData = deptRows?.[0]
 
     if (deptError || !deptData) {
       logger.error('[cron-email] Faculty not found:', from, deptError)

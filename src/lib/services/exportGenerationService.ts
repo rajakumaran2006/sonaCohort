@@ -21,13 +21,14 @@ export class ExportGenerationService {
   static async generateExports(
     exportIds: string[],
     facultyEmail: string,
-    department: string
+    department: string,
+    departmentId?: string
   ): Promise<ExportFile[]> {
     const files: ExportFile[] = []
 
     for (const exportId of exportIds) {
       try {
-        const file = await this.generateSingleExport(exportId, facultyEmail, department)
+        const file = await this.generateSingleExport(exportId, facultyEmail, department, departmentId)
         if (file) {
           files.push(file)
         }
@@ -46,27 +47,28 @@ export class ExportGenerationService {
   private static async generateSingleExport(
     exportId: string,
     facultyEmail: string,
-    department: string
+    department: string,
+    departmentId?: string
   ): Promise<ExportFile | null> {
     switch (exportId) {
       case 'attendance-report':
-        return this.generateAttendanceReport(department)
+        return this.generateAttendanceReport(department, departmentId)
       
       case 'peer-tutors-list':
-        return this.generatepeerTutorList(department)
+        return this.generatepeerTutorList(department, departmentId)
       
       case 'classes-export':
-        return this.generateClassesSchedule(department)
+        return this.generateClassesSchedule(department, departmentId)
       
       case 'all-exams':
       case 'exam-details': // For now, treat individual exam details same as all exams for bulk export
-        return this.generateAllExamsData(department)
+        return this.generateAllExamsData(department, departmentId)
 
       case 'peer-tutor-marks':
-        return this.generatepeertutorsMarks(department)
+        return this.generatepeertutorsMarks(department, departmentId)
         
       case 'peer-tutor-reports':
-        return this.generatepeertutorsReports(department)
+        return this.generatepeertutorsReports(department, departmentId)
         
       default:
         logger.warn(`Unknown export ID: ${exportId}`)
@@ -77,16 +79,16 @@ export class ExportGenerationService {
   /**
    * Generate all exams data
    */
-  private static async generateAllExamsData(department: string): Promise<ExportFile> {
+  private static async generateAllExamsData(department: string, departmentId?: string): Promise<ExportFile> {
     const workbook = XLSX.utils.book_new()
     
-    // Get all exams
-    const exams = await ExamService.getAllExams()
+    // Get all exams strictly for this batch
+    const exams = await ExamService.getAllExams(departmentId)
     
     // Prepare data
     const data: (string | number | boolean | Date | null | undefined)[][] = []
     data.push(['Exams Data Export'])
-    data.push([`Department: ${department}`])
+    data.push([`Batch: ${department}`])
     data.push([`Generated: ${new Date().toLocaleString()}`])
     data.push([])
     data.push(['Exam Name', 'Created By', 'Max Marks', 'Created At'])
@@ -115,17 +117,17 @@ export class ExportGenerationService {
   /**
    * Generate peer tutor marks
    */
-  private static async generatepeertutorsMarks(department: string): Promise<ExportFile> {
+  private static async generatepeertutorsMarks(department: string, departmentId?: string): Promise<ExportFile> {
     const workbook = XLSX.utils.book_new()
     
-    // Get all peer tutors in department
-    const peerTutor = await peertutorservice.getpeerTutorByDepartment(department)
-    const exams = await ExamService.getAllExams()
+    // Get all peer tutors and exams strictly in this batch
+    const peerTutor = await peertutorservice.getpeerTutorByDepartment(department, departmentId)
+    const exams = await ExamService.getAllExams(departmentId)
     
     // Prepare data
     const data: (string | number | boolean | Date | null | undefined)[][] = []
     data.push(['Peer Tutor Marks Export'])
-    data.push([`Department: ${department}`])
+    data.push([`Batch: ${department}`])
     data.push([`Generated: ${new Date().toLocaleString()}`])
     data.push([])
     data.push(['Peer Tutor', 'Exam', 'Student ID', 'Marks', 'Date Entered'])
@@ -173,16 +175,16 @@ export class ExportGenerationService {
   /**
    * Generate peer tutor reports
    */
-  private static async generatepeertutorsReports(department: string): Promise<ExportFile> {
+  private static async generatepeertutorsReports(department: string, departmentId?: string): Promise<ExportFile> {
     const workbook = XLSX.utils.book_new()
     
-    // Get peer tutors
-    const peerTutor = await peertutorservice.getpeerTutorByDepartment(department)
+    // Get peer tutors strictly for this batch
+    const peerTutor = await peertutorservice.getpeerTutorByDepartment(department, departmentId)
     
     // Prepare data
     const data: (string | number | boolean | Date | null | undefined)[][] = []
     data.push(['Peer Tutor Reports'])
-    data.push([`Department: ${department}`])
+    data.push([`Batch: ${department}`])
     data.push([])
     data.push(['Name', 'Email', 'Year', 'Section', 'Assigned Students'])
 
@@ -212,17 +214,17 @@ export class ExportGenerationService {
   /**
    * Generate attendance report
    */
-  private static async generateAttendanceReport(department: string): Promise<ExportFile> {
+  private static async generateAttendanceReport(department: string, departmentId?: string): Promise<ExportFile> {
     const workbook = XLSX.utils.book_new()
     
-    // Get all classes for department
-    const classStatus = await ScheduledClassService.getAllClassesForDepartment(department)
+    // Get all classes strictly for this batch
+    const classStatus = await ScheduledClassService.getAllClassesForDepartment(department, departmentId)
     const allClasses = [...classStatus.completed, ...classStatus.pending]
 
     // Prepare data
     const data: (string | number | boolean | Date | null | undefined)[][] = []
     data.push(['Attendance Report'])
-    data.push([`Department: ${department}`])
+    data.push([`Batch: ${department}`])
     data.push([`Generated: ${new Date().toLocaleString()}`])
     data.push([])
     data.push(['Peer Tutor', 'Year', 'Section', 'Subject', 'Date', 'Status', 'Students Present', 'Students Absent'])
@@ -259,16 +261,16 @@ export class ExportGenerationService {
   /**
    * Generate peer tutors list
    */
-  private static async generatepeerTutorList(department: string): Promise<ExportFile> {
+  private static async generatepeerTutorList(department: string, departmentId?: string): Promise<ExportFile> {
     const workbook = XLSX.utils.book_new()
     
-    // Get all peer tutors
-    const peerTutor = await peertutorservice.getpeerTutorByDepartment(department)
+    // Get all peer tutors strictly for this batch
+    const peerTutor = await peertutorservice.getpeerTutorByDepartment(department, departmentId)
 
     // Prepare data
     const data: (string | number | boolean | Date | null | undefined)[][] = []
     data.push(['Peer Tutors List'])
-    data.push([`Department: ${department}`])
+    data.push([`Batch: ${department}`])
     data.push([`Generated: ${new Date().toLocaleString()}`])
     data.push([])
     data.push(['Name', 'Email', 'Year', 'Section', 'Total Students', 'Status'])
@@ -301,17 +303,17 @@ export class ExportGenerationService {
   /**
    * Generate classes schedule
    */
-  private static async generateClassesSchedule(department: string): Promise<ExportFile> {
+  private static async generateClassesSchedule(department: string, departmentId?: string): Promise<ExportFile> {
     const workbook = XLSX.utils.book_new()
     
-    // Get all classes
-    const classStatus = await ScheduledClassService.getAllClassesForDepartment(department)
+    // Get all classes strictly for this batch
+    const classStatus = await ScheduledClassService.getAllClassesForDepartment(department, departmentId)
     const allClasses = [...classStatus.completed, ...classStatus.pending]
 
     // Prepare data
     const data: (string | number | boolean | Date | null | undefined)[][] = []
     data.push(['Classes Schedule'])
-    data.push([`Department: ${department}`])
+    data.push([`Batch: ${department}`])
     data.push([`Generated: ${new Date().toLocaleString()}`])
     data.push([])
     data.push(['Peer Tutor', 'Year', 'Section', 'Subject', 'Date', 'Time', 'Status'])

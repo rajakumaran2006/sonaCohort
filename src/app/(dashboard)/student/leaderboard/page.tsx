@@ -75,7 +75,7 @@ function StudentLeaderboardContent() {
             <PeerLeaderboard 
                data={leaderboardData} 
                loading={loading} 
-               currentUserId={student?.id} 
+               currentUserId={student?.assigned_peer_tutor_id || ''} 
             />
           </div>
         </main>

@@ -11,6 +11,7 @@ import { logger } from '@/lib/logger'
 import FacultySidebar from '@/components/layout/FacultySidebar'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { useAuth } from '@/lib/auth/AuthContext'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { cn } from '@/lib/utils'
 import PageHeader from '@/components/layout/PageHeader'
 
@@ -45,6 +46,7 @@ export default function FacultyDetailsPage() {
   // facultyId is the email, heavily encoded
   const facultyEmail = decodeURIComponent(params.facultyId as string)
   const { user } = useAuth()
+  const { activeDepartment } = useFacultyDepartment()
 
   const [loading, setLoading] = useState(true)
   const [facultyName, setFacultyName] = useState('')
@@ -58,12 +60,14 @@ export default function FacultyDetailsPage() {
   const [isSidebarCollapsed] = useSidebarCollapsed()
 
   useEffect(() => {
-    if (facultyEmail && user?.email) {
+    if (facultyEmail && user?.email && activeDepartment?.id) {
       loadFacultyDetails()
+    }
+    if (facultyEmail && user?.email) {
       fetchSuperadmins()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [facultyEmail, user])
+  }, [facultyEmail, user, activeDepartment?.id])
 
   const fetchSuperadmins = async () => {
     try {
@@ -88,22 +92,18 @@ export default function FacultyDetailsPage() {
     try {
       setLoading(true)
 
-      // 1. Get current user's dept to scope the view
-      if (!user?.email) return
-      const currentUserDept = await FacultyService.verifyFacultyAccess(user.email)
-      if (currentUserDept) setCurrentDept(currentUserDept.name)
+      if (!user?.email || !activeDepartment) return
+      setCurrentDept(activeDepartment.name)
 
-      // Fetch individual assignments for this faculty email
-      const assignments = await FacultyService.getIndividualAssignments(facultyEmail)
+      // Fetch individual assignments strictly scoped to active batch
+      const relevantAssignments = await FacultyService.getIndividualAssignments(
+        facultyEmail,
+        activeDepartment.name,
+        activeDepartment.id
+      )
 
-      // Filter assignments to only show those for the current user's department
-      // If currentUserDept is null (shouldn't happen for incharge), fall back to showing all or handle error
-      const relevantAssignments = currentUserDept
-        ? assignments.filter(a => a.dept === currentUserDept.name)
-        : assignments
-
-      if (assignments.length > 0) {
-        setFacultyName(assignments[0].faculty_name)
+      if (relevantAssignments.length > 0) {
+        setFacultyName(relevantAssignments[0].faculty_name)
       }
 
       const assignmentData: SubjectAssignment[] = []
@@ -123,13 +123,13 @@ export default function FacultyDetailsPage() {
         return acc
       }, {} as Record<string, SubjectAssignment>)
 
-      // For each assignment, fetch peer tutors and their stats
+      // For each assignment, fetch peer tutors and their stats strictly for active batch
       for (const assignment of Object.values(grouped)) {
-        // Fetch peer tutors for this section
         const peerTutor = await peertutorservice.getpeerTutorBySection(
           assignment.dept,
           assignment.year,
-          assignment.section
+          assignment.section,
+          activeDepartment.id
         )
 
         // Calculate stats for each peer tutor
@@ -139,7 +139,8 @@ export default function FacultyDetailsPage() {
             assignment.subject,
             assignment.dept,
             assignment.year,
-            assignment.section
+            assignment.section,
+            activeDepartment.id
           )
           return stats
         })
@@ -162,7 +163,8 @@ export default function FacultyDetailsPage() {
     subjectName: string,
     dept: string,
     year: string,
-    section: string
+    section: string,
+    departmentId?: string
   ): Promise<PeerTutorStats> => {
     try {
       const supabase = createClient()
@@ -170,8 +172,8 @@ export default function FacultyDetailsPage() {
       today.setHours(0, 0, 0, 0)
       const todayStr = today.toISOString().split('T')[0]
 
-      // Fetch all scheduled classes for this peer tutor, subject, and assignment details
-      const { data: classes, error } = await supabase
+      // Fetch all scheduled classes strictly for this peer tutor and batch
+      let classesQuery = supabase
         .from('scheduled_classes')
         .select(`
           *,
@@ -180,9 +182,16 @@ export default function FacultyDetailsPage() {
           )
         `)
         .eq('peer_tutor_id', peerTutor.id)
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
+
+      if (departmentId) {
+        classesQuery = classesQuery.eq('faculty_id', departmentId)
+      } else {
+        classesQuery = classesQuery.eq('dept', dept)
+      }
+
+      const { data: classes, error } = await classesQuery
 
       if (error) {
         return {
@@ -393,7 +402,7 @@ export default function FacultyDetailsPage() {
                               {assignment.peerTutors.map((pt) => (
                                 <tr key={pt.id} className="group hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0">
                                   <td className="py-4 pl-6">
-                                    <Link href={`/faculty/manage-faculty/${encodeURIComponent(facultyEmail)}/peer-tutor/${pt.id}?subject=${encodeURIComponent(assignment.subject)}&dept=${encodeURIComponent(assignment.dept)}&year=${encodeURIComponent(assignment.year)}&section=${encodeURIComponent(assignment.section)}`} className="flex items-center gap-3 group/link">
+                                    <Link href={`/faculty/manage-faculty/${encodeURIComponent(facultyEmail)}/peer-tutor/${pt.id}?subject=${encodeURIComponent(assignment.subject)}&dept=${encodeURIComponent(assignment.dept)}&year=${encodeURIComponent(assignment.year)}&section=${encodeURIComponent(assignment.section)}${activeDepartment?.id ? `&facultyId=${encodeURIComponent(activeDepartment.id)}` : ''}`} className="flex items-center gap-3 group/link">
                                       <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center text-xs font-bold border border-gray-800 group-hover/link:border-blue-400 transition-colors">
                                         {pt.name[0]}
                                       </div>

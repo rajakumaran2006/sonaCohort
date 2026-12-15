@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { EmailAutomationService } from '@/lib/services/emailAutomationService'
+import { FacultyService } from '@/lib/services/facultyService'
 import { logger } from '@/lib/logger'
 
-export async function POST(_request: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
@@ -12,15 +13,16 @@ export async function POST(_request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    // Get faculty department
-    const { data: dept, error: deptError } = await supabase
-      .from('departments')
-      .select('id, name')
-      .ilike('faculty_email', user.email)
-      .single()
+    const body = await request.json().catch(() => ({} as Record<string, unknown>))
+    const bodyDeptId = typeof body?.departmentId === 'string' ? body.departmentId : undefined
+    const cookieDeptId = request.cookies.get('active_faculty_dept_id')?.value
+    const targetDeptId = bodyDeptId || cookieDeptId
 
-    if (deptError || !dept) {
-      return NextResponse.json({ error: 'Department not found' }, { status: 404 })
+    // Resolve active batch strictly
+    const dept = await FacultyService.verifyFacultyAccess(user.email, supabase, targetDeptId)
+
+    if (!dept) {
+      return NextResponse.json({ error: 'Batch not found' }, { status: 404 })
     }
 
     // Trigger automation with force=true

@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx'
 
 import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { StudentService, Student } from '@/lib/services/studentService'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
@@ -12,6 +13,7 @@ interface PeerTutorsMappingExportProps {
   dept: string
   year: string
   section: string
+  facultyId?: string
   onClose: () => void
 }
 
@@ -38,8 +40,11 @@ interface YearSectionGroup {
 
 export default function PeerTutorsMappingExport({ 
   dept, 
+  facultyId,
   onClose 
 }: PeerTutorsMappingExportProps) {
+  const { activeDepartment } = useFacultyDepartment()
+  const effectiveFacultyId = facultyId || activeDepartment?.id
   const [isExporting, setIsExporting] = useState(false)
   const [header, setHeader] = useState<ExportHeader>({
     collegeName: 'SONA COLLEGE OF TECHNOLOGY (Autonomous)',
@@ -59,7 +64,7 @@ export default function PeerTutorsMappingExport({
       const yearSectionGroups = await getpeerTutorWithStudents()
       
       if (yearSectionGroups.length === 0) {
-        toast.warning('No peer tutor assignments found for this department.')
+        toast.warning('No peer tutor assignments found for this batch.')
         setIsExporting(false)
         return
       }
@@ -102,13 +107,11 @@ export default function PeerTutorsMappingExport({
 
   const getpeerTutorWithStudents = async (): Promise<YearSectionGroup[]> => {
     try {
-      // Get all students for the department
-      const allStudents = await StudentService.getAllStudents()
-      const departmentStudents = allStudents.filter(s => s.dept === dept && !s.peer_tutor)
-      
-      // Get all peer tutors for the department
-      const allpeerTutor = await peertutorservice.getAllpeerTutor()
-      const departmentpeerTutor = allpeerTutor.filter(pt => pt.dept === dept)
+      // Get students and peer tutors scoped strictly to the batch
+      const [departmentStudents, departmentpeerTutor] = await Promise.all([
+        StudentService.getStudentsByDepartment(dept, effectiveFacultyId),
+        peertutorservice.getpeerTutorByDepartment(dept, effectiveFacultyId)
+      ])
       
       if (departmentStudents.length === 0 && departmentpeerTutor.length === 0) {
         return []

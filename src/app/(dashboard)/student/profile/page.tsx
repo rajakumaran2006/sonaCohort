@@ -20,9 +20,18 @@ interface StudentProfile {
   section?: string
 }
 
+import StudentProtectedRoute from '@/components/auth/StudentProtectedRoute'
 import { useStudentDepartment } from '@/lib/contexts/StudentDepartmentContext'
 
 export default function StudentProfilePage() {
+  return (
+    <StudentProtectedRoute>
+      <StudentProfileContent />
+    </StudentProtectedRoute>
+  )
+}
+
+function StudentProfileContent() {
   const { user, loading: authLoading } = useAuth()
   const { activeStudent: profile, isLoading: studentDeptLoading } = useStudentDepartment()
   const router = useRouter()

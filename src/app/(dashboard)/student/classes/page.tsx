@@ -87,7 +87,6 @@ import { useStudentDepartment } from '@/lib/contexts/StudentDepartmentContext'
 type ClassTypeFilter = 'all' | 'regular' | 'additional'
 
 function StudentClassesContent() {
-  const { user } = useAuth()
   const { activeStudent: student, isLoading: studentLoading } = useStudentDepartment()
   const [isSidebarCollapsed] = useSidebarCollapsed()
 
@@ -95,8 +94,14 @@ function StudentClassesContent() {
   const [filterSubject, setFilterSubject] = useState('')
   const [filterType, setFilterType] = useState<ClassTypeFilter>('all')
 
+  React.useEffect(() => {
+    setSearchTerm('')
+    setFilterSubject('')
+    setFilterType('all')
+  }, [student?.id])
+
   const { data: attendanceData, isLoading: attendanceLoading, refetch } =
-    useStudentAttendanceData(student?.id)
+    useStudentAttendanceData(student?.id, student?.dept, student?.faculty_id)
 
   const loading = studentLoading || attendanceLoading
 
@@ -178,7 +183,7 @@ function StudentClassesContent() {
                     </div>
                     <input
                       type="text"
-                      placeholder="MagnifyingGlass subjects or topics..."
+                      placeholder="Search subjects or topics..."
                       value={searchTerm}
                       onChange={e => setSearchTerm(e.target.value)}
                       className="block w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-sm bg-gray-50 placeholder-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-gray-900 focus:border-gray-900 transition-all"

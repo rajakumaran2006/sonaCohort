@@ -2,12 +2,13 @@
 
 import PeerProtectedRoute from '@/components/auth/PeerProtectedRoute'
 import PageHeader from '@/components/layout/PageHeader'
-import { useState, useEffect, useCallback, Suspense } from 'react'
+import { useState, useEffect, useCallback, Suspense, useRef, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { ReportService, ClassAttendanceReport, FullClassReport } from '@/lib/services/reportService'
 import { ScheduledClassWithDetails } from '@/lib/services/scheduledClassService'
 import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
+import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { Card } from '@/components/ui'
 import { ArrowLeft, Calendar, Eye } from '@phosphor-icons/react'
@@ -17,7 +18,6 @@ import * as XLSX from 'xlsx'
 import { useQuery } from '@tanstack/react-query'
 import { FacultyService } from '@/lib/services/facultyService'
 import { AssignmentService } from '@/lib/services/assignmentService'
-import { useMemo } from 'react'
 // toast import removed
 
 export default function PeerSubjectDetailsPage() {
@@ -48,11 +48,26 @@ function PeerSubjectDetailsContent() {
    const [showClassModal, setShowClassModal] = useState(false)
    const [subjectName, setSubjectName] = useState<string>('')
 
+   const { activePeerTutor, isLoading: isPeerDeptLoading } = usePeerDepartment()
    const [isSidebarCollapsed] = useSidebarCollapsed()
 
    const tutorId = searchParams.get('tutorId')
    const subjectId = searchParams.get('subjectId')
    const subjectNameParam = searchParams.get('subjectName')
+   const prevActiveTutorIdRef = useRef<string | null>(null)
+
+   // Sync when the user switches batch via DepartmentSwitcher while viewing subject details
+   useEffect(() => {
+      if (isPeerDeptLoading || !activePeerTutor?.id) return
+      if (prevActiveTutorIdRef.current && prevActiveTutorIdRef.current !== activePeerTutor.id) {
+         router.replace('/peer/reports')
+         return
+      }
+      prevActiveTutorIdRef.current = activePeerTutor.id
+      if (tutorId && activePeerTutor.id !== tutorId) {
+         router.replace('/peer/reports')
+      }
+   }, [activePeerTutor?.id, isPeerDeptLoading, tutorId, router])
 
    const loadSubjectData = useCallback(async () => {
       if (!user?.email || !tutorId || !subjectId) return
@@ -61,19 +76,28 @@ function PeerSubjectDetailsContent() {
       try {
          // Verify the current user owns this tutorId allocation
          const allAllocations = await peertutorsAuthService.getAllpeertutorsByEmail(user.email)
-         const hasAccess = allAllocations.some(a => a.id === tutorId)
+         const matchedAllocation = allAllocations.find(a => a.id === tutorId)
 
-         if (!hasAccess) {
+         if (!matchedAllocation) {
             router.push('/peer/reports')
             return
          }
 
-         // Get scheduled classes for this subject
-         const classes = await ReportService.getSubjectScheduledClasses(tutorId, subjectNameParam || '')
+         // Get scheduled classes for this subject strictly scoped to batch
+         const classes = await ReportService.getSubjectScheduledClasses(
+            tutorId,
+            subjectNameParam || '',
+            matchedAllocation.dept,
+            matchedAllocation.faculty_id
+         )
          setScheduledClasses(classes)
 
-         // Get full report data
-         const report = await ReportService.getSubjectFullClassReport(tutorId, subjectNameParam || '')
+         // Get full report data strictly scoped to batch
+         const report = await ReportService.getSubjectFullClassReport(
+            tutorId,
+            subjectNameParam || '',
+            matchedAllocation.faculty_id
+         )
          setFullReport(report)
 
       } catch (error) {
@@ -120,25 +144,19 @@ function PeerSubjectDetailsContent() {
       staleTime: 10 * 60 * 1000,
    })
 
-   // Match the department info locally
+   // Match the batch info strictly by faculty_id (exact name fallback only if faculty_id missing)
    const deptInfo = useMemo(() => {
      if (!tutorInfoData || !allDepts?.length) return null
-     
+
      if (tutorInfoData.faculty_id) {
-       const match = allDepts.find(d => d.id === tutorInfoData.faculty_id)
-       if (match) return match
+       return allDepts.find(d => d.id === tutorInfoData.faculty_id) || null
      }
-     
+
      if (tutorInfoData.dept) {
        const normalizedTutorDept = tutorInfoData.dept.trim().toLowerCase()
-       const match = allDepts.find(d => 
-         d.name.trim().toLowerCase() === normalizedTutorDept ||
-         normalizedTutorDept.includes(d.name.trim().toLowerCase()) ||
-         d.name.trim().toLowerCase().includes(normalizedTutorDept)
-       )
-       if (match) return match
+       return allDepts.find(d => d.name.trim().toLowerCase() === normalizedTutorDept) || null
      }
-     
+
      return null
    }, [tutorInfoData, allDepts])
 

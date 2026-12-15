@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
+import { isMissingSchemaError, isValidUUID } from '@/lib/utils/departmentFilter'
+import { LeaderboardConfigService } from '@/lib/services/leaderboardConfigService'
 import { AssignmentService } from '@/lib/services/assignmentService'
 import { RenumerationService } from '@/lib/services/renumerationService'
 import { ScheduledClassService, ScheduledClassWithDetails } from '@/lib/services/scheduledClassService'
@@ -14,32 +15,22 @@ import { calculateAscendScore } from '@/lib/utils/ascendScore'
 import { ExamMarksService, ExamMark } from '@/lib/services/examMarksService'
 import { ExamService } from '@/lib/services/examService'
 
-// 1. Peer Tutor Info Hook
-export function usePeerTutorInfo(email: string | null | undefined) {
+// 1. Peer Tutor Info Hook (deprecated - prefer usePeerDepartment().activePeerTutor)
+export function usePeerTutorInfo(_email: string | null | undefined) {
   return useQuery({
-    queryKey: ['peertutors', email],
-    queryFn: async () => {
-      if (!email) {
-        logger.debug('usePeerTutorInfo: No email provided')
-        return null
-      }
-      logger.debug('usePeerTutorInfo: Fetching peer tutor data for email:', email)
-      const result = await peertutorsAuthService.getpeertutorsByEmail(email)
-      logger.debug('usePeerTutorInfo: Result:', result ? 'Found' : 'Not found')
-      return result
-    },
-    enabled: !!email,
-    staleTime: 10 * 60 * 1000, // 10 minutes
+    queryKey: ['peertutors', _email],
+    queryFn: async () => null,
+    enabled: false,
   })
 }
 
 // 2. Assigned Students Hook
-export function useAssignedStudents(peertutorsId: string | undefined) {
+export function useAssignedStudents(peertutorsId: string | undefined, facultyId?: string) {
   return useQuery({
-    queryKey: ['assignedStudents', peertutorsId],
+    queryKey: ['assignedStudents', peertutorsId, facultyId],
     queryFn: async () => {
       if (!peertutorsId) return []
-      return await AssignmentService.getStudentsBypeertutors(peertutorsId)
+      return await AssignmentService.getStudentsBypeertutors(peertutorsId, facultyId)
     },
     enabled: !!peertutorsId,
     staleTime: 5 * 60 * 1000,
@@ -47,12 +38,12 @@ export function useAssignedStudents(peertutorsId: string | undefined) {
 }
 
 // 3. Renumerations Hook
-export function useRenumerations(peertutorsId: string | undefined) {
+export function useRenumerations(peertutorsId: string | undefined, facultyId?: string) {
   return useQuery({
-    queryKey: ['renumerations', peertutorsId],
+    queryKey: ['renumerations', peertutorsId, facultyId],
     queryFn: async () => {
       if (!peertutorsId) return []
-      return await RenumerationService.getpeertutorsRenumeration(peertutorsId)
+      return await RenumerationService.getpeertutorsRenumeration(peertutorsId, facultyId)
     },
     enabled: !!peertutorsId,
     staleTime: 5 * 60 * 1000,
@@ -60,15 +51,15 @@ export function useRenumerations(peertutorsId: string | undefined) {
 }
 
 // 4. Class Stats Hook
-export function useClassStats(peertutorsId: string | undefined) {
+export function useClassStats(peertutorsId: string | undefined, deptName?: string, facultyId?: string) {
   return useQuery({
-    queryKey: ['classStats', peertutorsId],
+    queryKey: ['classStats', peertutorsId, facultyId],
     queryFn: async () => {
       if (!peertutorsId) return { completedClasses: 0, totalClasses: 0, additionalClassesCount: 0 }
       
       const [classStats, additionalClasses] = await Promise.all([
-        ScheduledClassService.getpeertutorsClassStats(peertutorsId),
-        AdditionalClassService.getAdditionalClassesBypeertutors(peertutorsId)
+        ScheduledClassService.getpeertutorsClassStats(peertutorsId, deptName, facultyId),
+        AdditionalClassService.getAdditionalClassesBypeertutors(peertutorsId, deptName, facultyId)
       ])
 
       return {
@@ -154,24 +145,29 @@ export function useActiveFeedbackForms(peertutorsId: string | undefined, faculty
 }
 
 // 7. Pending Class Alert Hook (Logic Extracted)
-export function usePendingClassAlert(peertutorsInfo: { id?: string, dept?: string, year?: string, section?: string } | null | undefined) {
+export function usePendingClassAlert(peertutorsInfo: { id?: string, dept?: string, year?: string, section?: string, faculty_id?: string } | null | undefined) {
     return useQuery({
-        queryKey: ['pendingClassAlert', peertutorsInfo?.id, peertutorsInfo?.dept, peertutorsInfo?.year, peertutorsInfo?.section],
+        queryKey: ['pendingClassAlert', peertutorsInfo?.id, peertutorsInfo?.faculty_id, peertutorsInfo?.dept, peertutorsInfo?.year, peertutorsInfo?.section],
         queryFn: async () => {
              if (!peertutorsInfo?.id || !peertutorsInfo?.dept || !peertutorsInfo?.year || !peertutorsInfo?.section) {
                  return { showPendingAlert: false, consecutivePendingCount: 0 }
              }
 
-             // Fetch scheduled classes
+             // Fetch scheduled classes strictly for this batch & tutor
              const scheduledPromise = ScheduledClassService.getScheduledClassesByDate(
                 peertutorsInfo.dept,
                 peertutorsInfo.year,
                 peertutorsInfo.section,
-                peertutorsInfo.id
+                peertutorsInfo.id,
+                peertutorsInfo.faculty_id
              )
              
-             // Fetch additional classes (these count as completed classes)
-             const additionalPromise = AdditionalClassService.getAdditionalClassesBypeertutors(peertutorsInfo.id)
+             // Fetch additional classes strictly for this batch & tutor
+             const additionalPromise = AdditionalClassService.getAdditionalClassesBypeertutors(
+               peertutorsInfo.id,
+               peertutorsInfo.dept,
+               peertutorsInfo.faculty_id
+             )
 
              const [scheduledClasses, additionalClasses] = await Promise.all([scheduledPromise, additionalPromise])
 
@@ -250,50 +246,31 @@ export function usePendingClassAlert(peertutorsInfo: { id?: string, dept?: strin
 }
 
 // 8. Leaderboard Config Hook
-export function useLeaderboardConfig(department: string | undefined) {
+export function useLeaderboardConfig(department: string | undefined, departmentId?: string) {
   return useQuery({
-    queryKey: ['leaderboardConfig', department],
+    queryKey: ['leaderboardConfig', departmentId, department],
     queryFn: async () => {
-      if (!department) return null
-      const supabase = createClient()
-      const { data, error } = await supabase
-        .from('leaderboard_scoring_config')
-        .select('*')
-        .eq('department', department)
-        .single()
-
-      if (error || !data) {
-        // Return defaults
-        return {
-          department,
-          scheduled_classes_weight: 100,
-          additional_classes_weight: 0,
-          exam_weight: 0,
-          exam_config: [],
-        }
-      }
-      return {
-        ...data,
-        exam_config: data.exam_config || [],
-      }
+      if (!department && !departmentId) return null
+      return await LeaderboardConfigService.getConfig(department || '', departmentId)
     },
-    enabled: !!department,
+    enabled: !!(department || departmentId),
     staleTime: 5 * 60 * 1000,
   })
 }
 
-// 9. Leaderboard Hook (RPC Version with configurable scoring)
-export function usePeerLeaderboard(peertutorsInfo: { id?: string, dept?: string, year?: string } | null | undefined, selectedYear?: string) {
-  // Fetch leaderboard config for the department
-  const { data: scoringConfig } = useLeaderboardConfig(peertutorsInfo?.dept)
+// 9. Leaderboard Hook (RPC Version with configurable scoring & strict batch isolation)
+export function usePeerLeaderboard(peertutorsInfo: { id?: string, dept?: string, year?: string, faculty_id?: string } | null | undefined, selectedYear?: string) {
+  // Fetch leaderboard config for the batch
+  const { data: scoringConfig } = useLeaderboardConfig(peertutorsInfo?.dept, peertutorsInfo?.faculty_id)
 
   return useQuery({
-    queryKey: ['peerLeaderboard', peertutorsInfo?.dept, peertutorsInfo?.year, selectedYear, scoringConfig],
+    queryKey: ['peerLeaderboard', peertutorsInfo?.id, peertutorsInfo?.faculty_id, peertutorsInfo?.dept, peertutorsInfo?.year, selectedYear, scoringConfig],
     queryFn: async () => {
       if (!peertutorsInfo?.dept || !peertutorsInfo?.year || !peertutorsInfo?.id) return null
 
       const targetYear = selectedYear === 'all' ? null : (selectedYear || peertutorsInfo.year)
       const targetDept = peertutorsInfo.dept
+      const targetFacultyId = isValidUUID(peertutorsInfo.faculty_id) ? peertutorsInfo.faculty_id : null
 
       interface RPCTutor {
         id: string
@@ -306,18 +283,46 @@ export function usePeerLeaderboard(peertutorsInfo: { id?: string, dept?: string,
 
       const supabase = createClient()
 
-      const { data: rankedTutors, error } = await supabase
-        .rpc('get_peer_leaderboard', { 
-          target_dept: targetDept, 
-          target_year: targetYear 
+      let rankedTutors: unknown = null
+      let error: { code?: string; message?: string; details?: string; hint?: string } | null = null
+
+      if (targetFacultyId) {
+        const res = await supabase.rpc('get_peer_leaderboard', {
+          target_dept: targetDept,
+          target_year: targetYear,
+          target_faculty_id: targetFacultyId,
         })
+        rankedTutors = res.data
+        error = res.error
+      }
+
+      if (!targetFacultyId || (error && isMissingSchemaError(error))) {
+        const res = await supabase.rpc('get_peer_leaderboard', {
+          target_dept: targetDept,
+          target_year: targetYear,
+        })
+        rankedTutors = res.data
+        error = res.error
+      }
 
       if (error) {
         logger.error('Error fetching peer leaderboard:', error.message, error.details, error.hint)
         return null
       }
 
-      const rpcTutors = (rankedTutors as unknown as RPCTutor[] || [])
+      let rpcTutors = (rankedTutors as unknown as RPCTutor[] || [])
+
+      // Enforce batch isolation in memory even if RPC is unmigrated
+      if (targetFacultyId && rpcTutors.length > 0) {
+        const { data: batchTutors } = await supabase
+          .from('peer_tutors')
+          .select('id')
+          .eq('faculty_id', targetFacultyId)
+        if (batchTutors) {
+          const allowedIds = new Set(batchTutors.map(t => t.id))
+          rpcTutors = rpcTutors.filter(t => allowedIds.has(t.id))
+        }
+      }
 
       // Check if we need custom scoring (non-default config)
       const isDefaultConfig = !scoringConfig || 
@@ -441,11 +446,11 @@ export function usePeerLeaderboard(peertutorsInfo: { id?: string, dept?: string,
 }
 
 // 10. Assigned Students Performance & Leaderboard Hook
-export function useAssignedStudentsPerformance(students: Student[] | undefined, peertutorsInfo: { id: string, dept: string } | null | undefined) {
-  const { data: scoringConfig } = useLeaderboardConfig(peertutorsInfo?.dept)
+export function useAssignedStudentsPerformance(students: Student[] | undefined, peertutorsInfo: { id: string, dept: string, faculty_id?: string } | null | undefined) {
+  const { data: scoringConfig } = useLeaderboardConfig(peertutorsInfo?.dept, peertutorsInfo?.faculty_id)
 
   return useQuery({
-    queryKey: ['assignedStudentsPerformance', peertutorsInfo?.id, students?.length, scoringConfig],
+    queryKey: ['assignedStudentsPerformance', peertutorsInfo?.id, peertutorsInfo?.faculty_id, students?.length, scoringConfig],
     queryFn: async () => {
       if (!students || !peertutorsInfo?.id || !scoringConfig) return []
 
@@ -476,7 +481,12 @@ export function useAssignedStudentsPerformance(students: Student[] | undefined, 
         students.map(async (student) => {
           try {
             // 1. Attendance Stats
-            const attendanceRecords = await AttendanceService.getStudentAttendanceHistory(student.id, peertutorsInfo.id)
+            const attendanceRecords = await AttendanceService.getStudentAttendanceHistory(
+              student.id,
+              peertutorsInfo.id,
+              peertutorsInfo.dept,
+              peertutorsInfo.faculty_id
+            )
             const presentCount = attendanceRecords.filter(record => record.status === 'present').length
             const absentCount = attendanceRecords.filter(record => record.status === 'absent').length
             const totalClasses = presentCount + absentCount
@@ -550,16 +560,17 @@ export function useAssignedStudentsPerformance(students: Student[] | undefined, 
   })
 }
 
-export function usePeerTutorSubjects(peertutorsInfo: { id?: string; dept?: string; year?: string; section?: string } | null | undefined) {
+export function usePeerTutorSubjects(peertutorsInfo: { id?: string; dept?: string; year?: string; section?: string; faculty_id?: string } | null | undefined) {
   return useQuery({
-    queryKey: ['peerSubjects', peertutorsInfo?.id],
+    queryKey: ['peerSubjects', peertutorsInfo?.id, peertutorsInfo?.faculty_id],
     queryFn: async () => {
       if (!peertutorsInfo?.id || !peertutorsInfo?.dept || !peertutorsInfo?.year || !peertutorsInfo?.section) return []
       const schedules = await ScheduledClassService.getScheduledClassesByDate(
         peertutorsInfo.dept,
         peertutorsInfo.year,
         peertutorsInfo.section,
-        peertutorsInfo.id
+        peertutorsInfo.id,
+        peertutorsInfo.faculty_id
       )
       
       const uniqueSubjects = (schedules || []).reduce((acc, curr) => {

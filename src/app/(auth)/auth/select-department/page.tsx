@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState, Suspense, useMemo } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { FacultyService } from '@/lib/services/facultyService'
 import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
+import { StudentService } from '@/lib/services/studentService'
 import DepartmentSelectionModal, { SelectableDepartment } from '@/components/auth/DepartmentSelectionModal'
 import { CircleNotch } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
@@ -18,7 +19,8 @@ function SelectDepartmentContent() {
   const [isLoadingDepts, setIsLoadingDepts] = useState(true)
 
   const role = searchParams.get('role') || 'faculty'
-  const next = searchParams.get('next') || searchParams.get('redirectTo') || ''
+  const rawNext = searchParams.get('next') || searchParams.get('redirectTo') || ''
+  const next = rawNext && rawNext !== '/' ? rawNext : ''
 
   useEffect(() => {
     let isMounted = true
@@ -31,17 +33,44 @@ function SelectDepartmentContent() {
 
       setIsLoadingDepts(true)
       try {
-        if (role === 'peer') {
-          const allocs = await peertutorsAuthService.getAllpeertutorsByEmail(user.email)
-          if (isMounted) {
-            const mapped: SelectableDepartment[] = allocs.map(a => ({
-              id: a.id,
-              name: a.dept,
-              year: a.year,
-              section: a.section,
-              faculty_name: a.name
-            }))
-            setDepartments(mapped)
+        if (role === 'peer' || role === 'student') {
+          const allBatches = await FacultyService.getAllDepartments()
+          const batchById = new Map(allBatches.map(b => [b.id, b]))
+
+          if (role === 'peer') {
+            const allocs = await peertutorsAuthService.getAllpeertutorsByEmail(user.email)
+            if (isMounted) {
+              const mapped: SelectableDepartment[] = allocs.map(a => {
+                const batch = a.faculty_id ? batchById.get(a.faculty_id) : undefined
+                return {
+                  id: a.id,
+                  name: batch?.name || a.dept,
+                  year: a.year,
+                  section: a.section,
+                  faculty_name: a.name,
+                  academic_year: batch?.academic_year,
+                  semester_type: batch?.semester_type
+                }
+              })
+              setDepartments(mapped)
+            }
+          } else {
+            const allocs = await StudentService.getAllStudentAllocationsByEmail(user.email)
+            if (isMounted) {
+              const mapped: SelectableDepartment[] = allocs.map(a => {
+                const batch = a.faculty_id ? batchById.get(a.faculty_id) : undefined
+                return {
+                  id: a.id,
+                  name: batch?.name || a.dept,
+                  year: a.year,
+                  section: a.section,
+                  faculty_name: a.name,
+                  academic_year: batch?.academic_year,
+                  semester_type: batch?.semester_type
+                }
+              })
+              setDepartments(mapped)
+            }
           }
         } else {
           const depts = await FacultyService.getAllFacultyDepartments(user.email)
@@ -57,7 +86,7 @@ function SelectDepartmentContent() {
           }
         }
       } catch (err) {
-        logger.error('Error fetching departments for selection:', err)
+        logger.error('Error fetching batches for selection:', err)
       } finally {
         if (isMounted) setIsLoadingDepts(false)
       }
@@ -80,10 +109,20 @@ function SelectDepartmentContent() {
         const storageKey = `active_peer_tutor_id_${user?.email?.toLowerCase()}`
         if (typeof window !== 'undefined') {
           sessionStorage.setItem(storageKey, deptId)
+          localStorage.setItem(storageKey, deptId)
           localStorage.setItem('active_peer_tutor_id', deptId)
           document.cookie = `active_peer_tutor_id=${deptId}; path=/; max-age=2592000; SameSite=Lax`
         }
         router.push(next || '/peer/dashboard')
+      } else if (role === 'student') {
+        const storageKey = `active_student_id_${user?.email?.toLowerCase()}`
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem(storageKey, deptId)
+          localStorage.setItem(storageKey, deptId)
+          localStorage.setItem('active_student_id', deptId)
+          document.cookie = `active_student_id=${deptId}; path=/; max-age=2592000; SameSite=Lax`
+        }
+        router.push(next || '/student/dashboard')
       } else {
         const storageKey = `active_faculty_dept_id_${user?.email?.toLowerCase()}`
         if (typeof window !== 'undefined') {
@@ -92,7 +131,7 @@ function SelectDepartmentContent() {
           localStorage.setItem(storageKey, deptId)
         }
 
-        // Call backend API to set active department cookie for SSR
+        // Call backend API to set active batch cookie for SSR
         await fetch('/api/set-department', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -105,7 +144,7 @@ function SelectDepartmentContent() {
         router.push(next || '/faculty/dashboard')
       }
     } catch (error) {
-      logger.error('Error selecting department:', error)
+      logger.error('Error selecting batch:', error)
       setIsTransitioning(false)
     }
   }
@@ -127,7 +166,7 @@ function SelectDepartmentContent() {
         <div className="relative flex flex-col items-center gap-3">
           <div className="absolute inset-0 bg-green-500/20 blur-xl rounded-full animate-pulse"></div>
           <CircleNotch className="relative z-10 w-10 h-10 animate-spin text-green-600" />
-          <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Loading Departments...</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Loading Batches...</p>
         </div>
       </div>
     )
@@ -146,11 +185,11 @@ function SelectDepartmentContent() {
         onSelect={handleDepartmentSelect}
         onSwitchAccount={handleSwitchAccount}
         isTransitioning={isTransitioning}
-        title="Choose Department"
+        title="Choose Batch"
         subtitle={
-          role === 'peer'
-            ? 'Select which department / section you want to access'
-            : 'Select your active department workspace'
+          role === 'peer' || role === 'student'
+            ? 'Select which batch / section you want to access'
+            : 'Select your active batch workspace'
         }
       />
     </div>

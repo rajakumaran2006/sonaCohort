@@ -1,10 +1,10 @@
 import { createClient } from '@/lib/supabase/client'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { Department, CreateDepartmentData } from '../types'
 import { logger } from '@/lib/logger'
+import { isMissingSchemaError, isValidUUID } from '@/lib/utils/departmentFilter'
 
 import { ClassService } from './classService'
-import { peertutorservice } from './peerTutorService'
-import { StudentService } from './studentService'
 
 export class DepartmentService {
   static async getDepartments(): Promise<Department[]> {
@@ -29,26 +29,50 @@ export class DepartmentService {
 
   static async createDepartment(departmentData: CreateDepartmentData): Promise<Department | null> {
     try {
-      logger.info('Creating department with data:', departmentData)
-      
+      const cleanName = (departmentData.name || '').trim()
+      const cleanEmail = (departmentData.faculty_email || '').trim().toLowerCase()
+      const cleanFacultyName = (departmentData.faculty_name || '').trim()
+
+      if (!cleanName || !cleanEmail) {
+        logger.error('Batch name and allocated staff email are required')
+        return null
+      }
+
+      logger.info('Creating batch with data:', { name: cleanName, faculty_email: cleanEmail })
+
       const supabase = createClient()
+
+      // Prevent duplicate case-insensitive batch names
+      const { data: existing } = await supabase
+        .from('departments')
+        .select('id, name')
+        .ilike('name', cleanName)
+        .limit(1)
+
+      if (existing && existing.length > 0) {
+        logger.warn('Duplicate batch name rejected:', cleanName)
+        return null
+      }
+
       const { data, error } = await supabase
         .from('departments')
-        .insert([departmentData])
+        .insert([{
+          name: cleanName,
+          faculty_name: cleanFacultyName,
+          faculty_email: cleanEmail,
+        }])
         .select()
         .single()
 
       if (error) {
-        logger.error('Supabase error creating department:', JSON.stringify(error, null, 2))
+        logger.error('Supabase error creating batch:', JSON.stringify(error, null, 2))
         return null
       }
 
-      logger.info('Department created successfully:', data)
+      logger.info('Batch created successfully:', data)
       return data
     } catch (error) {
-      logger.error('Exception creating department:', error)
-      logger.error('Error type:', typeof error)
-      logger.error('Error stack:', error instanceof Error ? error.stack : 'No stack trace')
+      logger.error('Exception creating batch:', error)
       return null
     }
   }
@@ -60,38 +84,93 @@ export class DepartmentService {
   ): Promise<Department | null> {
     try {
       const supabase = createClient()
+      const cleanUpdates: Partial<CreateDepartmentData> = { ...updates }
+      if (typeof cleanUpdates.name === 'string') {
+        cleanUpdates.name = cleanUpdates.name.trim()
+        // Reject duplicate rename
+        if (cleanUpdates.name && oldName && cleanUpdates.name.toLowerCase() !== oldName.trim().toLowerCase()) {
+          const { data: existing } = await supabase
+            .from('departments')
+            .select('id')
+            .ilike('name', cleanUpdates.name)
+            .neq('id', id)
+            .limit(1)
+          if (existing && existing.length > 0) {
+            logger.warn('Duplicate batch name on update rejected:', cleanUpdates.name)
+            return null
+          }
+        }
+      }
+      if (typeof cleanUpdates.faculty_email === 'string') {
+        cleanUpdates.faculty_email = cleanUpdates.faculty_email.trim().toLowerCase()
+      }
+      if (typeof cleanUpdates.faculty_name === 'string') {
+        cleanUpdates.faculty_name = cleanUpdates.faculty_name.trim()
+      }
+
       const { data, error } = await supabase
         .from('departments')
-        .update(updates)
+        .update(cleanUpdates)
         .eq('id', id)
         .select()
         .single()
 
       if (error) {
-        logger.error('Error updating department:', error)
+        logger.error('Error updating batch:', error)
         return null
       }
 
-      // If department name was updated, update dept field in peer_tutors and peer_students
-      if (updates.name && oldName && updates.name !== oldName) {
-        await supabase.from('peer_tutors').update({ dept: updates.name }).eq('faculty_id', id)
-        await supabase.from('peer_students').update({ dept: updates.name }).eq('faculty_id', id)
+      // Propagate batch name rename to all tables storing dept/department text
+      if (cleanUpdates.name && oldName && cleanUpdates.name !== oldName) {
+        const newName = cleanUpdates.name
+        await Promise.allSettled([
+          supabase.from('peer_tutors').update({ dept: newName }).eq('faculty_id', id),
+          supabase.from('peer_students').update({ dept: newName }).eq('faculty_id', id),
+          supabase.from('classes').update({ dept: newName }).eq('faculty_id', id),
+          supabase.from('scheduled_classes').update({ dept: newName }).eq('faculty_id', id),
+        ])
+
+        // additional_classes.dept (optional until migration runs)
+        const { error: acErr } = await supabase
+          .from('additional_classes')
+          .update({ dept: newName })
+          .eq('faculty_id', id)
+        if (acErr && !isMissingSchemaError(acErr)) {
+          logger.warn('Warning propagating rename to additional_classes:', acErr)
+        }
+
+        // faculty_allocations
+        const { error: faErr } = await supabase
+          .from('faculty_allocations')
+          .update({ dept: newName })
+          .eq('department_id', id)
+        if (faErr && isMissingSchemaError(faErr)) {
+          await supabase.from('faculty_allocations').update({ dept: newName }).eq('dept', oldName)
+        }
+
+        // leaderboard_scoring_config
+        const { error: lbErr } = await supabase
+          .from('leaderboard_scoring_config')
+          .update({ department: newName })
+          .eq('department_id', id)
+        if (lbErr && isMissingSchemaError(lbErr)) {
+          await supabase.from('leaderboard_scoring_config').update({ department: newName }).eq('department', oldName)
+        }
       }
 
       return data
     } catch (error) {
-      logger.error('Error updating department:', error)
+      logger.error('Error updating batch:', error)
       return null
     }
   }
 
-  static async deleteDepartment(id: string): Promise<boolean> {
+  static async deleteDepartment(id: string, supabaseClient?: SupabaseClient): Promise<boolean> {
     try {
-      const supabase = createClient()
-      
-      logger.info(`Starting cascade delete for department: ${id}`)
-      
-      // 1. Get the department to know its name
+      const supabase = supabaseClient || createClient()
+
+      logger.info(`Starting strict cascade delete for batch: ${id}`)
+
       const { data: deptData } = await supabase
         .from('departments')
         .select('*')
@@ -100,116 +179,217 @@ export class DepartmentService {
 
       const deptName = deptData?.name
 
-      // 2. Delete faculty allocations for this department
-      if (deptName) {
-        await supabase
-          .from('faculty_allocations')
-          .delete()
-          .or(`faculty_id.eq.${id},dept.eq.${deptName}`)
-      } else {
-        await supabase
-          .from('faculty_allocations')
-          .delete()
-          .eq('faculty_id', id)
+      // 1. Faculty allocations (strictly by department_id; fallback to exact dept only if unmigrated)
+      const { error: faErr } = await supabase
+        .from('faculty_allocations')
+        .delete()
+        .eq('department_id', id)
+      if (faErr && isMissingSchemaError(faErr) && deptName) {
+        await supabase.from('faculty_allocations').delete().eq('dept', deptName)
       }
-      
-      // 3. Delete all classes associated with this department
-      const classes = await ClassService.getClassesByFaculty(id)
-      logger.info(`Found ${classes.length} classes to delete`)
-      
-      for (const cls of classes) {
-        const success = await ClassService.deleteClass(cls.id)
-        if (!success) {
-          logger.error(`Failed to delete class ${cls.id} during department deletion`)
+
+      // 2. Exams and child tables
+      const { data: exams } = await supabase
+        .from('exams')
+        .select('id')
+        .eq('department_id', id)
+      if (exams && exams.length > 0) {
+        const examIds = exams.map(e => e.id)
+        await supabase.from('exam_marks').delete().in('exam_id', examIds)
+        await supabase.from('exam_peer_tutor_summary').delete().in('exam_id', examIds)
+        await supabase.from('exam_subjects').delete().in('exam_id', examIds)
+        await supabase.from('exams').delete().in('id', examIds)
+      }
+
+      // 3. Feedback forms and child tables
+      const { data: forms } = await supabase
+        .from('feedback_forms')
+        .select('id')
+        .eq('faculty_id', id)
+      if (forms && forms.length > 0) {
+        const formIds = forms.map(f => f.id)
+        const { data: responses } = await supabase
+          .from('feedback_responses')
+          .select('id')
+          .in('feedback_form_id', formIds)
+        if (responses && responses.length > 0) {
+          const respIds = responses.map(r => r.id)
+          await supabase.from('feedback_answers').delete().in('feedback_response_id', respIds)
+          await supabase.from('feedback_responses').delete().in('id', respIds)
         }
+        const { data: versions } = await supabase
+          .from('feedback_form_versions')
+          .select('id')
+          .in('feedback_form_id', formIds)
+        if (versions && versions.length > 0) {
+          const verIds = versions.map(v => v.id)
+          await supabase.from('feedback_question_versions').delete().in('feedback_form_version_id', verIds)
+          await supabase.from('feedback_form_versions').delete().in('id', verIds)
+        }
+        await supabase.from('feedback_questions').delete().in('feedback_form_id', formIds)
+        await supabase.from('feedback_forms').delete().in('id', formIds)
       }
-      
-      // Also delete any remaining scheduled_classes matching department name
-      if (deptName) {
-        await supabase
+
+      // 4. Remuneration templates and submissions
+      const { data: templates } = await supabase
+        .from('renumeration_templates')
+        .select('id')
+        .eq('faculty_id', id)
+      if (templates && templates.length > 0) {
+        const tplIds = templates.map(t => t.id)
+        await supabase.from('peer_tutor_renumerations').delete().in('template_id', tplIds)
+        await supabase.from('renumeration_fields').delete().in('template_id', tplIds)
+        await supabase.from('renumeration_templates').delete().in('id', tplIds)
+      }
+
+      // 5. Leaderboard scoring config
+      const { error: lbErr } = await supabase
+        .from('leaderboard_scoring_config')
+        .delete()
+        .eq('department_id', id)
+      if (lbErr && isMissingSchemaError(lbErr) && deptName) {
+        await supabase.from('leaderboard_scoring_config').delete().eq('department', deptName)
+      }
+
+      // 6. Notifications (optional column until migration runs)
+      const { error: notifErr } = await supabase
+        .from('notifications')
+        .delete()
+        .eq('department_id', id)
+      if (notifErr && !isMissingSchemaError(notifErr)) {
+        logger.warn('Warning deleting batch notifications:', notifErr)
+      }
+
+      // 7. Scheduled classes & classes for this batch strictly
+      const { data: classes } = await supabase
+        .from('classes')
+        .select('id')
+        .eq('faculty_id', id)
+      if (classes && classes.length > 0) {
+        const classIds = classes.map(c => c.id)
+        const { data: scRows } = await supabase
           .from('scheduled_classes')
-          .delete()
-          .or(`faculty_id.eq.${id},dept.eq.${deptName}`)
+          .select('id')
+          .in('class_id', classIds)
+        const scIds = (scRows || []).map(sc => sc.id)
+        await supabase.from('attendance').delete().in('class_id', classIds)
+        if (scIds.length > 0) {
+          await supabase.from('attendance').delete().in('scheduled_class_id', scIds)
+        }
+        await supabase.from('class_completion').delete().in('class_id', classIds)
+        await supabase.from('class_topics').delete().in('class_id', classIds)
+        await supabase.from('scheduled_classes').delete().in('class_id', classIds)
+        const { data: exSubj } = await supabase
+          .from('exam_subjects')
+          .select('id')
+          .in('class_id', classIds)
+        if (exSubj && exSubj.length > 0) {
+          const exSubjIds = exSubj.map(e => e.id)
+          await supabase.from('exam_marks').delete().in('exam_subject_id', exSubjIds)
+          await supabase.from('exam_subjects').delete().in('id', exSubjIds)
+        }
+        await supabase.from('classes').delete().in('id', classIds)
       }
 
-      // 4. Delete Peer Tutors associated with this department
-      let ptQuery = supabase.from('peer_tutors').select('id')
-      if (deptName) {
-        ptQuery = ptQuery.or(`faculty_id.eq.${id},dept.eq.${deptName}`)
-      } else {
-        ptQuery = ptQuery.eq('faculty_id', id)
-      }
-      const { data: peerTutors, error: ptError } = await ptQuery
-      
-      if (ptError) {
-        logger.error('Error fetching peer tutors for deletion:', ptError)
-      } else if (peerTutors && peerTutors.length > 0) {
-        logger.info(`Found ${peerTutors.length} peer tutors to delete`)
-        for (const pt of peerTutors) {
-          const result = await peertutorservice.removepeertutors(pt.id, true)
-          if (!result.success) {
-             logger.error(`Failed to delete peer tutor ${pt.id}: ${result.message}`)
-          }
-        }
-      }
-      
-      // 5. Delete Students associated with this department
-      let stQuery = supabase.from('peer_students').select('id')
-      if (deptName) {
-        stQuery = stQuery.or(`faculty_id.eq.${id},dept.eq.${deptName}`)
-      } else {
-        stQuery = stQuery.eq('faculty_id', id)
-      }
-      const { data: students, error: stError } = await stQuery
-        
-      if (stError) {
-        logger.error('Error fetching students for deletion:', stError)
-      } else if (students && students.length > 0) {
-        logger.info(`Found ${students.length} students to delete`)
-        for (const st of students) {
-          const success = await StudentService.removeStudent(st.id)
-          if (!success) {
-            logger.error(`Failed to delete student ${st.id}`)
-          }
-        }
+      // Delete any remaining scheduled_classes directly tagged with faculty_id = id
+      const { data: remSc } = await supabase
+        .from('scheduled_classes')
+        .select('id')
+        .eq('faculty_id', id)
+      if (remSc && remSc.length > 0) {
+        const remScIds = remSc.map(s => s.id)
+        await supabase.from('attendance').delete().in('scheduled_class_id', remScIds)
+        await supabase.from('scheduled_classes').delete().in('id', remScIds)
       }
 
-      // 6. Finally, delete the department itself
+      // 8. Peer tutors for this batch strictly
+      const { data: peerTutors } = await supabase
+        .from('peer_tutors')
+        .select('id')
+        .eq('faculty_id', id)
+      if (peerTutors && peerTutors.length > 0) {
+        const tutorIds = peerTutors.map(pt => pt.id)
+        await supabase.from('additional_class_attendance').delete().in('peer_tutor_id', tutorIds)
+        await supabase.from('additional_classes').delete().in('peer_tutor_id', tutorIds)
+        await supabase.from('peer_tutor_renumerations').delete().in('peer_tutor_id', tutorIds)
+        await supabase.from('exam_marks').delete().in('peer_tutor_id', tutorIds)
+        await supabase.from('exam_peer_tutor_summary').delete().in('peer_tutor_id', tutorIds)
+        await supabase.from('attendance').delete().in('peer_tutor_id', tutorIds)
+        await supabase.from('class_completion').delete().in('peer_tutor_id', tutorIds)
+        await supabase.from('class_topics').delete().in('peer_tutor_id', tutorIds)
+        await supabase
+          .from('peer_students')
+          .update({ assigned_peer_tutor_id: null })
+          .in('assigned_peer_tutor_id', tutorIds)
+        await supabase.from('peer_tutors').delete().in('id', tutorIds)
+      }
+
+      // 9. Peer students for this batch strictly
+      const { data: students } = await supabase
+        .from('peer_students')
+        .select('id')
+        .eq('faculty_id', id)
+      if (students && students.length > 0) {
+        const studentIds = students.map(st => st.id)
+        await supabase.from('attendance').delete().in('student_id', studentIds)
+        await supabase.from('additional_class_attendance').delete().in('student_id', studentIds)
+        await supabase.from('exam_marks').delete().in('student_id', studentIds)
+        const { data: stResponses } = await supabase
+          .from('feedback_responses')
+          .select('id')
+          .in('student_id', studentIds)
+        if (stResponses && stResponses.length > 0) {
+          const stRespIds = stResponses.map(r => r.id)
+          await supabase.from('feedback_answers').delete().in('feedback_response_id', stRespIds)
+          await supabase.from('feedback_responses').delete().in('id', stRespIds)
+        }
+        await supabase.from('peer_students').delete().in('id', studentIds)
+      }
+
+      // 10. Finally, delete the batch row itself
       const { error } = await supabase
         .from('departments')
         .delete()
         .eq('id', id)
 
       if (error) {
-        logger.error('Error deleting department:', error)
+        logger.error('Error deleting batch:', error)
         return false
       }
 
-      logger.info('Department and all related data deleted successfully')
+      // Keep ClassService reference clean if unused otherwise
+      void ClassService
+
+      logger.info('Batch and all associated data deleted successfully')
       return true
     } catch (error) {
-      logger.error('Error deleting department:', error)
+      logger.error('Error deleting batch:', error)
       return false
     }
   }
 
   /**
-   * Get all unique years from peer_students table
+   * Get all unique years from peer_students table, optionally scoped to a batch
    */
-  static async getYears(): Promise<{id: string, name: string}[]> {
+  static async getYears(facultyId?: string): Promise<{ id: string; name: string }[]> {
     try {
       const supabase = createClient()
-      const { data, error } = await supabase
+      let query = supabase
         .from('peer_students')
         .select('year')
         .eq('peer_tutor', false)
+
+      if (isValidUUID(facultyId)) {
+        query = query.eq('faculty_id', facultyId)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error fetching years:', error)
         return []
       }
 
-      // Get unique years
       const uniqueYears = [...new Set((data || []).map(item => item.year))]
         .filter(Boolean)
         .map(year => ({ id: year, name: year }))
@@ -223,22 +403,27 @@ export class DepartmentService {
   }
 
   /**
-   * Get all unique sections from peer_students table
+   * Get all unique sections from peer_students table, optionally scoped to a batch
    */
-  static async getSections(): Promise<{id: string, name: string}[]> {
+  static async getSections(facultyId?: string): Promise<{ id: string; name: string }[]> {
     try {
       const supabase = createClient()
-      const { data, error } = await supabase
+      let query = supabase
         .from('peer_students')
         .select('section')
         .eq('peer_tutor', false)
+
+      if (isValidUUID(facultyId)) {
+        query = query.eq('faculty_id', facultyId)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error fetching sections:', error)
         return []
       }
 
-      // Get unique sections
       const uniqueSections = [...new Set((data || []).map(item => item.section))]
         .filter(Boolean)
         .map(section => ({ id: section, name: section }))

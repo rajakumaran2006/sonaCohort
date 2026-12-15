@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import PeerProtectedRoute from '@/components/auth/PeerProtectedRoute'
-import PeerSidebar from '@/components/layout/PeerSidebar'
 import PageHeader from '@/components/layout/PageHeader'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { AttendanceService } from '@/lib/services/attendanceService'
@@ -63,9 +62,8 @@ function StudentAttendanceContent() {
   const router = useRouter()
   const studentId = params.studentId as string
 
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [isSidebarCollapsed] = useSidebarCollapsed()
-  const { activePeerTutor: activeTutor } = usePeerDepartment()
+  const { activePeerTutor: activeTutor, isLoading: peerLoading } = usePeerDepartment()
   
   const [studentInfo, setStudentInfo] = useState<StudentInfo | null>(null)
   
@@ -86,7 +84,7 @@ function StudentAttendanceContent() {
       
       const { data, error } = await supabase
         .from('peer_students')
-        .select('id, name, email, dept, year, section')
+        .select('id, name, email, dept, year, section, assigned_peer_tutor_id, faculty_id')
         .eq('id', studentId)
         .single()
 
@@ -103,17 +101,22 @@ function StudentAttendanceContent() {
   }, [])
 
   const loadData = useCallback(async () => {
-    if (!user?.email || !studentId) return
+    if (!user?.email || !studentId || peerLoading) return
 
     setLoading(true)
     try {
-      const tutorInfo = activeTutor || await peertutorsAuthService.getpeertutorsByEmail(user.email)
+      const tutorInfo = activeTutor
       if (tutorInfo) {
         const studentData = await getStudentInfo(studentId)
-        if (studentData) {
+        if (studentData && (!studentData.assigned_peer_tutor_id || studentData.assigned_peer_tutor_id === tutorInfo.id)) {
           setStudentInfo(studentData)
 
-          const records = await AttendanceService.getStudentAttendanceHistory(studentId, tutorInfo.id)
+          const records = await AttendanceService.getStudentAttendanceHistory(
+            studentId,
+            tutorInfo.id,
+            tutorInfo.dept,
+            tutorInfo.faculty_id
+          )
           setAttendanceRecords(records)
 
           const totalClasses = records.length
@@ -132,6 +135,9 @@ function StudentAttendanceContent() {
             absentCount,
             attendanceRate
           })
+        } else {
+          setStudentInfo(null)
+          setAttendanceRecords([])
         }
       }
     } catch (error) {
@@ -139,7 +145,7 @@ function StudentAttendanceContent() {
     } finally {
       setLoading(false)
     }
-  }, [user, studentId, getStudentInfo])
+  }, [user, studentId, activeTutor, peerLoading, getStudentInfo])
 
   useEffect(() => {
     if (user && studentId) {
@@ -454,14 +460,11 @@ function StudentAttendanceContent() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <PeerSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
       <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex flex-col w-full lg:w-auto`}>
         <PageHeader
           title={studentInfo?.name || 'Student'}
           context="Attendance History"
           tagline={studentInfo ? `${studentInfo.dept} • Year ${studentInfo.year} • Section ${studentInfo.section}` : ''}
-          onToggleSidebar={() => setIsSidebarOpen(true)}
           isSidebarCollapsed={isSidebarCollapsed}
         >
             <button

@@ -34,6 +34,7 @@ const getStarColor = (rating: number): string => {
 
 interface FeedbackAnalyticsPageProps {
   form: FeedbackForm
+  departmentId?: string
 }
 
 // Satisfaction Arc Component
@@ -147,7 +148,7 @@ function MiniTrendChart({ data }: { data: Array<{ date: string; responses: numbe
   )
 }
 
-export default function FeedbackAnalyticsPage({ form }: FeedbackAnalyticsPageProps) {
+export default function FeedbackAnalyticsPage({ form, departmentId }: FeedbackAnalyticsPageProps) {
   const [analytics, setAnalytics] = useState<ResponseAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -203,30 +204,32 @@ export default function FeedbackAnalyticsPage({ form }: FeedbackAnalyticsPagePro
     }
   }, [form.id])
 
+  const targetDepartmentId = form.faculty_id || departmentId
+
   const loadYearsAndSections = useCallback(async () => {
     try {
       const [yearsData, sectionsData] = await Promise.all([
-        DepartmentService.getYears(),
-        DepartmentService.getSections()
+        DepartmentService.getYears(targetDepartmentId),
+        DepartmentService.getSections(targetDepartmentId)
       ])
       setYears(yearsData)
       setSections(sectionsData)
     } catch (err) {
       logger.error('Error loading years and sections:', err)
     }
-  }, [])
+  }, [targetDepartmentId])
 
   const loadPendingStudents = useCallback(async () => {
     try {
       setLoadingPending(true)
-      const pending = await FeedbackAnalyticsService.getPendingStudents(form.id)
+      const pending = await FeedbackAnalyticsService.getPendingStudents(form.id, targetDepartmentId)
       setPendingStudents(pending)
     } catch (err) {
       logger.error('Error loading pending students:', err)
     } finally {
       setLoadingPending(false)
     }
-  }, [form.id])
+  }, [form.id, targetDepartmentId])
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

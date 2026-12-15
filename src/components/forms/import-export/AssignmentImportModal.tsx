@@ -9,6 +9,7 @@ import { X, UploadSimple, WarningCircle, Users } from '@phosphor-icons/react'
 import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
 import { MicrosoftUser } from '@/lib/types'
 import { useAuth } from '@/lib/auth/AuthContext'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
@@ -16,6 +17,7 @@ interface AssignmentImportModalProps {
   dept: string
   year: string
   section: string
+  facultyId?: string
   onClose: () => void
   onSuccess: () => void
 }
@@ -73,10 +75,13 @@ export default function AssignmentImportModal({
   dept,
   year,
   section,
+  facultyId,
   onClose,
   onSuccess
 }: AssignmentImportModalProps) {
   const { user } = useAuth()
+  const { activeDepartment } = useFacultyDepartment()
+  const effectiveFacultyId = facultyId || activeDepartment?.id
   const [isProcessing, setIsProcessing] = useState(false)
   const [processedData, setProcessedData] = useState<GroupedAssignment[]>([])
   const [showPreview, setShowPreview] = useState(false)
@@ -154,10 +159,10 @@ export default function AssignmentImportModal({
         return
       }
 
-      // Fetch existing data
+      // Fetch existing data scoped strictly to the active batch
       const [tutors, students] = await Promise.all([
-        peertutorservice.getAllpeerTutor(),
-        StudentService.getAllStudents()
+        peertutorservice.getpeerTutorByDepartment(dept, effectiveFacultyId),
+        StudentService.getStudentsByDepartment(dept, effectiveFacultyId)
       ])
 
       // Process data with totals
@@ -503,8 +508,8 @@ export default function AssignmentImportModal({
     try {
       setIsProcessing(true)
 
-      if (!user?.id) {
-        toast.error('Session error: User ID not found. Please refresh the page.')
+      if (!user?.id || !effectiveFacultyId) {
+        toast.error('Session or active batch not found. Please select a batch and refresh.')
         setIsProcessing(false)
         return
       }
@@ -518,11 +523,11 @@ export default function AssignmentImportModal({
         let currentpeertutors = group.peertutors
 
         // Create Peer Tutor if needed (from Microsoft)
-        if (!currentpeertutors && group.microsoftpeertutors && user?.id) {
+        if (!currentpeertutors && group.microsoftpeertutors) {
           try {
             currentpeertutors = await peertutorservice.createFromMicrosoftUser(
               group.microsoftpeertutors,
-              user.id,
+              effectiveFacultyId,
               dept,
               group.year || year, // Use group year or default to current import context
               group.section || section // Use group section or default to current import context
@@ -547,11 +552,11 @@ export default function AssignmentImportModal({
           let currentStudent = studentData.student
 
           // Create Student if needed (from Microsoft)
-          if (!currentStudent && studentData.microsoftStudent && user?.id) {
+          if (!currentStudent && studentData.microsoftStudent) {
             try {
               currentStudent = await StudentService.createFromMicrosoftUser(
                 studentData.microsoftStudent,
-                user.id,
+                effectiveFacultyId,
                 dept,
                 studentData.year || year, // Use row year/sem or default
                 studentData.section || section

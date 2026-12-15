@@ -5,16 +5,26 @@ import { AttendanceService } from '@/lib/services/attendanceService'
 import { ScheduledClassService, ScheduledClassWithDetails } from '@/lib/services/scheduledClassService'
 import { logger } from '@/lib/logger'
 import { getLeaderboardAction } from '@/app/actions/leaderboard'
+import { isValidUUID } from '@/lib/utils/departmentFilter'
 
 // ─── 1. Student Attendance Stats Hook ────────────────────────────────────────
-export function useStudentAttendanceData(studentId: string | undefined) {
+export function useStudentAttendanceData(
+  studentId: string | undefined,
+  dept?: string,
+  facultyId?: string
+) {
   return useQuery({
-    queryKey: ['studentDashboardAttendance', studentId],
+    queryKey: ['studentDashboardAttendance', studentId, facultyId],
     queryFn: async () => {
       if (!studentId) return { present: 0, absent: 0, total: 0, percentage: 0, records: [] }
 
       try {
-        const records = await AttendanceService.getStudentAttendanceHistory(studentId)
+        const records = await AttendanceService.getStudentAttendanceHistory(
+          studentId,
+          undefined,
+          dept,
+          facultyId
+        )
 
         const presentCount = records.filter(record => record.status === 'present').length
         const absentCount = records.filter(record => record.status === 'absent').length
@@ -40,37 +50,49 @@ export function useStudentAttendanceData(studentId: string | undefined) {
 }
 
 // ─── 2. Student Leaderboard Hook ──────────────────────────────────────────────
-// The leaderboard action needs a departments.id, but peer_students.faculty_id
-// stores a peer_tutors.faculty_id (different value). We resolve the real
-// departments.id by matching the student's dept name.
 export function useStudentLeaderboard(
   studentInfo: StudentWithpeertutors | null | undefined,
-  _selectedYear?: string
+  selectedYear?: string
 ) {
   const studentYear = studentInfo?.year?.toString()
   const studentDept = studentInfo?.dept
+  const studentFacultyId = studentInfo?.faculty_id
 
   return useQuery({
-    queryKey: ['studentLeaderboard', studentDept, studentYear],
+    queryKey: [
+      'studentLeaderboard',
+      studentInfo?.id,
+      studentFacultyId,
+      studentInfo?.assigned_peer_tutor_id,
+      studentDept,
+      studentYear,
+      selectedYear,
+    ],
     queryFn: async () => {
-      if (!studentDept || !studentInfo?.id) return null
+      if ((!studentDept && !studentFacultyId) || !studentInfo?.id) return null
 
       try {
-        // Resolve the actual departments.id from the dept name
-        const supabase = createClient()
-        const { data: deptRow, error: deptErr } = await supabase
-          .from('departments')
-          .select('id')
-          .ilike('name', studentDept)
-          .limit(1)
-          .maybeSingle()
+        let departmentId = isValidUUID(studentFacultyId) ? studentFacultyId : ''
 
-        if (deptErr || !deptRow) {
-          logger.error('Could not resolve department ID for leaderboard:', studentDept, deptErr)
-          return null
+        if (!departmentId && studentDept) {
+          const supabase = createClient()
+          const { data: deptRow, error: deptErr } = await supabase
+            .from('departments')
+            .select('id')
+            .ilike('name', studentDept)
+            .limit(1)
+            .maybeSingle()
+
+          if (deptErr || !deptRow) {
+            logger.error('Could not resolve batch ID for leaderboard:', studentDept, deptErr)
+            return null
+          }
+          departmentId = deptRow.id
         }
 
-        const rankedTutors = await getLeaderboardAction(deptRow.id)
+        if (!departmentId) return null
+
+        const rankedTutors = await getLeaderboardAction(departmentId)
         if (!rankedTutors || rankedTutors.length === 0) return null
 
         const formattedTutors = rankedTutors.map(tutor => ({
@@ -82,18 +104,16 @@ export function useStudentLeaderboard(
           rank: 0,
         }))
 
-        // Filter to the student's own year only
-        let filteredTutors = studentYear
-          ? formattedTutors.filter(t => t.year === studentYear)
+        const targetYear = selectedYear === 'all' ? null : (selectedYear || studentYear)
+        let filteredTutors = targetYear
+          ? formattedTutors.filter(t => t.year === targetYear)
           : formattedTutors
 
-        // Assign ranks within filtered list (sorted by score desc already)
         filteredTutors = filteredTutors.map((t, index) => ({
           ...t,
           rank: index + 1,
         }))
 
-        // Find the student's own assigned peer tutor in the list
         const myData =
           filteredTutors.find(s => s.id === studentInfo.assigned_peer_tutor_id) || null
 
@@ -108,35 +128,36 @@ export function useStudentLeaderboard(
         return null
       }
     },
-    enabled: !!studentDept && !!studentInfo?.id,
+    enabled: !!(studentDept || studentFacultyId) && !!studentInfo?.id,
     staleTime: 5 * 60 * 1000,
   })
 }
 
 // ─── 3. Upcoming / Recent Classes Hook ───────────────────────────────────────
-// Shows next 3 upcoming classes (today or future). If none, shows the 3 most
-// recent past classes so the card is never empty.
+// Strictly scoped by batch (`facultyId`) and assigned peer tutor (`assignedPeerTutorId`)
 export function useStudentUpcomingClasses(
   dept: string | undefined,
   year: string | undefined,
-  section: string | undefined
+  section: string | undefined,
+  facultyId?: string,
+  assignedPeerTutorId?: string | null
 ) {
   return useQuery({
-    queryKey: ['studentUpcomingClasses', dept, year, section],
+    queryKey: ['studentUpcomingClasses', dept, year, section, facultyId, assignedPeerTutorId],
     queryFn: async (): Promise<{ classes: ScheduledClassWithDetails[]; isPast: boolean }> => {
-      if (!dept || !year || !section) return { classes: [], isPast: false }
+      if ((!dept && !facultyId) || !year || !section) return { classes: [], isPast: false }
 
       try {
         const todayStr = new Date().toISOString().split('T')[0]
 
-        // Fetch all scheduled classes for this section
         const allClasses = await ScheduledClassService.getScheduledClassesByYearSection(
-          dept,
+          dept || '',
           year,
-          section
+          section,
+          assignedPeerTutorId || undefined,
+          facultyId
         )
 
-        // Deduplicate: per unique (class_id, scheduled_date) keep only one row
         const seen = new Set<string>()
         const dedupedClasses = allClasses.filter(c => {
           const key = `${c.class_id}__${c.scheduled_date}`
@@ -145,7 +166,6 @@ export function useStudentUpcomingClasses(
           return true
         })
 
-        // Try upcoming first
         const upcoming = dedupedClasses
           .filter(c => c.scheduled_date >= todayStr && c.completion_status !== 'completed')
           .sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))
@@ -155,12 +175,11 @@ export function useStudentUpcomingClasses(
           return { classes: upcoming, isPast: false }
         }
 
-        // Fall back to 3 most recent past classes
         const recent = dedupedClasses
           .filter(c => c.scheduled_date < todayStr)
           .sort((a, b) => b.scheduled_date.localeCompare(a.scheduled_date))
           .slice(0, 3)
-          .reverse() // show chronologically
+          .reverse()
 
         return { classes: recent, isPast: true }
       } catch (error) {
@@ -168,7 +187,7 @@ export function useStudentUpcomingClasses(
         return { classes: [], isPast: false }
       }
     },
-    enabled: !!dept && !!year && !!section,
+    enabled: !!(dept || facultyId) && !!year && !!section,
     staleTime: 5 * 60 * 1000,
   })
 }

@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
 import { useAuth } from '@/lib/auth/AuthContext'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { StudentService, StudentWithpeertutors } from '@/lib/services/studentService'
 
 interface StudentDepartmentContextType {
@@ -19,11 +19,37 @@ const StudentDepartmentContext = createContext<StudentDepartmentContextType>({
   isLoading: true,
 })
 
+function getCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null
+  const value = `; ${document.cookie}`
+  const parts = value.split(`; ${name}=`)
+  if (parts.length === 2) return parts.pop()?.split(';').shift() || null
+  return null
+}
+
+function getSavedStudentId(email: string | undefined, allocations: StudentWithpeertutors[]): string | null {
+  if (!email || typeof window === 'undefined' || allocations.length === 0) return null
+  const storageKey = `active_student_id_${email.toLowerCase()}`
+  const candidates = [
+    sessionStorage.getItem(storageKey),
+    localStorage.getItem(storageKey),
+    getCookie('active_student_id'),
+    localStorage.getItem('active_student_id'),
+  ]
+  for (const id of candidates) {
+    if (id && allocations.some(a => a.id === id)) {
+      return id
+    }
+  }
+  return null
+}
+
 export function StudentDepartmentProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
+  const queryClient = useQueryClient()
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null)
 
-  // Fetch all allocations for the student email
+  // Fetch all batch allocations for the student email
   const { data: allocations = [], isLoading } = useQuery({
     queryKey: ['student-allocations', user?.email],
     queryFn: async () => {
@@ -34,20 +60,20 @@ export function StudentDepartmentProvider({ children }: { children: React.ReactN
     staleTime: 10 * 60 * 1000,
   })
 
-  // Restore saved active department from sessionStorage or fallback to first allocation
+  // Persist resolved active batch ID
   useEffect(() => {
     if (!user?.email || allocations.length === 0) return
 
     const storageKey = `active_student_id_${user.email.toLowerCase()}`
-    const savedId = typeof window !== 'undefined' ? sessionStorage.getItem(storageKey) : null
+    const savedId = getSavedStudentId(user.email, allocations)
+    const targetId = savedId || allocations[0].id
 
-    if (savedId && allocations.some(a => a.id === savedId)) {
-      setSelectedStudentId(savedId)
-    } else {
-      setSelectedStudentId(allocations[0].id)
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem(storageKey, allocations[0].id)
-      }
+    setSelectedStudentId(targetId)
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(storageKey, targetId)
+      localStorage.setItem(storageKey, targetId)
+      localStorage.setItem('active_student_id', targetId)
+      document.cookie = `active_student_id=${targetId}; path=/; max-age=2592000; SameSite=Lax`
     }
   }, [user?.email, allocations])
 
@@ -59,13 +85,31 @@ export function StudentDepartmentProvider({ children }: { children: React.ReactN
     if (user?.email && typeof window !== 'undefined') {
       const storageKey = `active_student_id_${user.email.toLowerCase()}`
       sessionStorage.setItem(storageKey, studentId)
+      localStorage.setItem(storageKey, studentId)
+      localStorage.setItem('active_student_id', studentId)
+      document.cookie = `active_student_id=${studentId}; path=/; max-age=2592000; SameSite=Lax`
     }
-  }, [allocations, user?.email])
+
+    queryClient.invalidateQueries({
+      predicate: (q) =>
+        q.queryKey[0] !== 'student-allocations' &&
+        q.queryKey[0] !== 'superadmin-college-name' &&
+        q.queryKey[0] !== 'student-verification'
+    })
+  }, [allocations, user?.email, queryClient])
 
   const activeStudent = useMemo(() => {
-    if (!selectedStudentId) return allocations[0] || null
-    return allocations.find(a => a.id === selectedStudentId) || allocations[0] || null
-  }, [allocations, selectedStudentId])
+    if (selectedStudentId) {
+      const found = allocations.find(a => a.id === selectedStudentId)
+      if (found) return found
+    }
+    const savedId = getSavedStudentId(user?.email, allocations)
+    if (savedId) {
+      const found = allocations.find(a => a.id === savedId)
+      if (found) return found
+    }
+    return allocations[0] || null
+  }, [allocations, selectedStudentId, user?.email])
 
   const value = useMemo(() => ({
     activeStudent,

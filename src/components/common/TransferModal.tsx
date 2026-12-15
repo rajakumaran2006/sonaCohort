@@ -5,6 +5,7 @@ import Modal, { ModalHeader, ModalTitle, ModalBody, ModalFooter } from '@/compon
 import { ClassService } from '@/lib/services/classService'
 import { StudentService } from '@/lib/services/studentService'
 import { peertutorservice as PeerTutorService } from '@/lib/services/peerTutorService'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { WarningCircle, CheckCircle, XCircle, CircleNotch, Users } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
 
@@ -22,6 +23,7 @@ interface TransferModalProps {
   items: ItemToTransfer[]
   type: 'students' | 'peerTutors'
   dept: string
+  facultyId?: string
   year: string
   currentSection: string
 }
@@ -40,9 +42,12 @@ export default function TransferModal({
   items,
   type,
   dept,
+  facultyId,
   year,
   currentSection
 }: TransferModalProps) {
+  const { activeDepartment } = useFacultyDepartment()
+  const effectiveFacultyId = facultyId || activeDepartment?.id
   const [availableSections, setAvailableSections] = useState<string[]>([])
   const [sectionValidations, setSectionValidations] = useState<Map<string, SectionValidation>>(new Map())
   const [selectedSection, setSelectedSection] = useState<string>('')
@@ -68,7 +73,7 @@ export default function TransferModal({
     setError(null)
     try {
       // logger.info('Loading sections for:', { dept, year, currentSection })
-      const sections = await ClassService.getSectionsForYear(dept, year)
+      const sections = await ClassService.getSectionsForYear(dept, year, effectiveFacultyId)
       // logger.info('All sections found:', sections)
       
       // Filter out current section (case-insensitive comparison)
@@ -89,7 +94,7 @@ export default function TransferModal({
     } finally {
       setLoading(false)
     }
-  }, [dept, year, currentSection])
+  }, [dept, year, currentSection, effectiveFacultyId])
 
   useEffect(() => {
     if (isOpen) {
@@ -116,7 +121,7 @@ export default function TransferModal({
 
       // Check if items already exist in the target section
       if (type === 'students') {
-        const existingStudents = await StudentService.getStudentsBySection(dept, year, section)
+        const existingStudents = await StudentService.getStudentsBySection(dept, year, section, effectiveFacultyId)
         const existingEmails = existingStudents
           .map(s => s.email?.toLowerCase() || '')
           .filter(email => email !== '')
@@ -129,7 +134,7 @@ export default function TransferModal({
         
         validation.canTransfer = validation.conflictingItems.length === 0
       } else {
-        const existingPeerTutors = await PeerTutorService.getpeerTutorBySection(dept, year, section)
+        const existingPeerTutors = await PeerTutorService.getpeerTutorBySection(dept, year, section, effectiveFacultyId)
         const existingEmails = existingPeerTutors.map((pt: { email: string }) => pt.email.toLowerCase())
         validation.existingEmails = existingEmails
         
@@ -147,7 +152,7 @@ export default function TransferModal({
     } finally {
       setValidating(false)
     }
-  }, [dept, year, type, validItems, sectionValidations])
+  }, [dept, year, type, validItems, sectionValidations, effectiveFacultyId])
 
   // Validate when section is selected
   useEffect(() => {

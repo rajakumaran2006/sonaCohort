@@ -130,11 +130,11 @@ export default function StudentSidebar({ isOpen, onClose, isCollapsed: initialCo
             </div>
           </div>
 
-          {/* Department Switcher */}
+          {/* Batch Switcher */}
           {!showCollapsed && allocations.length > 1 && (
             <div className="mt-4 px-1">
               <label className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] block mb-1.5 flex items-center gap-1.5">
-                <Buildings className="w-3 h-3" /> Select Department
+                <Buildings className="w-3 h-3" /> Select Batch
               </label>
               <select
                 value={student?.id || ''}
@@ -147,6 +147,23 @@ export default function StudentSidebar({ isOpen, onClose, isCollapsed: initialCo
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+
+          {showCollapsed && allocations.length > 1 && student && (
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  const idx = allocations.findIndex((a) => a.id === student.id)
+                  const next = allocations[(idx + 1) % allocations.length]
+                  if (next) selectDepartment(next.id)
+                }}
+                title={`Batch: ${student.dept} (Click to switch batch)`}
+                className="w-10 h-10 rounded-xl bg-[#163a2b] border border-[#bef264]/30 text-[#bef264] flex items-center justify-center hover:bg-[#1e4b38] transition-colors"
+              >
+                <Buildings className="w-4 h-4" />
+              </button>
             </div>
           )}
 
@@ -233,7 +250,7 @@ export default function StudentSidebar({ isOpen, onClose, isCollapsed: initialCo
               
               <div className={`flex flex-col min-w-0 mr-2 ${showCollapsed ? 'lg:hidden' : ''}`}>
                 <p className="text-xs font-bold text-white truncate uppercase tracking-wide">
-                  {user?.user_metadata?.full_name || user?.user_metadata?.name || 'Student'}
+                  {student?.name || user?.user_metadata?.full_name || user?.user_metadata?.name || 'Student'}
                 </p>
                 <p className="text-[10px] text-[#bef264] font-bold uppercase tracking-wider truncate opacity-80">
                   Student {collegeName && <span className="text-gray-500 mx-1">·</span>} {collegeName}

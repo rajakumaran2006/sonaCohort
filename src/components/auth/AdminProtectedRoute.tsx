@@ -92,18 +92,20 @@ export default function AdminProtectedRoute({ children }: AdminProtectedRoutePro
     return () => clearInterval(intervalId)
   }, [isAdmin, session?.provider_token, user?.app_metadata])
 
-  // Handle redirects based on query state
-  if (!loading && !isVerifying) {
-    if (!user) {
-      router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
-      return null
+  // Handle redirects based on query state inside useEffect
+  useEffect(() => {
+    if (!loading && !isVerifying) {
+      if (!user) {
+        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
+      } else if (error || !isAdmin) {
+        logger.info('AdminProtectedRoute: No admin access found for user:', user.email)
+        router.push(`/login?error=admin_access_denied&redirectTo=${encodeURIComponent(pathname)}`)
+      }
     }
+  }, [loading, isVerifying, user, error, isAdmin, router, pathname])
 
-    if (error || !isAdmin) {
-      logger.info('AdminProtectedRoute: No admin access found for user:', user.email)
-      router.push(`/login?error=admin_access_denied&redirectTo=${encodeURIComponent(pathname)}`)
-      return null
-    }
+  if (!loading && !isVerifying && (!user || error || !isAdmin)) {
+    return null
   }
 
   if (loading || isVerifying) {

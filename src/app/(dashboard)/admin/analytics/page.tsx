@@ -6,12 +6,13 @@ import Sidebar from '@/components/layout/Sidebar'
 import PageHeader from '@/components/layout/PageHeader'
 import { DepartmentService } from '@/lib/services/departmentService'
 import { peertutorservice, peertutors as Basepeertutors } from '@/lib/services/peerTutorService'
-import { Student as BaseStudent } from '@/lib/services/studentService'
+import { Student as BaseStudent, StudentService } from '@/lib/services/studentService'
 import { Department } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
 import { AdminAnalyticsSkeleton } from '@/components/skeletons/AdminAnalyticsSkeleton'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { Users, User, Buildings, GraduationCap, MagnifyingGlass, DownloadSimple, CaretDown, X } from '@phosphor-icons/react'
+import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
 interface peertutorsWithDetails extends Basepeertutors {
@@ -74,17 +75,20 @@ function AnalyticsContent() {
     try {
       const supabase = createClient()
 
-      // Load departments
+      // Load batches
       const depts = await DepartmentService.getDepartments()
       setDepartments(depts)
 
-      // Load all peer tutors from database
-      const basepeerTutor = await peertutorservice.getAllpeerTutor()
+      // Load all peer tutors and all students from database
+      const [basepeerTutor, allStudents] = await Promise.all([
+        peertutorservice.getAllpeerTutor(),
+        StudentService.getAllStudents()
+      ])
       
-      // Enrich peer tutors with details
+      // Enrich peer tutors matching batch strictly by faculty_id UUID
       const enrichedpeerTutor: peertutorsWithDetails[] = await Promise.all(
         basepeerTutor.map(async (pt) => {
-          const dept = depts.find(d => d.name === pt.dept)
+          const dept = depts.find(d => d.id === pt.faculty_id)
           
           const { count } = await supabase
             .from('peer_students')
@@ -94,7 +98,7 @@ function AnalyticsContent() {
           return {
             ...pt,
             faculty_name: dept?.faculty_name || 'Unknown',
-            department_name: pt.dept,
+            department_name: dept?.name || pt.dept,
             student_count: count || 0
           }
         })
@@ -103,9 +107,7 @@ function AnalyticsContent() {
       setpeerTutor(enrichedpeerTutor)
       setFilteredpeerTutor(enrichedpeerTutor)
       setTotalpeerTutor(enrichedpeerTutor.length)
-
-      const totalStudentCount = enrichedpeerTutor.reduce((sum, pt) => sum + pt.student_count, 0)
-      setTotalStudents(totalStudentCount)
+      setTotalStudents(allStudents.length)
 
     } catch (error) {
       logger.error('Error loading analytics data:', error)
@@ -118,7 +120,7 @@ function AnalyticsContent() {
     let filtered = [...peerTutor]
 
     if (selectedDepartment !== 'all') {
-      filtered = filtered.filter(pt => pt.dept === selectedDepartment)
+      filtered = filtered.filter(pt => pt.faculty_id === selectedDepartment)
     }
 
     if (selectedFaculty !== 'all') {
@@ -177,13 +179,13 @@ function AnalyticsContent() {
   const uniqueFaculty = Array.from(new Set(peerTutor.map(pt => pt.faculty_name)))
   const uniqueYears = Array.from(new Set(peerTutor.map(pt => pt.year))).sort()
   const uniqueSections = Array.from(new Set(peerTutor.map(pt => pt.section))).sort()
+  const totalFaculty = new Set(
+    departments.map(d => d.faculty_email?.trim().toLowerCase()).filter(Boolean)
+  ).size
 
-  // Export Logic... (Keeping same logic but wrapping in try-catch blocks same as before)
+  // Export Logic...
   const exportToCSV = async () => {
       try {
-        // ... (Export logic unchanged, just reusing existing detailed function body from previous file version implicitly or explicitly)
-        // For brevity in this artifact, assume standard CSV export logic here as per previous file content
-        // To save space and focus on UI, I'll copy the logic over.
         const supabase = createClient()
         const exportData: Record<string, unknown>[] = []
         for (const peertutors of filteredpeerTutor) {
@@ -191,20 +193,24 @@ function AnalyticsContent() {
             if (students && students.length > 0) {
                 students.forEach((student, index) => {
                     exportData.push({
-                        'Peer Tutor Name': peertutors.name, 'Peer Tutor Email': peertutors.email, 'Peer Tutor Department': peertutors.dept,
+                        'Peer Tutor Name': peertutors.name, 'Peer Tutor Email': peertutors.email, 'Peer Tutor Batch': peertutors.dept,
                         'Peer Tutor Year': peertutors.year, 'Peer Tutor Section': peertutors.section, 'Faculty Name': peertutors.faculty_name,
                         'Student Name': student.name, 'Student Email': student.email,
                         'Student Roll Number': student.roll_number || `${student.year}${student.section}${String(index + 1).padStart(3, '0')}`,
-                        'Student Year': student.year, 'Student Section': student.section, 'Student Department': student.dept
+                        'Student Year': student.year, 'Student Section': student.section, 'Student Batch': student.dept
                     })
                 })
             } else {
                  exportData.push({
-                    'Peer Tutor Name': peertutors.name, 'Peer Tutor Email': peertutors.email, 'Peer Tutor Department': peertutors.dept,
+                    'Peer Tutor Name': peertutors.name, 'Peer Tutor Email': peertutors.email, 'Peer Tutor Batch': peertutors.dept,
                     'Peer Tutor Year': peertutors.year, 'Peer Tutor Section': peertutors.section, 'Faculty Name': peertutors.faculty_name,
-                    'Student Name': 'No students assigned', 'Student Email': '-', 'Student Roll Number': '-', 'Student Year': '-', 'Student Section': '-', 'Student Department': '-'
+                    'Student Name': 'No students assigned', 'Student Email': '-', 'Student Roll Number': '-', 'Student Year': '-', 'Student Section': '-', 'Student Batch': '-'
                  })
             }
+        }
+        if (!exportData.length) {
+          toast.warning('No report data to export')
+          return
         }
         const headers = Object.keys(exportData[0] || {})
         const csvContent = [headers.join(','), ...exportData.map(row => headers.map(header => `"${String((row as Record<string,unknown>)[header]).replace(/"/g, '""')}"`).join(','))].join('\n')
@@ -214,12 +220,15 @@ function AnalyticsContent() {
         link.setAttribute('href', url)
         link.setAttribute('download', `peer-tutors-and-students-${new Date().toISOString().split('T')[0]}.csv`)
         document.body.appendChild(link); link.click(); document.body.removeChild(link)
-      } catch (error) { logger.error('Failed to export CSV', error); alert('Failed to export') }
+      } catch (error) { logger.error('Failed to export CSV', error); toast.error('Failed to export report') }
   }
 
   const exportpeerTutorOnly = () => {
-      // Simplification of logic to fit concept
-      const exportData = filteredpeerTutor.map(pt => ({ 'Name': pt.name, 'Email': pt.email, 'Department': pt.dept, 'Year': pt.year, 'Section': pt.section, 'Faculty': pt.faculty_name, 'Students': pt.student_count }))
+      const exportData = filteredpeerTutor.map(pt => ({ 'Name': pt.name, 'Email': pt.email, 'Batch': pt.dept, 'Year': pt.year, 'Section': pt.section, 'Faculty': pt.faculty_name, 'Students': pt.student_count }))
+      if (!exportData.length) {
+        toast.warning('No peer tutors to export')
+        return
+      }
       const headers = Object.keys(exportData[0] || {})
       const csvContent = [headers.join(','), ...exportData.map(row => headers.map(h => `"${String((row as Record<string,unknown>)[h]).replace(/"/g, '""')}"`).join(','))].join('\n')
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -231,7 +240,6 @@ function AnalyticsContent() {
   }
 
   const exportStudentsOnly = async () => {
-    // ... Similar logic
      try {
         const supabase = createClient()
         const exportData: Record<string, unknown>[] = []
@@ -241,12 +249,15 @@ function AnalyticsContent() {
                  students.forEach((student, index) => {
                      exportData.push({
                          'Name': student.name, 'Email': student.email, 'Roll': student.roll_number || `${student.year}${student.section}${String(index + 1).padStart(3, '0')}`,
-                         'Year': student.year, 'Section': student.section, 'Dept': student.dept, 'Tutor': peertutors.name, 'Faculty': peertutors.faculty_name
+                         'Year': student.year, 'Section': student.section, 'Batch': student.dept, 'Tutor': peertutors.name, 'Faculty': peertutors.faculty_name
                      })
                  })
              }
         }
-        if(!exportData.length) return alert('No students')
+        if (!exportData.length) {
+          toast.warning('No students found to export')
+          return
+        }
         const headers = Object.keys(exportData[0] || {})
         const csvContent = [headers.join(','), ...exportData.map(row => headers.map(h => `"${String((row as Record<string,unknown>)[h]).replace(/"/g, '""')}"`).join(','))].join('\n')
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -255,7 +266,7 @@ function AnalyticsContent() {
         link.setAttribute('href', url)
         link.setAttribute('download', `students-${new Date().toISOString().split('T')[0]}.csv`)
         document.body.appendChild(link); link.click(); document.body.removeChild(link)
-     } catch(e) { logger.error('Failed to export students CSV', e); alert('Error')}
+     } catch(e) { logger.error('Failed to export students CSV', e); toast.error('Failed to export students CSV') }
   }
 
   return (
@@ -270,7 +281,7 @@ function AnalyticsContent() {
         {/* Header */}
         <PageHeader
           title="ANALYTICS"
-          tagline="Monitor performance and allocations across departments"
+          tagline="Monitor performance and allocations across batches"
           onToggleSidebar={() => setIsSidebarOpen(true)}
           isSidebarCollapsed={isCollapsed}
         >
@@ -288,14 +299,14 @@ function AnalyticsContent() {
                 {/* Stats Overview */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                    <StatCard 
-                      title="Total Departments" 
+                      title="Total Batches" 
                       value={departments.length} 
                       icon={Buildings} 
                       color="gray" 
                    />
                    <StatCard 
                       title="Total Faculty" 
-                      value={departments.length} 
+                      value={totalFaculty} 
                       icon={Users} 
                       color="gray" 
                    />
@@ -360,13 +371,13 @@ function AnalyticsContent() {
                             <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                             <input
                                type="text"
-                               placeholder="MagnifyingGlass..."
+                               placeholder="Search..."
                                value={searchQuery}
                                onChange={(e) => setSearchQuery(e.target.value)}
                                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0f291e]/20 focus:border-[#0f291e] transition-all"
                             />
                          </div>
-                         <SelectFilter value={selectedDepartment} onChange={setSelectedDepartment} options={departments.map(d => ({ label: d.name, value: d.name }))} placeholder="All Departments" />
+                         <SelectFilter value={selectedDepartment} onChange={setSelectedDepartment} options={departments.map(d => ({ label: d.name, value: d.id }))} placeholder="All Batches" />
                          <SelectFilter value={selectedFaculty} onChange={setSelectedFaculty} options={uniqueFaculty.map(f => ({ label: f, value: f }))} placeholder="All Faculty" />
                          <SelectFilter value={selectedYear} onChange={setSelectedYear} options={uniqueYears.map(y => ({ label: `Year ${y}`, value: y }))} placeholder="All Years" />
                          <SelectFilter value={selectedSection} onChange={setSelectedSection} options={uniqueSections.map(s => ({ label: `Section ${s}`, value: s }))} placeholder="All Sections" />
@@ -388,7 +399,7 @@ function AnalyticsContent() {
                             <thead className="bg-gray-50/50">
                                <tr>
                                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Peer Tutor</th>
-                                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Department</th>
+                                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Batch</th>
                                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Year / Section</th>
                                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Faculty</th>
                                   <th className="px-6 py-4 text-center text-xs font-bold text-gray-400 uppercase tracking-wider">Students</th>
@@ -467,7 +478,7 @@ function AnalyticsContent() {
                                   <th className="px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Student Name</th>
                                   <th className="px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Roll No</th>
                                   <th className="px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Year / Section</th>
-                                  <th className="px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Department</th>
+                                  <th className="px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Batch</th>
                                </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-50">

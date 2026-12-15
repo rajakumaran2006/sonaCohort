@@ -958,17 +958,16 @@ function PeerTutorTab({ peerTutor, students, setIsModalOpen, handleRemovepeertut
         items={itemsToTransfer}
         type="peerTutors"
         dept={dept}
+        facultyId={facultyId}
         year={year}
         currentSection={section}
       />
-
-
-
 
       {/* Import Modals */}
       {showImportModal && (
         <PeerTutorsImportModal
           dept={dept}
+          facultyId={facultyId}
           year={year}
           section={section}
           onClose={() => setShowImportModal(false)}
@@ -989,12 +988,13 @@ interface StudentsTabProps {
   setIsStudentModalOpen: (isOpen: boolean) => void
   handleRemoveStudent: (studentId: string, silent?: boolean) => Promise<boolean | void>
   dept: string
+  facultyId?: string
   year: string
   section: string
   onRefresh: () => Promise<void>
 }
 
-function StudentsTab({ students, peerTutor, setIsStudentModalOpen, handleRemoveStudent, dept, year, section, onRefresh }: StudentsTabProps) {
+function StudentsTab({ students, peerTutor, setIsStudentModalOpen, handleRemoveStudent, dept, facultyId, year, section, onRefresh }: StudentsTabProps) {
   const [filteredStudents, setFilteredStudents] = useState<Student[]>(students)
 
   const [selectedpeertutors, setSelectedpeertutors] = useState<string>('all')
@@ -1653,6 +1653,7 @@ function StudentsTab({ students, peerTutor, setIsStudentModalOpen, handleRemoveS
         items={itemsToTransfer}
         type="students"
         dept={dept}
+        facultyId={facultyId}
         year={year}
         currentSection={section}
       />
@@ -1661,6 +1662,7 @@ function StudentsTab({ students, peerTutor, setIsStudentModalOpen, handleRemoveS
       {showImportModal && (
         <StudentImportModal
           dept={dept}
+          facultyId={facultyId}
           year={year}
           section={section}
           onClose={() => setShowImportModal(false)}
@@ -1691,6 +1693,7 @@ interface PeertutorsDetailViewProps {
   peertutorsName: string
   onBack: () => void
   dept?: string
+  facultyId?: string
 }
 
 interface SubjectAttendanceData {
@@ -1707,7 +1710,7 @@ interface SubjectAttendanceData {
   }[]
 }
 
-function PeertutorsDetailView({ peertutorsId, peertutorsName, onBack, dept }: PeertutorsDetailViewProps) {
+function PeertutorsDetailView({ peertutorsId, peertutorsName, onBack, dept, facultyId }: PeertutorsDetailViewProps) {
   const [loading, setLoading] = useState(true)
   const [subjectsData, setSubjectsData] = useState<SubjectAttendanceData[]>([])
 
@@ -1737,8 +1740,8 @@ function PeertutorsDetailView({ peertutorsId, peertutorsName, onBack, dept }: Pe
         .eq('peer_tutor_id', peertutorsId)
         .order('scheduled_date', { ascending: true })
 
-      // Get all additional classes for this peer tutor in this department
-      const additionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(peertutorsId, dept)
+      // Get all additional classes strictly scoped to batch
+      const additionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(peertutorsId, dept, facultyId)
 
       // Get all attendance records for scheduled classes
       const scheduledClassIds = (scheduledClasses || []).map(sc => sc.id)
@@ -2010,6 +2013,7 @@ interface GeneralTabProps {
   dept: string
   year: string
   section: string
+  facultyId?: string
 }
 
 interface peertutorsGeneralRow {
@@ -2020,7 +2024,7 @@ interface peertutorsGeneralRow {
   attendancePercentage: number
 }
 
-function GeneralTab({ dept, year, section }: GeneralTabProps) {
+function GeneralTab({ dept, year, section, facultyId }: GeneralTabProps) {
   const [loading, setLoading] = useState(true)
   const [generalData, setGeneralData] = useState<peertutorsGeneralRow[]>([])
   const [selectedpeertutors, setSelectedpeertutors] = useState<string | null>(null)
@@ -2030,14 +2034,14 @@ function GeneralTab({ dept, year, section }: GeneralTabProps) {
     try {
       setLoading(true)
 
-      // Get all peer tutors for this section
-      const peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section)
+      // Get all peer tutors strictly for this batch & section
+      const peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section, facultyId)
 
       // Get stats for each peer tutor
       const tutorsWithStats = await Promise.all(
         peerTutor.map(async (tutor) => {
-          const classStats = await ScheduledClassService.getpeertutorsClassStats(tutor.id, dept)
-          const additionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(tutor.id, dept)
+          const classStats = await ScheduledClassService.getpeertutorsClassStats(tutor.id, dept, facultyId)
+          const additionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(tutor.id, dept, facultyId)
 
           // Calculate attendance percentage
           // Formula: (completed classes + additional classes) / total classes allocated * 100
@@ -2067,11 +2071,11 @@ function GeneralTab({ dept, year, section }: GeneralTabProps) {
     } finally {
       setLoading(false)
     }
-  }, [dept, year, section])
+  }, [dept, year, section, facultyId])
 
   useEffect(() => {
     loadGeneralData()
-  }, [dept, year, section, loadGeneralData])
+  }, [dept, year, section, facultyId, loadGeneralData])
 
 
 
@@ -2085,6 +2089,7 @@ function GeneralTab({ dept, year, section }: GeneralTabProps) {
         peertutorsId={selectedpeertutors}
         peertutorsName={selectedpeertutorsName}
         dept={dept}
+        facultyId={facultyId}
         onBack={() => {
           setSelectedpeertutors(null)
           setSelectedpeertutorsName('')
@@ -2171,6 +2176,7 @@ interface AdvancedAttendanceTabProps {
   dept: string
   year: string
   section: string
+  facultyId?: string
 }
 
 interface peertutorsAttendanceRow {
@@ -2183,7 +2189,7 @@ interface peertutorsAttendanceRow {
   attendancePercentage: number
 }
 
-function AdvancedAttendanceTab({ dept, year, section }: AdvancedAttendanceTabProps) {
+function AdvancedAttendanceTab({ dept, year, section, facultyId }: AdvancedAttendanceTabProps) {
   const [loading, setLoading] = useState(true)
   const [attendanceData, setAttendanceData] = useState<peertutorsAttendanceRow[]>([])
   const [dates, setDates] = useState<string[]>([])
@@ -2193,11 +2199,11 @@ function AdvancedAttendanceTab({ dept, year, section }: AdvancedAttendanceTabPro
       setLoading(true)
       const supabase = createClient()
 
-      // Get all peer tutors for this section
-      const peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section)
+      // Get all peer tutors strictly for this batch & section
+      const peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section, facultyId)
 
-      // Get all scheduled classes for this section
-      const { data: scheduledClasses, error } = await supabase
+      // Get all scheduled classes strictly for this batch & section
+      let scQuery = supabase
         .from('scheduled_classes')
         .select(`
           *,
@@ -2211,10 +2217,17 @@ function AdvancedAttendanceTab({ dept, year, section }: AdvancedAttendanceTabPro
             email
           )
         `)
-        .eq('dept', dept)
         .eq('year', year)
         .in('section', [section, 'ALL'])
         .order('scheduled_date', { ascending: true })
+
+      if (facultyId) {
+        scQuery = scQuery.eq('faculty_id', facultyId)
+      } else {
+        scQuery = scQuery.eq('dept', dept)
+      }
+
+      const { data: scheduledClasses, error } = await scQuery
 
       if (error) {
         logger.error('Error loading scheduled classes:', error)
@@ -2469,8 +2482,8 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
     queryKey: ['importExportAnalytics', dept, dbYear, dbSection, facultyId],
     queryFn: async () => {
       const [tutors, sectionStudents, classes, scheduledClasses] = await Promise.all([
-        peertutorservice.getpeerTutorBySection(dept, dbYear, dbSection),
-        StudentService.getStudentsBySection(dept, dbYear, dbSection),
+        peertutorservice.getpeerTutorBySection(dept, dbYear, dbSection, facultyId),
+        StudentService.getStudentsBySection(dept, dbYear, dbSection, facultyId),
         ClassService.getClassesByYearSection(dept, dbYear, dbSection, facultyId),
         ScheduledClassService.getScheduledClassesByYearSection(dept, dbYear, dbSection, undefined, facultyId)
       ])
@@ -2491,7 +2504,7 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
   const handleExportPeerDetails = async () => {
     try {
       const tutors = await peertutorservice.getpeerTutorBySection(dept, dbYear, dbSection, facultyId)
-      const students = await StudentService.getStudentsBySection(dept, dbYear, dbSection)
+      const students = await StudentService.getStudentsBySection(dept, dbYear, dbSection, facultyId)
       const scheduledClasses = await ScheduledClassService.getScheduledClassesByYearSection(dept, dbYear, dbSection, undefined, facultyId)
 
       // Get class statistics for each tutor
@@ -2550,8 +2563,8 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
 
   const handleExportStudents = async () => {
     try {
-      const sectionStudents = await StudentService.getStudentsBySection(dept, dbYear, dbSection)
-      const tutors = await peertutorservice.getpeerTutorBySection(dept, dbYear, dbSection)
+      const sectionStudents = await StudentService.getStudentsBySection(dept, dbYear, dbSection, facultyId)
+      const tutors = await peertutorservice.getpeerTutorBySection(dept, dbYear, dbSection, facultyId)
 
       const exportData = sectionStudents.map(student => {
         const assignedTutor = tutors.find(t => t.id === student.assigned_peer_tutor_id)
@@ -2574,9 +2587,9 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
 
   const handleExportAssignments = async () => {
     try {
-      const assignments = await AssignmentService.getAssignments(dept, dbYear, dbSection)
-      const tutors = await peertutorservice.getpeerTutorBySection(dept, dbYear, dbSection)
-      const sectionStudents = await StudentService.getStudentsBySection(dept, dbYear, dbSection)
+      const assignments = await AssignmentService.getAssignments(dept, dbYear, dbSection, facultyId)
+      const tutors = await peertutorservice.getpeerTutorBySection(dept, dbYear, dbSection, facultyId)
+      const sectionStudents = await StudentService.getStudentsBySection(dept, dbYear, dbSection, facultyId)
 
       const exportData = assignments.map(assignment => {
         const tutor = tutors.find(t => t.id === assignment.peer_tutor_id)
@@ -2821,10 +2834,10 @@ function ImportExportTab({ dept, year, section, facultyId }: ImportExportTabProp
 
               {/* Advanced Tab Content */}
               {activeAdvancedTab === 'general' && (
-                <GeneralTab dept={dept} year={dbYear} section={dbSection} />
+                <GeneralTab dept={dept} year={dbYear} section={dbSection} facultyId={facultyId} />
               )}
               {activeAdvancedTab === 'attendance' && (
-                <AdvancedAttendanceTab dept={dept} year={dbYear} section={dbSection} />
+                <AdvancedAttendanceTab dept={dept} year={dbYear} section={dbSection} facultyId={facultyId} />
               )}
               {activeAdvancedTab === 'nextTopicSheet' && (
                 <div className="text-center py-12">
@@ -2850,9 +2863,10 @@ interface AssignTabProps {
   dept: string
   year: string
   section: string
+  facultyId?: string
 }
 
-function AssignTab({ dept, year, section }: AssignTabProps) {
+function AssignTab({ dept, year, section, facultyId }: AssignTabProps) {
   const queryClient = useQueryClient()
   const dbYear = year
   const dbSection = section
@@ -2868,48 +2882,47 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
   // --- Queries ---
 
   const { isLoading: loadingAssignments } = useQuery({
-    queryKey: ['assignments', dept, dbYear, dbSection],
-    queryFn: () => AssignmentService.getAssignments(dept, dbYear, dbSection)
+    queryKey: ['assignments', dept, dbYear, dbSection, facultyId],
+    queryFn: () => AssignmentService.getAssignments(dept, dbYear, dbSection, facultyId)
   })
 
   const { data: stats = null, isLoading: loadingStats } = useQuery({
-    queryKey: ['assignmentStats', dept, dbYear, dbSection],
-    queryFn: () => AssignmentService.getAssignmentStats(dept, dbYear, dbSection)
+    queryKey: ['assignmentStats', dept, dbYear, dbSection, facultyId],
+    queryFn: () => AssignmentService.getAssignmentStats(dept, dbYear, dbSection, facultyId)
   })
 
   const { data: unassignedStudents = [], isLoading: loadingUnassigned } = useQuery({
-    queryKey: ['unassignedStudents', dept, dbYear, dbSection],
-    queryFn: () => AssignmentService.getUnassignedStudents(dept, dbYear, dbSection)
+    queryKey: ['unassignedStudents', dept, dbYear, dbSection, facultyId],
+    queryFn: () => AssignmentService.getUnassignedStudents(dept, dbYear, dbSection, facultyId)
   })
 
   const { data: peerTutorWithStudents = [], isLoading: loadingTutors } = useQuery({
-    queryKey: ['peerTutorWithStudents', dept, dbYear, dbSection],
-    queryFn: () => AssignmentService.getpeerTutorWithStudents(dept, dbYear, dbSection)
+    queryKey: ['peerTutorWithStudents', dept, dbYear, dbSection, facultyId],
+    queryFn: () => AssignmentService.getpeerTutorWithStudents(dept, dbYear, dbSection, facultyId)
   })
 
   // Check sync status across all sections
-  // Check sync status across all sections
   useQuery({
-    queryKey: ['yearSyncStatus', dept, dbYear],
-    queryFn: () => ClassService.getYearSyncStatus(dept, dbYear),
+    queryKey: ['yearSyncStatus', dept, dbYear, facultyId],
+    queryFn: () => ClassService.getYearSyncStatus(dept, dbYear, facultyId),
     refetchInterval: 30000 // Check every 30s
   })
 
   const loading = loadingAssignments || loadingStats || loadingUnassigned || loadingTutors
 
   const invalidateQueries = () => {
-    queryClient.invalidateQueries({ queryKey: ['assignments', dept, dbYear, dbSection] })
-    queryClient.invalidateQueries({ queryKey: ['assignmentStats', dept, dbYear, dbSection] })
-    queryClient.invalidateQueries({ queryKey: ['unassignedStudents', dept, dbYear, dbSection] })
-    queryClient.invalidateQueries({ queryKey: ['peerTutorWithStudents', dept, dbYear, dbSection] })
+    queryClient.invalidateQueries({ queryKey: ['assignments', dept, dbYear, dbSection, facultyId] })
+    queryClient.invalidateQueries({ queryKey: ['assignmentStats', dept, dbYear, dbSection, facultyId] })
+    queryClient.invalidateQueries({ queryKey: ['unassignedStudents', dept, dbYear, dbSection, facultyId] })
+    queryClient.invalidateQueries({ queryKey: ['peerTutorWithStudents', dept, dbYear, dbSection, facultyId] })
     // Also invalidate students and peer tutors queries from parent scope if needed
-    queryClient.invalidateQueries({ queryKey: ['students', dept, dbYear, dbSection] })
+    queryClient.invalidateQueries({ queryKey: ['students', dept, facultyId, dbYear, dbSection] })
   }
 
   const handleAutoAssign = async () => {
     try {
-      logger.info('Auto assigning for:', { dept, year: dbYear, section: dbSection })
-      const success = await AssignmentService.autoAssignStudents(dept, dbYear, dbSection)
+      logger.info('Auto assigning for:', { dept, year: dbYear, section: dbSection, facultyId })
+      const success = await AssignmentService.autoAssignStudents(dept, dbYear, dbSection, facultyId)
       if (success) {
         invalidateQueries()
       }
@@ -2940,7 +2953,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
 
   const handleUnassignAll = async () => {
     try {
-      const success = await AssignmentService.unassignAllStudents(dept, dbYear, dbSection)
+      const success = await AssignmentService.unassignAllStudents(dept, dbYear, dbSection, facultyId)
       if (success) {
         setShowUnassignAllModal(false)
         invalidateQueries()
@@ -3471,6 +3484,7 @@ function AssignTab({ dept, year, section }: AssignTabProps) {
       {showImportModal && (
         <AssignmentImportModal
           dept={dept}
+          facultyId={facultyId}
           year={dbYear}
           section={dbSection}
           onClose={() => setShowImportModal(false)}
@@ -3545,8 +3559,8 @@ function ClassesTab({ dept, year, section, departmentId }: ClassesTabProps) {
   })
 
   const { data: syncStatus, isLoading: loadingSync } = useQuery({
-    queryKey: ['yearSyncStatus', dept, dbYear],
-    queryFn: () => ClassService.getYearSyncStatus(dept, dbYear)
+    queryKey: ['yearSyncStatus', dept, dbYear, departmentId],
+    queryFn: () => ClassService.getYearSyncStatus(dept, dbYear, departmentId)
   })
 
   // Derived loading state
@@ -6126,7 +6140,7 @@ function SectionContent() {
 
   // Faculty Department Query
   const { data: department, isLoading: isDepartmentLoading } = useQuery({
-    queryKey: ['department', user?.email, deptIdStr, activeDepartment?.id],
+    queryKey: ['department', user?.email, deptIdStr, activeDepartment?.id, departments.length],
     queryFn: async () => {
       let resolvedName = ''
       let resolvedId = deptIdStr
@@ -6155,7 +6169,7 @@ function SectionContent() {
           if (isUUID) {
             q = q.eq('id', deptIdStr)
           } else {
-            q = q.ilike('name', decodedParam)
+            q = q.ilike('name', decodedParam).limit(1)
           }
           const { data: deptData } = await q.maybeSingle()
           if (deptData) {
@@ -6197,13 +6211,14 @@ function SectionContent() {
     enabled: !!department?.name
   })
 
-  // Students Query
+  // Students Query (strictly scoped by batch UUID)
   const { data: students = [], isLoading: isStudentsLoading } = useQuery({
-    queryKey: ['students', department?.name, yearIdStr, sectionIdStr],
+    queryKey: ['students', department?.name, department?.id, yearIdStr, sectionIdStr],
     queryFn: () => StudentService.getStudentsBySection(
       department?.name || '',
       yearIdStr,
-      sectionIdStr
+      sectionIdStr,
+      department?.id
     ),
     enabled: !!department?.name && !!yearIdStr && !!sectionIdStr
   })
@@ -6504,6 +6519,7 @@ function SectionContent() {
                       setIsStudentModalOpen={setIsStudentModalOpen}
                       handleRemoveStudent={handleRemoveStudent}
                       dept={department?.name || 'Computer Science'}
+                      facultyId={department?.id || deptIdStr}
                       year={yearIdStr}
                       section={sectionIdStr}
                       onRefresh={handleRefresh}
@@ -6511,6 +6527,7 @@ function SectionContent() {
                   ) : activeTab === 'assign' ? (
                     <AssignTab
                       dept={department?.name || 'Computer Science'}
+                      facultyId={department?.id || deptIdStr}
                       year={yearIdStr}
                       section={sectionIdStr}
                     />
@@ -6548,6 +6565,7 @@ function SectionContent() {
               onSuccess={handlepeertutorsAssigned}
               mode="peer-tutor"
               dept={department?.name || ''}
+              facultyId={department?.id}
               year={yearIdStr}
               section={sectionIdStr}
             />
@@ -6558,6 +6576,7 @@ function SectionContent() {
               onSuccess={handleStudentAdded}
               mode="student"
               dept={department?.name || ''}
+              facultyId={department?.id}
               year={yearIdStr}
               section={sectionIdStr}
             />

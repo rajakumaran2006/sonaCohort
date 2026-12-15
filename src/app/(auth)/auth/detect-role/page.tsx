@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { logger } from '@/lib/logger'
 import { LoadingOverlay } from '@/components/ui/LoadingSpinner'
+import { FacultyService } from '@/lib/services/facultyService'
+import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
+import { StudentService } from '@/lib/services/studentService'
 
 function DetectRoleContent() {
   const router = useRouter()
@@ -55,7 +58,7 @@ function DetectRoleContent() {
           return
         }
 
-        // If user has exactly one role, redirect directly to that dashboard
+        // If user has exactly one role, check for multiple batches before redirecting
         if (roles.length === 1) {
           const role = roles[0]
           const dashboardPath = dashboardPaths[role]
@@ -71,9 +74,30 @@ function DetectRoleContent() {
             body: JSON.stringify({ role })
           })
 
-          // If a specific page was requested (e.g. user refreshed a subpage),
-          // go there; otherwise fall back to the role's default dashboard
-          router.push(redirectTo || dashboardPath)
+          const safeRedirect = redirectTo && redirectTo !== '/' ? redirectTo : ''
+          if (!safeRedirect) {
+            if (role === 'faculty' && dashboardPath === '/faculty/dashboard') {
+              const depts = await FacultyService.getAllFacultyDepartments(user.email)
+              if (depts.length > 1) {
+                router.push('/auth/select-department')
+                return
+              }
+            } else if (role === 'peer') {
+              const allocs = await peertutorsAuthService.getAllpeertutorsByEmail(user.email)
+              if (allocs.length > 1) {
+                router.push('/auth/select-department?role=peer')
+                return
+              }
+            } else if (role === 'student') {
+              const allocs = await StudentService.getAllStudentAllocationsByEmail(user.email)
+              if (allocs.length > 1) {
+                router.push('/auth/select-department?role=student')
+                return
+              }
+            }
+          }
+
+          router.push(safeRedirect || dashboardPath)
           return
         }
 

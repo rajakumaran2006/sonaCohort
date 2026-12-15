@@ -1,8 +1,11 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import LeaderboardClient from "@/app/incharge/leaderboard/LeaderboardClient";
 import { calculateLeaderboard } from "@/lib/leaderboard";
+import { FacultyService } from "@/lib/services/facultyService";
+import { isMissingSchemaError } from "@/lib/utils/departmentFilter";
 
 interface ExamConfig {
   exam_id: string;
@@ -21,15 +24,31 @@ interface ScoringConfig {
 }
 
 async function fetchScoringConfig(
-  departmentName: string
+  departmentName: string,
+  departmentId: string
 ): Promise<ScoringConfig | null> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data: byId, error: byIdErr } = await supabase
     .from("leaderboard_scoring_config")
     .select("*")
-    .eq("department", departmentName)
-    .single();
-  return data as ScoringConfig | null;
+    .eq("department_id", departmentId)
+    .maybeSingle();
+
+  if (!byIdErr && byId) {
+    return byId as ScoringConfig;
+  }
+
+  if (byIdErr && isMissingSchemaError(byIdErr)) {
+    const { data: byName } = await supabase
+      .from("leaderboard_scoring_config")
+      .select("*")
+      .eq("department", departmentName)
+      .limit(1)
+      .maybeSingle();
+    return byName as ScoringConfig | null;
+  }
+
+  return null;
 }
 
 const createDefaultScoringConfig = (departmentName: string): ScoringConfig => ({
@@ -48,18 +67,20 @@ export default async function LeaderboardPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) redirect("/login");
+  if (!user || !user.email) redirect("/login");
 
-  const { data: department } = await supabase
-    .from("departments")
-    .select("*")
-    .eq("faculty_email", user.email)
-    .single();
+  const cookieStore = await cookies();
+  const activeDeptId = cookieStore.get("active_faculty_dept_id")?.value;
+  const department = await FacultyService.verifyFacultyAccess(
+    user.email,
+    supabase,
+    activeDeptId
+  );
 
   if (!department) redirect("/login");
 
   const leaderboardEntries = await calculateLeaderboard(department.id);
-  const scoringConfig = await fetchScoringConfig(department.name);
+  const scoringConfig = await fetchScoringConfig(department.name, department.id);
 
   const leaderboardData = leaderboardEntries.map((entry, index) => ({
     rank: index + 1,
@@ -106,6 +127,8 @@ export default async function LeaderboardPage() {
         sections={sections}
         scoringConfig={resolvedConfig}
         examNames={examNames}
+        departmentName={department.name}
+        departmentId={department.id}
       />
     </Suspense>
   );

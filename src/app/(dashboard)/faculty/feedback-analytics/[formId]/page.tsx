@@ -5,6 +5,7 @@ import FacultySidebar from '@/components/layout/FacultySidebar'
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth/AuthContext'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { FeedbackService, FeedbackForm } from '@/lib/services/feedbackService'
 import FeedbackAnalyticsPage from '@/components/forms/feedback/FeedbackAnalyticsPage'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
@@ -24,6 +25,7 @@ function FeedbackFormAnalyticsContent() {
   const router = useRouter()
   const formId = params.formId as string
   const { user } = useAuth()
+  const { activeDepartment } = useFacultyDepartment()
   
   const [form, setForm] = useState<FeedbackForm | null>(null)
   const [loading, setLoading] = useState(true)
@@ -86,7 +88,7 @@ function FeedbackFormAnalyticsContent() {
       loadForm()
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formId, user?.id])
+  }, [formId, user?.id, activeDepartment?.id])
 
   const loadForm = async () => {
     try {
@@ -111,6 +113,11 @@ function FeedbackFormAnalyticsContent() {
       const foundForm = await FeedbackService.getFeedbackFormById(formId)
       
       if (foundForm) {
+        if (activeDepartment?.id && foundForm.faculty_id && foundForm.faculty_id !== activeDepartment.id) {
+          setError('This feedback form belongs to a different batch.')
+          setForm(null)
+          return
+        }
         logger.info('Found form:', foundForm)
         setForm(foundForm)
       } else {
@@ -208,7 +215,7 @@ function FeedbackFormAnalyticsContent() {
               </div>
             </div>
           ) : (
-            <FeedbackAnalyticsPage form={form} />
+            <FeedbackAnalyticsPage form={form} departmentId={activeDepartment?.id} />
           )}
         </main>
       </div>

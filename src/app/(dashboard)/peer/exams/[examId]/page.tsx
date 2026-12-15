@@ -3,7 +3,6 @@
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import PeerProtectedRoute from '@/components/auth/PeerProtectedRoute'
-import PeerSidebar from '@/components/layout/PeerSidebar'
 import PageHeader from '@/components/layout/PageHeader'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { useRouter, useParams } from 'next/navigation'
@@ -47,7 +46,6 @@ function PeerExamDetailsContent() {
   const params = useParams()
   const examId = params.examId as string
   const queryClient = useQueryClient()
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -96,16 +94,35 @@ function PeerExamDetailsContent() {
     refetchOnWindowFocus: true,
   })
 
-  // Initialize subjects from classes for this peer tutor
+  // Verify exam belongs to the active batch
+  useEffect(() => {
+    if (exam && peertutorsInfo?.faculty_id && exam.department_id && exam.department_id !== peertutorsInfo.faculty_id) {
+      toast.error('This exam does not belong to your currently selected batch')
+      router.push('/peer/exams')
+    }
+  }, [exam, peertutorsInfo?.faculty_id, router])
+
+  // Reset marks state when active peer tutor batch changes
+  useEffect(() => {
+    setMarksData({})
+    setIsEditing(false)
+  }, [peertutorsInfo?.id])
+
+  // Initialize subjects from classes for this peer tutor (only if exam matches active batch)
   // Always run initialization - the service will handle duplicates
   useEffect(() => {
-    if (exam && peertutorsInfo) {
+    if (
+      exam &&
+      peertutorsInfo &&
+      (!exam.department_id || !peertutorsInfo.faculty_id || exam.department_id === peertutorsInfo.faculty_id)
+    ) {
       ExamSubjectService.initializeSubjectsFromClasses(
         examId,
         peertutorsInfo.id,
         peertutorsInfo.dept,
         peertutorsInfo.year,
-        peertutorsInfo.section
+        peertutorsInfo.section,
+        peertutorsInfo.faculty_id
       ).then(() => {
         refetchSubjects()
       })
@@ -208,7 +225,7 @@ function PeerExamDetailsContent() {
     setIsRefreshing(true)
     try {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['peer-tutor-info', user?.email] }),
+        queryClient.invalidateQueries({ queryKey: ['peer-tutor-allocations', user?.email] }),
         queryClient.invalidateQueries({ queryKey: ['exam-details', examId] }),
         queryClient.invalidateQueries({ queryKey: ['peer-tutor-students', peertutorsInfo?.id] }),
         queryClient.invalidateQueries({ queryKey: ['exam-subjects', examId, peertutorsInfo?.id] }),
@@ -481,13 +498,10 @@ function PeerExamDetailsContent() {
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50">
-        <PeerSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
         <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex flex-col w-full lg:w-auto`}>
           <PageHeader
             title="EXAM DETAILS"
             tagline="Marks Entry & Performance View"
-            onToggleSidebar={() => setIsSidebarOpen(true)}
             isSidebarCollapsed={isSidebarCollapsed}
           />
 
@@ -507,17 +521,12 @@ function PeerExamDetailsContent() {
   if (!exam || !peertutorsInfo) {
     return (
       <div className="min-h-screen bg-gray-50">
-        <PeerSidebar
-          isOpen={isSidebarOpen}
-          onClose={() => setIsSidebarOpen(false)}
-        />
         <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex flex-col overflow-hidden`}>
           <PageHeader
             title="EXAM DETAILS"
             lastRefresh={lastRefresh}
             onRefresh={handleRefresh}
             isRefreshing={isRefreshing}
-            onToggleSidebar={() => setIsSidebarOpen(true)}
             isSidebarCollapsed={isSidebarCollapsed}
           />
           <main className="flex-1 overflow-y-auto">
@@ -546,12 +555,6 @@ function PeerExamDetailsContent() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Sidebar */}
-      <PeerSidebar
-        isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
-      />
-
       {/* Main Content */}
       <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex flex-col overflow-hidden w-full lg:w-auto`}>
         {/* Top Header */}
@@ -561,7 +564,6 @@ function PeerExamDetailsContent() {
           lastRefresh={lastRefresh}
           onRefresh={handleRefresh}
           isRefreshing={isRefreshing}
-          onToggleSidebar={() => setIsSidebarOpen(true)}
           isSidebarCollapsed={isSidebarCollapsed}
         >
           <Button
@@ -1024,6 +1026,7 @@ function PeerExamDetailsContent() {
           onClose={() => setShowImportModal(false)}
           examId={examId}
           peertutorsId={peertutorsInfo?.id || ''}
+          departmentId={peertutorsInfo?.faculty_id}
           availableSubjects={examSubjects}
           onImportComplete={() => {
             queryClient.invalidateQueries({ queryKey: ['exam-marks', examId, peertutorsInfo?.id] })

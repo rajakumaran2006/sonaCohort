@@ -41,6 +41,8 @@ interface LeaderboardClientProps {
   sections: string[]
   scoringConfig: LeaderboardScoringConfig
   examNames: Record<string, string>
+  departmentName: string
+  departmentId: string
 }
 
 export default function LeaderboardClient({
@@ -48,7 +50,9 @@ export default function LeaderboardClient({
   years,
   sections,
   scoringConfig,
-  examNames: _examNames // Marked as unused per lint warning
+  examNames: _examNames, // Marked as unused per lint warning
+  departmentName,
+  departmentId,
 }: LeaderboardClientProps) {
   const [selectedYear, setSelectedYear] = useState<string>('all')
   const [selectedSection, setSelectedSection] = useState<string>('all')
@@ -185,8 +189,8 @@ export default function LeaderboardClient({
       <LeaderboardScoringModal 
         isOpen={isScoringModalOpen}
         onClose={() => setIsScoringModalOpen(false)}
-        department={leaderboardData[0]?.dept || ''}
-        departmentId={leaderboardData[0]?.dept_id || ''}
+        department={departmentName || leaderboardData[0]?.dept || ''}
+        departmentId={departmentId || leaderboardData[0]?.dept_id || ''}
         currentConfig={scoringConfig}
         onSave={() => {}}
       />

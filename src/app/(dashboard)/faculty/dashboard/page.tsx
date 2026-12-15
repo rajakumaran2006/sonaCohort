@@ -130,11 +130,11 @@ function FacultyDashboardContent() {
 
   // 2. Main Dashboard Data Query
   const { data: stats = initialStats, isLoading: isStatsLoading } = useQuery({
-    queryKey: ['dashboardStats', department?.name, department?.id, user?.id],
+    queryKey: ['dashboardStats', department?.name, department?.id],
     queryFn: async () => {
-      if ((!department?.name && !department?.id) || !user?.id) return initialStats
+      if (!department?.id) return initialStats
 
-      // Fetch all data in parallel
+      // Fetch all data in parallel strictly scoped to active batch (department.id)
       const [
         { completed, pending },
         additionalClasses,
@@ -147,8 +147,8 @@ function FacultyDashboardContent() {
         AdditionalClassService.getAllAdditionalClassesForDepartment(department?.name || '', department?.id),
         peertutorservice.getpeerTutorByDepartment(department?.name || '', department?.id),
         StudentService.getStudentsByDepartment(department?.name || '', department?.id),
-        FeedbackService.getFeedbackFormsByFaculty(user.id),
-        RenumerationService.getRenumerationSubmissions(user.id)
+        FeedbackService.getFeedbackFormsByFaculty(department.id),
+        RenumerationService.getRenumerationSubmissions(department.id)
       ])
 
 
@@ -156,9 +156,9 @@ function FacultyDashboardContent() {
         new Date(b.scheduled_date).getTime() - new Date(a.scheduled_date).getTime()
       )
 
-      // --- New Submissions Logic ---
-      const lastVisitedFeedback = parseInt(localStorage.getItem('last_visited_feedback') || '0')
-      const lastVisitedRenumeration = parseInt(localStorage.getItem('last_visited_renumeration') || '0')
+      // --- New Submissions Logic (scoped per batch) ---
+      const lastVisitedFeedback = parseInt(localStorage.getItem(`last_visited_feedback_${department.id}`) || '0')
+      const lastVisitedRenumeration = parseInt(localStorage.getItem(`last_visited_renumeration_${department.id}`) || '0')
 
       let newFeedbackCount = 0
       // For feedback, we need to check responses for each form
@@ -555,10 +555,11 @@ function FacultyDashboardContent() {
   }
 
   const handleNav = (path: string, type?: 'feedback' | 'renumeration') => {
+    const batchSuffix = department?.id ? `_${department.id}` : ''
     if (type === 'feedback') {
-      localStorage.setItem('last_visited_feedback', Date.now().toString())
+      localStorage.setItem(`last_visited_feedback${batchSuffix}`, Date.now().toString())
     } else if (type === 'renumeration') {
-      localStorage.setItem('last_visited_renumeration', Date.now().toString())
+      localStorage.setItem(`last_visited_renumeration${batchSuffix}`, Date.now().toString())
     }
     router.push(path)
   }

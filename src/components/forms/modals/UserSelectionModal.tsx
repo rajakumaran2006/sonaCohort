@@ -5,6 +5,8 @@ import Image from 'next/image'
 import { peertutorservice, peertutorsAssignment } from '@/lib/services/peerTutorService'
 import { StudentService, StudentAssignment } from '@/lib/services/studentService'
 import { useAuth } from '@/lib/auth/AuthContext'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
+import { toast } from 'sonner'
 import { MagnifyingGlass, X, CircleNotch, User, Envelope, Check, WarningCircle, CaretDown } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { MicrosoftUser } from '@/lib/types'
@@ -39,6 +41,8 @@ export default function UserSelectionModal({
     availableSections = []
 }: UserSelectionModalProps) {
     const { user } = useAuth()
+    const { activeDepartment } = useFacultyDepartment()
+    const effectiveFacultyId = facultyId || activeDepartment?.id
     const [viewMode, setViewMode] = useState<ViewMode>('all')
     const [entryMode, setEntryMode] = useState<EntryMode>('microsoft')
     const [searchQuery, setSearchQuery] = useState('')
@@ -79,8 +83,8 @@ export default function UserSelectionModal({
     let searchPlaceholder = 'Select Year and Section first...'
     if (isContextSelected) {
         searchPlaceholder = mode === 'peer-tutor'
-            ? 'MagnifyingGlass for peer tutors...'
-            : 'MagnifyingGlass for students...'
+            ? 'Search for peer tutors...'
+            : 'Search for students...'
     }
 
     const emptySearchMessage = mode === 'peer-tutor'
@@ -104,9 +108,7 @@ export default function UserSelectionModal({
             if (mode === 'peer-tutor') {
                 results = await peertutorservice.searchAvailableStudents(searchQuery)
             } else {
-                // For students, we pass dept/year/section though they might not be strictly used for filtering in the current service implementation
-                // But passing them ensures future compatibility
-                results = await StudentService.searchAvailableStudents(searchQuery, dept, selectedYear, selectedSection)
+                results = await StudentService.searchAvailableStudents(searchQuery, dept, selectedYear, selectedSection, effectiveFacultyId)
             }
             setSearchResults(results)
         } catch {
@@ -115,7 +117,7 @@ export default function UserSelectionModal({
         } finally {
             setIsSearching(false)
         }
-    }, [searchQuery, mode, dept, selectedYear, selectedSection, isContextSelected])
+    }, [searchQuery, mode, dept, selectedYear, selectedSection, effectiveFacultyId, isContextSelected])
 
     // Debounce search
     useEffect(() => {
@@ -188,6 +190,12 @@ export default function UserSelectionModal({
     // Submit logic (Assign Peer Tutor or Add Student)
     const handleSubmit = async () => {
         if (!user || !isContextSelected) return
+        if (!effectiveFacultyId) {
+            const msg = 'No active batch selected. Please select a batch and try again.'
+            setError(msg)
+            toast.error(msg)
+            return
+        }
 
         if (entryMode === 'manual') {
             if (!manualStudentName.trim()) {
@@ -211,7 +219,7 @@ export default function UserSelectionModal({
                         dept,
                         year: selectedYear,
                         section: selectedSection,
-                        faculty_id: facultyId || user.id,
+                        faculty_id: effectiveFacultyId,
                         assigned_by: user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'Unknown',
                         is_manual_entry: true
                     })
@@ -222,7 +230,7 @@ export default function UserSelectionModal({
                         dept,
                         year: selectedYear,
                         section: selectedSection,
-                        faculty_id: facultyId || user.id,
+                        faculty_id: effectiveFacultyId,
                         peer_tutor: false,
                         is_manual_entry: true
                     })
@@ -253,7 +261,7 @@ export default function UserSelectionModal({
                 const assignments: peertutorsAssignment[] = Array.from(selectedUsers.values()).map(u => ({
                     name: u.displayName || 'Unknown',
                     email: u.mail || u.userPrincipalName,
-                    faculty_id: facultyId || user.id,
+                    faculty_id: effectiveFacultyId,
                     dept,
                     year: selectedYear,
                     section: selectedSection,
@@ -283,7 +291,7 @@ export default function UserSelectionModal({
                     dept,
                     year: selectedYear,
                     section: selectedSection,
-                    faculty_id: facultyId || user.id,
+                    faculty_id: effectiveFacultyId,
                     peer_tutor: false
                 }))
 

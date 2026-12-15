@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
 import { MicrosoftGraphService } from '../auth/microsoftGraph'
 import { peertutorservice } from './peerTutorService'
-import { buildDepartmentFilter } from '@/lib/utils/departmentFilter'
+import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
 
 import { MicrosoftUser } from '@/lib/types'
 
@@ -160,9 +160,9 @@ export class StudentService {
   }
 
   /**
-   * Get all students for a specific department, year, and section
+   * Get all students for a specific batch/department, year, and section
    */
-  static async getStudentsBySection(dept: string, year: string, section: string): Promise<Student[]> {
+  static async getStudentsBySection(dept: string, year: string, section: string, facultyId?: string): Promise<Student[]> {
     try {
       const supabase = createClient()
       let cleanDept = (dept || '').trim()
@@ -172,8 +172,10 @@ export class StudentService {
         // ignore
       }
 
-      // Check if cleanDept is a UUID
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanDept)
+      // Preserve UUID BEFORE resolving cleanDept name
+      const isUUID = isValidUUID(cleanDept)
+      const resolvedFacultyId = isValidUUID(facultyId) ? facultyId.trim() : (isUUID ? cleanDept : undefined)
+
       if (isUUID) {
         const { data: deptRow } = await supabase
           .from('departments')
@@ -203,7 +205,7 @@ export class StudentService {
         .eq('peer_tutor', false)
         .order('name')
 
-      const deptFilter = buildDepartmentFilter(cleanDept, isUUID ? cleanDept : undefined)
+      const deptFilter = buildDepartmentFilter(isUUID ? undefined : cleanDept, resolvedFacultyId)
       if (deptFilter) {
         query = query.or(deptFilter)
       }
@@ -223,16 +225,22 @@ export class StudentService {
   }
 
   /**
-   * Check if a student already exists in the database
+   * Check if a student already exists (optionally scoped to a specific batch)
    */
-  static async isStudentExists(email: string): Promise<boolean> {
+  static async isStudentExists(email: string, facultyId?: string): Promise<boolean> {
     try {
       const supabase = createClient()
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('peer_students')
         .select('id')
         .ilike('email', email)
+
+      if (isValidUUID(facultyId)) {
+        query = query.eq('faculty_id', facultyId)
+      }
+
+      const { data, error } = await query
         .limit(1)
         .maybeSingle()
 
@@ -249,17 +257,23 @@ export class StudentService {
   }
 
   /**
-   * Check if an email belongs to a student (anywhere in the system)
+   * Check if an email belongs to a student (optionally scoped to a specific batch)
    */
-  static async isStudent(email: string): Promise<boolean> {
+  static async isStudent(email: string, facultyId?: string): Promise<boolean> {
     try {
       const supabase = createClient()
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('peer_students')
         .select('id')
         .ilike('email', email)
         .eq('peer_tutor', false)
+
+      if (isValidUUID(facultyId)) {
+        query = query.eq('faculty_id', facultyId)
+      }
+
+      const { data, error } = await query
         .limit(1)
         .maybeSingle()
 
@@ -312,13 +326,13 @@ export class StudentService {
   }
 
   /**
-   * Get student with peer tutor details by email
+   * Get student with peer tutor details by email (optionally scoped by batch)
    */
-  static async getStudentWithPeerTutorByEmail(email: string): Promise<StudentWithpeertutors | null> {
+  static async getStudentWithPeerTutorByEmail(email: string, deptName?: string, facultyId?: string): Promise<StudentWithpeertutors | null> {
     try {
       const supabase = createClient()
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('peer_students')
         .select(`
           *,
@@ -330,6 +344,14 @@ export class StudentService {
         `)
         .ilike('email', email)
         .eq('peer_tutor', false)
+
+      const filter = buildDepartmentFilter(deptName, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      }
+
+      const { data, error } = await query
+        .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle()
 
@@ -467,7 +489,16 @@ export class StudentService {
       
       // 1. Delete exam-related records (these don't need to be preserved)
 
-      // Delete exam marks first (no other table depends on it)
+      // Delete exam marks from both active and legacy tables
+      const { error: activeExamMarksError } = await supabase
+        .from('exam_marks')
+        .delete()
+        .eq('student_id', id)
+
+      if (activeExamMarksError) {
+        logger.warn('Error deleting active exam marks (or records not found):', activeExamMarksError)
+      }
+
       const { error: examMarksError } = await supabase
         .from('peer_tutor_exam_marks')
         .delete()
@@ -475,6 +506,17 @@ export class StudentService {
 
       if (examMarksError) {
         logger.warn('Error deleting exam marks (or records not found):', examMarksError)
+      }
+
+      // Delete feedback responses & answers for this student
+      const { data: fbResps } = await supabase
+        .from('feedback_responses')
+        .select('id')
+        .eq('student_id', id)
+      if (fbResps && fbResps.length > 0) {
+        const respIds = fbResps.map(r => r.id)
+        await supabase.from('feedback_answers').delete().in('feedback_response_id', respIds)
+        await supabase.from('feedback_responses').delete().in('id', respIds)
       }
 
       // Delete exam allocations
@@ -532,7 +574,7 @@ export class StudentService {
    * Search for available students using Microsoft Graph (returns all results, validation happens during addition)
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  static async searchAvailableStudents(query: string, dept: string, year: string, section: string): Promise<MicrosoftUser[]> {
+  static async searchAvailableStudents(query: string, dept: string, year: string, section: string, facultyId?: string): Promise<MicrosoftUser[]> {
     try {
       // Search Microsoft Graph for students - return all results
       // Validation for existing users will happen during the addition process
@@ -583,18 +625,35 @@ export class StudentService {
   }
 
   /**
-   * Get students assigned to a specific peer tutor
+   * Get students assigned to a specific peer tutor strictly within the tutor's active batch
    */
-  static async getStudentsBypeertutors(peertutorsId: string): Promise<Student[]> {
+  static async getStudentsBypeertutors(peertutorsId: string, facultyId?: string): Promise<Student[]> {
     try {
       const supabase = createClient()
-      
-      const { data, error } = await supabase
+
+      let resolvedFacultyId = isValidUUID(facultyId) ? facultyId.trim() : undefined
+      if (!resolvedFacultyId) {
+        const { data: tutorRow } = await supabase
+          .from('peer_tutors')
+          .select('faculty_id')
+          .eq('id', peertutorsId)
+          .maybeSingle()
+        if (isValidUUID(tutorRow?.faculty_id)) {
+          resolvedFacultyId = tutorRow.faculty_id
+        }
+      }
+
+      let query = supabase
         .from('peer_students')
         .select('*')
         .eq('assigned_peer_tutor_id', peertutorsId)
         .eq('peer_tutor', false)
-        .order('name')
+
+      if (resolvedFacultyId) {
+        query = query.eq('faculty_id', resolvedFacultyId)
+      }
+
+      const { data, error } = await query.order('name')
 
       if (error) {
         logger.error('Error getting students by peer tutor:', error)
@@ -673,19 +732,27 @@ export class StudentService {
   /**
    * Get all manually added students (students with no email)
    */
-  static async getManualStudents(dept: string, year: string, section: string): Promise<Student[]> {
+  static async getManualStudents(dept: string, year: string, section: string, facultyId?: string): Promise<Student[]> {
     try {
       const supabase = createClient()
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('peer_students')
         .select('*')
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
         .eq('is_manual_entry', true)
         .eq('peer_tutor', false)
         .order('name')
+
+      const filter = buildDepartmentFilter(dept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.eq('dept', dept)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting manual students:', error)
@@ -700,7 +767,7 @@ export class StudentService {
   }
 
   /**
-   * Update student email from Microsoft Graph user
+   * Update student email from Microsoft Graph user (uniqueness checked within same batch only)
    */
   static async updateStudentEmail(
     studentId: string,
@@ -721,17 +788,24 @@ export class StudentService {
         return { success: false, error: 'Student not found' }
       }
 
-      // Check if email already exists in the system
+      // Check if email already exists WITHIN THIS BATCH ONLY
       const email = microsoftUser.mail || microsoftUser.userPrincipalName
       if (email) {
-        const { data: existingStudent } = await supabase
+        let dupQuery = supabase
           .from('peer_students')
           .select('id')
-          .eq('email', email)
-          .single()
+          .ilike('email', email.trim())
+
+        if (isValidUUID(student.faculty_id)) {
+          dupQuery = dupQuery.eq('faculty_id', student.faculty_id)
+        } else if (student.dept) {
+          dupQuery = dupQuery.eq('dept', student.dept)
+        }
+
+        const { data: existingStudent } = await dupQuery.limit(1).maybeSingle()
         
         if (existingStudent && existingStudent.id !== studentId) {
-          return { success: false, error: 'Email already exists in the system' }
+          return { success: false, error: 'Email already exists in this batch' }
         }
       }
 

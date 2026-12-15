@@ -100,14 +100,14 @@ export default function DeleteDepartmentModal({
       const data = await res.json()
 
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to delete department')
+        throw new Error(data.error || 'Failed to delete batch')
       }
 
-      toast.success(data.message || `Department "${department.name}" deleted successfully`)
+      toast.success(data.message || `Batch "${department.name}" deleted successfully`)
       onSuccess()
       onClose()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete department')
+      toast.error(err instanceof Error ? err.message : 'Failed to delete batch')
     } finally {
       setIsDeleting(false)
     }
@@ -136,7 +136,7 @@ export default function DeleteDepartmentModal({
             </div>
 
             <h3 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-              Delete Department & Revoke Access
+              Delete Batch & Revoke Access
             </h3>
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-2 font-medium leading-relaxed">
               Are you sure you want to permanently delete{' '}
@@ -156,8 +156,8 @@ export default function DeleteDepartmentModal({
                   </p>
                   <ul className="list-disc pl-4 space-y-1 text-[11px] font-medium leading-relaxed">
                     <li>All classes and scheduled sessions for {department.name}</li>
-                    <li>All student and peer tutor allocations for this department</li>
-                    <li>Revoke all access for students and tutors of this department</li>
+                    <li>All student and peer tutor allocations for this batch</li>
+                    <li>Revoke all access for students and tutors of this batch</li>
                     <li>Delete associated attendance and exam records</li>
                   </ul>
                 </div>
@@ -279,12 +279,12 @@ export default function DeleteDepartmentModal({
                 {isDeleting ? (
                   <>
                     <CircleNotch className="w-4 h-4 animate-spin" />
-                    Deleting Department...
+                    Deleting Batch...
                   </>
                 ) : (
                   <>
                     <Trash className="w-4 h-4" />
-                    Verify OTP & Delete Department
+                    Verify OTP & Delete Batch
                   </>
                 )}
               </button>

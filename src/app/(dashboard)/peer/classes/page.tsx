@@ -92,14 +92,15 @@ function PeerClassesContent() {
 
   // Fetch scheduled classes with caching
   const { data: scheduledClassesData, isLoading: scheduledLoading, refresh: refreshScheduled, isRefreshing: isScheduledRefreshing } = useCachedData({
-    queryKey: ['scheduled-classes-by-peer', tutorInfoData?.id, tutorInfoData?.dept, tutorInfoData?.year, tutorInfoData?.section],
+    queryKey: ['scheduled-classes-by-peer', tutorInfoData?.id, tutorInfoData?.faculty_id, tutorInfoData?.dept, tutorInfoData?.year, tutorInfoData?.section],
     queryFn: async () => {
       if (!tutorInfoData?.dept || !tutorInfoData?.year || !tutorInfoData?.section) return []
       return await ScheduledClassService.getScheduledClassesByDate(
         tutorInfoData.dept,
         tutorInfoData.year,
         tutorInfoData.section,
-        tutorInfoData.id
+        tutorInfoData.id,
+        tutorInfoData.faculty_id
       )
     },
     enabled: !!tutorInfoData?.dept && !!tutorInfoData?.year && !!tutorInfoData?.section,
@@ -109,10 +110,14 @@ function PeerClassesContent() {
 
   // Fetch additional classes with caching
   const { data: additionalClassesData, isLoading: additionalLoading, refresh: refreshAdditional } = useCachedData({
-    queryKey: ['additional-classes-stats', tutorInfoData?.id],
+    queryKey: ['additional-classes-stats', tutorInfoData?.id, tutorInfoData?.faculty_id],
     queryFn: async () => {
       if (!tutorInfoData?.id) return []
-      return await AdditionalClassService.getAdditionalClassesBypeertutors(tutorInfoData.id)
+      return await AdditionalClassService.getAdditionalClassesBypeertutors(
+        tutorInfoData.id,
+        tutorInfoData.dept,
+        tutorInfoData.faculty_id
+      )
     },
     enabled: !!tutorInfoData?.id,
     initialData: [],
@@ -127,24 +132,20 @@ function PeerClassesContent() {
     staleTime: 10 * 60 * 1000,
   })
 
-  // Match the department info locally for better reliability
+  // Match the batch info strictly by faculty_id (fallback exact name only if faculty_id missing)
   const deptInfo = useMemo(() => {
     if (!tutorInfoData || !allDepts?.length) return null
     
-    // 1. Try to match by faculty_id (if it points to a department id)
+    // 1. Try to match by faculty_id (batch UUID)
     if (tutorInfoData.faculty_id) {
       const match = allDepts.find(d => d.id === tutorInfoData.faculty_id)
       if (match) return match
     }
     
-    // 2. Fallback: match by department name (normalized)
+    // 2. Fallback: exact match by department name (normalized)
     if (tutorInfoData.dept) {
       const normalizedTutorDept = tutorInfoData.dept.trim().toLowerCase()
-      const match = allDepts.find(d => 
-        d.name.trim().toLowerCase() === normalizedTutorDept ||
-        normalizedTutorDept.includes(d.name.trim().toLowerCase()) ||
-        d.name.trim().toLowerCase().includes(normalizedTutorDept)
-      )
+      const match = allDepts.find(d => d.name.trim().toLowerCase() === normalizedTutorDept)
       if (match) return match
     }
     
@@ -188,14 +189,15 @@ function PeerClassesContent() {
         dept: scheduledClass.dept,
         year: scheduledClass.year,
         section: scheduledClass.section,
-        faculty_id: scheduledClass.faculty_id,
+        peer_tutor_id: scheduledClass.peer_tutor_id || tutorInfoData?.id,
+        faculty_id: scheduledClass.faculty_id || tutorInfoData?.faculty_id,
         created_at: scheduledClass.class.created_at,
         scheduled_class_id: scheduledClass.id, // The scheduled class id
         class_date: scheduledClass.scheduled_date, // Add this for modal compatibility
         scheduled_date: scheduledClass.scheduled_date,
         completionStatus,
         isEditable
-      } as ClassWithStatus & { scheduled_date: string, scheduled_class_id: string, class_date: string }
+      } as ClassWithStatus & { scheduled_date: string, scheduled_class_id: string, class_date: string, peer_tutor_id?: string }
     })
     
     classesWithStatus.sort((a, b) => 
@@ -203,15 +205,14 @@ function PeerClassesContent() {
     )
     
     return classesWithStatus
-  }, [scheduledClassesData])
+  }, [scheduledClassesData, tutorInfoData?.id, tutorInfoData?.faculty_id])
 
-
-
-  // Set peer tutor info when data is available
+  // Sync peer tutor info and reset filters when batch changes
   useEffect(() => {
-    if (tutorInfoData) {
-      setpeertutorsInfo(tutorInfoData)
-    }
+    setpeertutorsInfo(tutorInfoData)
+    setExpandedRows(new Set())
+    setClassDetails(new Map())
+    setFilterSubject('')
   }, [tutorInfoData])
 
   // Filter classes
@@ -709,7 +710,7 @@ function PeerClassesContent() {
                              type="text"
                              value={searchTerm}
                              onChange={(e) => setSearchTerm(e.target.value)}
-                             placeholder="MagnifyingGlass..."
+                             placeholder="Search..."
                              className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 focus:border-blue-400 rounded-xl text-xs transition-all outline-none shadow-sm"
                            />
                            <MagnifyingGlass className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />

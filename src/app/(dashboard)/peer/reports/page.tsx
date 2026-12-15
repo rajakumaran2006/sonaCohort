@@ -1,7 +1,6 @@
 'use client'
 
 import PeerProtectedRoute from '@/components/auth/PeerProtectedRoute'
-import PeerSidebar from '@/components/layout/PeerSidebar'
 import PageHeader from '@/components/layout/PageHeader'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -33,7 +32,6 @@ export default function PeerReportsPage() {
 function PeerReportsContent() {
   const { user } = useAuth()
   const router = useRouter()
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
   const [activeTab, setActiveTab] = useState<'overview' | 'topic-sheet' | 'attendance-sheet'>('overview')
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
@@ -46,10 +44,14 @@ function PeerReportsContent() {
 
   // Fetch report data with caching
   const { data: reportData, isLoading: reportLoading, refresh: refreshReport, isRefreshing: isReportRefreshing } = useCachedData({
-    queryKey: ['peer-tutor-report', tutorInfoData?.id],
+    queryKey: ['peer-tutor-report', tutorInfoData?.id, tutorInfoData?.faculty_id],
     queryFn: async () => {
       if (!tutorInfoData?.id) return null
-      return await ReportService.getpeertutorsReportData(tutorInfoData.id)
+      return await ReportService.getpeertutorsReportData(
+        tutorInfoData.id,
+        tutorInfoData.dept,
+        tutorInfoData.faculty_id
+      )
     },
     enabled: !!tutorInfoData?.id,
     initialData: null,
@@ -74,25 +76,19 @@ function PeerReportsContent() {
     staleTime: 5 * 60 * 1000,
   })
 
-  // Match the department info locally
+  // Match the batch info strictly by faculty_id (exact name fallback only if faculty_id missing)
   const deptInfo = useMemo(() => {
     if (!tutorInfoData || !allDepts?.length) return null
-    
+
     if (tutorInfoData.faculty_id) {
-      const match = allDepts.find(d => d.id === tutorInfoData.faculty_id)
-      if (match) return match
+      return allDepts.find(d => d.id === tutorInfoData.faculty_id) || null
     }
-    
+
     if (tutorInfoData.dept) {
       const normalizedTutorDept = tutorInfoData.dept.trim().toLowerCase()
-      const match = allDepts.find(d => 
-        d.name.trim().toLowerCase() === normalizedTutorDept ||
-        normalizedTutorDept.includes(d.name.trim().toLowerCase()) ||
-        d.name.trim().toLowerCase().includes(normalizedTutorDept)
-      )
-      if (match) return match
+      return allDepts.find(d => d.name.trim().toLowerCase() === normalizedTutorDept) || null
     }
-    
+
     return null
   }, [tutorInfoData, allDepts])
 
@@ -222,9 +218,6 @@ function PeerReportsContent() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Sidebar */}
-      <PeerSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-
       {/* Main Content */}
       <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex flex-col overflow-hidden w-full lg:w-auto`}>
         {/* Top Header */}
@@ -234,7 +227,6 @@ function PeerReportsContent() {
           lastRefresh={lastRefresh}
           onRefresh={handleRefresh}
           isRefreshing={isReportRefreshing}
-          onToggleSidebar={() => setIsSidebarOpen(true)}
           isSidebarCollapsed={isSidebarCollapsed}
         />
 

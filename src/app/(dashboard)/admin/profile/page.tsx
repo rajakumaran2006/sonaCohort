@@ -6,6 +6,8 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { CircleNotch, Student } from '@phosphor-icons/react'
 import { useRouter } from 'next/navigation'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
+import AdminProtectedRoute from '@/components/auth/AdminProtectedRoute'
+import Sidebar from '@/components/layout/Sidebar'
 import PageHeader from '@/components/layout/PageHeader'
 import ProfileHeader from '@/components/profile/ProfileHeader'
 import ChangePassword from '@/components/profile/ChangePassword'
@@ -21,11 +23,20 @@ interface AdminProfile {
 }
 
 export default function AdminProfilePage() {
+  return (
+    <AdminProtectedRoute>
+      <AdminProfileContent />
+    </AdminProtectedRoute>
+  )
+}
+
+function AdminProfileContent() {
   const { user, loading: authLoading } = useAuth()
   const router = useRouter()
   const [profile, setProfile] = useState<AdminProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [isSidebarCollapsed] = useSidebarCollapsed()
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
   // College name state
   const [collegeName, setCollegeName] = useState('')
@@ -89,6 +100,7 @@ export default function AdminProfilePage() {
   if (authLoading || loading) {
     return (
       <div className="min-h-screen bg-[#F8F9FA]">
+        <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
         <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex items-center justify-center`}>
           <CircleNotch className="w-8 h-8 animate-spin text-gray-400" />
         </div>
@@ -98,11 +110,13 @@ export default function AdminProfilePage() {
 
   return (
     <div className="min-h-screen bg-[#F8F9FA]">
+      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
       <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex flex-col w-full lg:w-auto`}>
         <PageHeader
           title="PROFILE"
           tagline="Admin Account Information"
           onBack={() => router.back()}
+          onToggleSidebar={() => setIsSidebarOpen(true)}
           showRefresh={false}
         />
 

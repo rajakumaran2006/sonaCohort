@@ -89,7 +89,10 @@ function FacultyExamsContent() {
 
   // Calculate exam statistics using the pre-computed summaries
   useEffect(() => {
-    if (!exams || exams.length === 0 || !allpeerTutor) return
+    if (!exams || exams.length === 0 || !allpeerTutor) {
+      setExamStats({})
+      return
+    }
 
     const calculateStats = async () => {
       setIsLoadingStats(true)

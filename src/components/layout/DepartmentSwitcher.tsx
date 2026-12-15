@@ -39,7 +39,7 @@ function FacultyDepartmentSwitcher({
 
   const { activeDepartment, departments, selectDepartment, isLoading } = facultyContext
   const hasMultiple = departments.length > 1
-  const currentName = activeDepartment?.name || 'Department'
+  const currentName = activeDepartment?.name || 'Batch'
 
   const containerBg = theme === 'dark-blue' 
     ? 'bg-[#1C2434]/80 border-gray-700/60' 
@@ -75,7 +75,7 @@ function FacultyDepartmentSwitcher({
         <div className={cn('flex justify-center my-2 opacity-80', className)}>
           <div 
             className={cn('p-2.5 rounded-xl border flex items-center justify-center', containerBg)} 
-            title={`Dept: ${currentName}`}
+            title={`Batch: ${currentName}`}
           >
             <Buildings className="w-5 h-5 text-[#bef264]" />
           </div>
@@ -91,7 +91,7 @@ function FacultyDepartmentSwitcher({
             'p-2.5 rounded-xl border transition-all duration-200 group relative flex items-center justify-center hover:border-[#bef264]/40',
             containerBg
           )}
-          title={`Switch Department (${departments.length} Available)`}
+          title={`Switch Batch (${departments.length} Available)`}
         >
           <Buildings className="w-5 h-5 text-[#bef264] group-hover:scale-110 transition-transform" />
           <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#bef264] rounded-full ring-2 ring-[#0f291e]" />
@@ -106,7 +106,7 @@ function FacultyDepartmentSwitcher({
           >
             <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between">
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] flex items-center gap-1.5">
-                <Sparkle className="w-3 h-3" /> Switch Department
+                <Sparkle className="w-3 h-3" /> Switch Batch
               </span>
               {isLoading && <CircleNotch className="w-3 h-3 animate-spin text-gray-400" />}
             </div>
@@ -158,7 +158,7 @@ function FacultyDepartmentSwitcher({
       <div className={cn('my-2 px-3', className)}>
         <div className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 mb-1.5 flex items-center px-1">
           <span className="flex items-center gap-1.5 text-gray-300">
-            <Buildings className="w-3 h-3 text-[#bef264]" /> Department
+            <Buildings className="w-3 h-3 text-[#bef264]" /> Batch
           </span>
         </div>
 
@@ -184,7 +184,7 @@ function FacultyDepartmentSwitcher({
     <div className={cn('relative my-2 px-3', className)} ref={popoverRef}>
       <div className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 mb-1.5 flex items-center justify-between px-1">
         <span className="flex items-center gap-1.5 text-gray-300">
-          Active Department
+          Active Batch
         </span>
       </div>
 
@@ -202,7 +202,7 @@ function FacultyDepartmentSwitcher({
                 {currentName}
               </span>
             </div>
-            <p className="text-[10px] text-gray-400 truncate">Tap to switch department</p>
+            <p className="text-[10px] text-gray-400 truncate">Tap to switch batch</p>
           </div>
         </div>
 
@@ -223,7 +223,7 @@ function FacultyDepartmentSwitcher({
         >
           <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between mb-1">
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] flex items-center gap-1.5">
-             Select Department
+             Select Batch
             </span>
             {isLoading && <CircleNotch className="w-3 h-3 animate-spin text-gray-400" />}
           </div>
@@ -305,7 +305,7 @@ function PeerDepartmentSwitcher({
 
   const { activePeerTutor, allocations, selectDepartment, isLoading } = peerContext
   const hasMultiple = allocations.length > 1
-  const currentName = activePeerTutor ? `${activePeerTutor.dept} (Sec ${activePeerTutor.section})` : 'Department'
+  const currentName = activePeerTutor ? `${activePeerTutor.dept} (Sec ${activePeerTutor.section})` : 'Batch'
 
   const containerBg = 'bg-white/5 border-white/10'
   const popoverBg = 'bg-[#0f291e] border-white/15 shadow-2xl shadow-black/90'
@@ -332,7 +332,7 @@ function PeerDepartmentSwitcher({
     if (!hasMultiple) {
       return (
         <div className={cn('flex justify-center my-2 opacity-80', className)}>
-          <div className={cn('p-2.5 rounded-xl border flex items-center justify-center', containerBg)} title={`Dept: ${currentName}`}>
+          <div className={cn('p-2.5 rounded-xl border flex items-center justify-center', containerBg)} title={`Batch: ${currentName}`}>
             <Buildings className="w-5 h-5 text-[#bef264]" />
           </div>
         </div>
@@ -427,7 +427,7 @@ function PeerDepartmentSwitcher({
     <div className={cn('relative my-2 px-3', className)} ref={popoverRef}>
       <div className="text-[10px] font-extrabold uppercase tracking-widest text-gray-400 mb-1.5 flex items-center justify-between px-1">
         <span className="flex items-center gap-1.5 text-gray-300">
-          <ArrowsClockwise className="w-3 h-3 text-[#bef264]" /> Active Dept
+          <ArrowsClockwise className="w-3 h-3 text-[#bef264]" /> Active Batch
         </span>
         <span className="text-[9px] bg-[#bef264]/20 text-[#bef264] px-2 py-0.5 rounded-full font-bold">
           {allocations.length} Available
@@ -451,7 +451,7 @@ function PeerDepartmentSwitcher({
                 {currentName}
               </span>
             </div>
-            <p className="text-[10px] text-gray-400 truncate">Tap to switch department</p>
+            <p className="text-[10px] text-gray-400 truncate">Tap to switch batch</p>
           </div>
         </div>
 
@@ -467,7 +467,7 @@ function PeerDepartmentSwitcher({
         <div className={cn('absolute left-3 right-3 bottom-full mb-2 p-2 rounded-2xl border z-50 animate-in fade-in slide-in-from-bottom-2 duration-150', popoverBg)}>
           <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between mb-1">
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#bef264] flex items-center gap-1.5">
-              <Sparkle className="w-3 h-3" /> Select Department / Section
+              <Sparkle className="w-3 h-3" /> Select Batch / Section
             </span>
             {isLoading && <CircleNotch className="w-3 h-3 animate-spin text-gray-400" />}
           </div>

@@ -6,6 +6,7 @@ import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { StudentService, Student } from '@/lib/services/studentService'
 import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
 import { useAuth } from '@/lib/auth/AuthContext'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import * as XLSX from 'xlsx'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
@@ -14,6 +15,7 @@ interface BulkImportExportProps {
   dept: string
   year: string
   section: string
+  facultyId?: string
   onImportComplete: () => void
 }
 
@@ -43,8 +45,10 @@ interface ImportResult {
   errors: string[]
 }
 
-export default function BulkImportExport({ dept, year, section, onImportComplete }: BulkImportExportProps) {
+export default function BulkImportExport({ dept, year, section, facultyId, onImportComplete }: BulkImportExportProps) {
   const { user } = useAuth()
+  const { activeDepartment } = useFacultyDepartment()
+  const effectiveFacultyId = facultyId || activeDepartment?.id
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
@@ -59,11 +63,11 @@ export default function BulkImportExport({ dept, year, section, onImportComplete
       setIsExporting(true)
       
       // Get existing assignments
-      const assignments = await AssignmentService.getAssignmentsBySection(dept, year, section)
+      const assignments = await AssignmentService.getAssignmentsBySection(dept, year, section, effectiveFacultyId)
       
       // Get peer tutors and students data
-      const peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section)
-      const students = await StudentService.getStudentsBySection(dept, year, section)
+      const peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section, effectiveFacultyId)
+      const students = await StudentService.getStudentsBySection(dept, year, section, effectiveFacultyId)
       
       // Create data array - only emails as requested
       const exportData = [
@@ -145,14 +149,14 @@ export default function BulkImportExport({ dept, year, section, onImportComplete
     const validAssignments: ImportPreview['validAssignments'] = []
     const invalidAssignments: ImportPreview['invalidAssignments'] = []
     
-    if (!user?.id) {
-      logger.error('No user ID available for validation')
+    if (!user?.id || !effectiveFacultyId) {
+      logger.error('No user ID or batch ID available for validation')
       return { validAssignments, invalidAssignments }
     }
     
     // Get existing peer tutors and students
-    const existingpeerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section)
-    const existingStudents = await StudentService.getStudentsBySection(dept, year, section)
+    const existingpeerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section, effectiveFacultyId)
+    const existingStudents = await StudentService.getStudentsBySection(dept, year, section, effectiveFacultyId)
 
     // Helper for case-insensitive column lookup
     const getValue = (row: Record<string, unknown>, targetKey: string) => {
@@ -176,7 +180,7 @@ export default function BulkImportExport({ dept, year, section, onImportComplete
         if (microsoftpeerTutors) {
           peerTutors = await peertutorservice.createFromMicrosoftUser(
             microsoftpeerTutors,
-            user.id,
+            effectiveFacultyId,
             dept,
             year,
             section
@@ -193,7 +197,7 @@ export default function BulkImportExport({ dept, year, section, onImportComplete
         if (microsoftStudent) {
           student = await StudentService.createFromMicrosoftUser(
             microsoftStudent,
-            user.id,
+            effectiveFacultyId,
             dept,
             year,
             section
@@ -305,8 +309,8 @@ export default function BulkImportExport({ dept, year, section, onImportComplete
       for (const assignment of importPreview.validAssignments) {
         try {
           // Get peer tutor and student IDs (they should exist since validation passed)
-          const peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section)
-          const students = await StudentService.getStudentsBySection(dept, year, section)
+          const peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section, effectiveFacultyId)
+          const students = await StudentService.getStudentsBySection(dept, year, section, effectiveFacultyId)
           
           const peerTutors = peerTutor.find(pt => pt.email.toLowerCase() === assignment.peerTutorsEmail.toLowerCase())
           const student = students.find(s => s.email?.toLowerCase() === assignment.studentEmail.toLowerCase())

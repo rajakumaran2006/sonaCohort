@@ -3,7 +3,7 @@ import { logger } from '@/lib/logger'
 import { MicrosoftGraphService } from '../auth/microsoftGraph'
 import { MicrosoftUser } from '@/lib/types'
 import { getEmailVariants } from '@/lib/utils/emailUtils'
-import { buildDepartmentFilter } from '@/lib/utils/departmentFilter'
+import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
 
 export interface peertutors {
   id: string
@@ -103,8 +103,10 @@ export class peertutorservice {
         // ignore
       }
 
-      // If cleanDept is a UUID, lookup the department name
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanDept)
+      // Preserve UUID BEFORE overwriting cleanDept with the resolved name!
+      const isUUID = isValidUUID(cleanDept)
+      const resolvedFacultyId = isValidUUID(facultyId) ? facultyId.trim() : (isUUID ? cleanDept : undefined)
+
       if (isUUID) {
         const { data: deptRow } = await supabase
           .from('departments')
@@ -125,7 +127,7 @@ export class peertutorservice {
         .from('peer_tutors')
         .select('*')
 
-      const deptFilter = buildDepartmentFilter(cleanDept, facultyId || (isUUID ? cleanDept : undefined))
+      const deptFilter = buildDepartmentFilter(isUUID ? undefined : cleanDept, resolvedFacultyId)
       if (deptFilter) {
         query = query.or(deptFilter)
       }
@@ -239,18 +241,23 @@ export class peertutorservice {
   }
 
   /**
-   * Check if a student is already a peer tutor
+   * Check if a student is already a peer tutor (optionally scoped to a specific batch)
    */
-  static async isAlreadypeertutors(email: string): Promise<boolean> {
+  static async isAlreadypeertutors(email: string, facultyId?: string): Promise<boolean> {
     try {
       const supabase = createClient()
       const variants = getEmailVariants(email)
 
-      const { data, error } = await supabase
+      let query = supabase
         .from('peer_tutors')
         .select('id')
         .in('email', variants)
-        .limit(1)
+
+      if (isValidUUID(facultyId)) {
+        query = query.eq('faculty_id', facultyId)
+      }
+
+      const { data, error } = await query.limit(1)
 
       if (error) {
         logger.error('Error checking if student is peer tutor:', error)
@@ -324,21 +331,18 @@ export class peertutorservice {
           }
         }
 
-        // Also check if this email is already a student in this department
+        // Also check if this email is already a student in THIS batch
         let studentQuery = supabase
           .from('peer_students')
           .select('id, name, dept, year, section, faculty_id')
           .eq('email', assignment.email)
 
-        if (assignment.faculty_id && assignment.dept) {
-          studentQuery = studentQuery.or(`faculty_id.eq.${assignment.faculty_id},dept.eq.${assignment.dept}`)
-        } else if (assignment.faculty_id) {
-          studentQuery = studentQuery.eq('faculty_id', assignment.faculty_id)
-        } else if (assignment.dept) {
-          studentQuery = studentQuery.eq('dept', assignment.dept)
+        const stFilter = buildDepartmentFilter(assignment.dept, assignment.faculty_id)
+        if (stFilter) {
+          studentQuery = studentQuery.or(stFilter)
         }
 
-        const { data: existingStudent, error: studentCheckError } = await studentQuery.maybeSingle()
+        const { data: existingStudent, error: studentCheckError } = await studentQuery.limit(1).maybeSingle()
 
         if (studentCheckError) {
           logger.error('Error checking for existing student:', studentCheckError)
@@ -810,15 +814,23 @@ export class peertutorservice {
 
       const uniqueClasses = Array.from(uniqueClassesMap.values())
 
-      // Check which classes this specific peer tutor doesn't already have
-      const { data: existingClasses, error: existingError } = await supabase
+      // Check which classes this specific peer tutor doesn't already have (scoped strictly to batch)
+      let existingQuery = supabase
         .from('scheduled_classes')
         .select('class_id, scheduled_date')
         .eq('peer_tutor_id', newpeertutors.id)
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
         .gte('scheduled_date', allocateFromDateString)
+
+      const existingFilter = buildDepartmentFilter(dept, facultyId)
+      if (existingFilter) {
+        existingQuery = existingQuery.or(existingFilter)
+      } else {
+        existingQuery = existingQuery.eq('dept', dept)
+      }
+
+      const { data: existingClasses, error: existingError } = await existingQuery
 
       if (existingError) {
         logger.error('Error checking existing classes for peer tutor:', existingError)
@@ -912,15 +924,23 @@ export class peertutorservice {
         const classIds = classesToInsert.map(c => c.class_id)
         const scheduledDates = classesToInsert.map(c => c.scheduled_date)
 
-        const { error: cleanupError } = await supabase
+        let cleanupQuery = supabase
           .from('scheduled_classes')
           .delete()
           .is('peer_tutor_id', null)
-          .eq('dept', dept)
           .eq('year', year)
           .eq('section', section)
           .in('class_id', classIds)
           .in('scheduled_date', scheduledDates)
+
+        const cleanupFilter = buildDepartmentFilter(dept, facultyId)
+        if (cleanupFilter) {
+          cleanupQuery = cleanupQuery.or(cleanupFilter)
+        } else {
+          cleanupQuery = cleanupQuery.eq('dept', dept)
+        }
+
+        const { error: cleanupError } = await cleanupQuery
 
         if (cleanupError) {
           logger.error('Error cleaning up placeholder scheduled classes:', cleanupError)

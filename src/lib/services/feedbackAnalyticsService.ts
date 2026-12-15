@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
 import { FeedbackForm, FeedbackResponseWithDetails, FeedbackAnswerWithDetails } from './feedbackService'
-import { FacultyService } from './facultyService'
+import { isValidUUID } from '@/lib/utils/departmentFilter'
 
 export interface ResponseAnalytics {
   totalResponses: number
@@ -650,7 +650,7 @@ export class FeedbackAnalyticsService {
    * Get students who haven't submitted feedback for a form.
    * Also resolves peer tutor details (name, year, section) for each pending student.
    */
-  static async getPendingStudents(formId: string): Promise<{
+  static async getPendingStudents(formId: string, fallbackDepartmentId?: string): Promise<{
     id: string
     name: string
     email: string
@@ -664,39 +664,21 @@ export class FeedbackAnalyticsService {
     try {
       const supabase = createClient()
 
-      let departmentName = ''
-
-      // Primary: resolve department from the form's faculty_id.
-      // This works for both faculty and incharge viewers.
+      // Primary: resolve batch UUID directly from the form's faculty_id (or caller-provided batch ID)
       const { data: formRow, error: formRowErr } = await supabase
         .from('feedback_forms')
         .select('faculty_id')
         .eq('id', formId)
         .single()
 
-      if (!formRowErr && formRow?.faculty_id) {
-        const facultyDept = await FacultyService.getFacultyDepartment(formRow.faculty_id)
-        if (facultyDept?.name) {
-          departmentName = facultyDept.name
-        }
-      }
+      const departmentId = (!formRowErr && isValidUUID(formRow?.faculty_id))
+        ? formRow.faculty_id
+        : (isValidUUID(fallbackDepartmentId) ? fallbackDepartmentId : '')
 
-      // Fallback: use the currently logged-in user's faculty record
-      if (!departmentName) {
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-        if (!authError && user?.email) {
-          const facultyDept = await FacultyService.verifyFacultyAccess(user.email, supabase)
-          if (facultyDept?.name) {
-            departmentName = facultyDept.name
-          }
-        }
-      }
-
-      if (!departmentName) {
-        logger.warn('Could not determine department for pending students. Enforcing strict filtering.')
+      if (!departmentId) {
+        logger.warn('Could not determine batch ID for pending students. Returning empty list.')
         return []
       }
-
 
       // Get all students who have submitted feedback for this form
       const { data: submittedResponses, error: responsesError } = await supabase
@@ -710,9 +692,6 @@ export class FeedbackAnalyticsService {
       }
 
       const submittedStudentIds = new Set(submittedResponses?.map(r => r.student_id) || [])
-
-      // peer_students.faculty_id = departments.id (the correct department scope key)
-      const departmentId = formRow?.faculty_id || ''
 
       const { data: allStudents, error: studentsError } = await supabase
         .from('peer_students')
@@ -797,34 +776,61 @@ export class FeedbackAnalyticsService {
   }
 
   /**
-   * Get average feedback star rating per peer tutor for a given department.
-   * Aggregates all star_rating answers submitted by students in that department
-   * and groups them by the responding student's assigned peer tutor.
-   *
-   * @param department - the department name
-   * @returns A map of peer_tutor_id → average star rating (0-5)
+   * Get average feedback star rating per peer tutor strictly for a given batch.
    */
   static async getAvgFeedbackRatingsByPeerTutor(
-    _department: string
+    department: string,
+    facultyId?: string
   ): Promise<Record<string, number>> {
     try {
       const supabase = createClient()
 
-      // 1. Fetch all feedback responses for students in this department,
-      //    joining student info to get assigned_peer_tutor_id
-      const { data: responses, error: respError } = await supabase
+      let targetFacultyId = isValidUUID(facultyId) ? facultyId.trim() : ''
+      if (!targetFacultyId && department) {
+        const { data: deptRow } = await supabase
+          .from('departments')
+          .select('id')
+          .ilike('name', department.trim())
+          .limit(1)
+          .maybeSingle()
+        if (deptRow?.id) targetFacultyId = deptRow.id
+      }
+
+      if (!targetFacultyId) {
+        return {}
+      }
+
+      // Fetch only feedback forms belonging to this batch
+      const { data: batchForms } = await supabase
+        .from('feedback_forms')
+        .select('id')
+        .eq('faculty_id', targetFacultyId)
+
+      const formIds = (batchForms || []).map(f => f.id)
+
+      // Fetch feedback responses scoped strictly to this batch's students (and forms if present)
+      let respQuery = supabase
         .from('feedback_responses')
         .select(`
           id,
-          student:student_id (
+          feedback_form_id,
+          student:peer_students!inner (
             id,
+            faculty_id,
             assigned_peer_tutor_id
           ),
           responses:feedback_answers (
             star_rating
           )
         `)
+        .eq('student.faculty_id', targetFacultyId)
         .order('submitted_at', { ascending: false })
+
+      if (formIds.length > 0) {
+        respQuery = respQuery.in('feedback_form_id', formIds)
+      }
+
+      const { data: responses, error: respError } = await respQuery
 
       if (respError) {
         logger.error('Error fetching feedback responses for peer tutor ratings:', respError)

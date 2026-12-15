@@ -267,12 +267,16 @@ export class FeedbackService {
   }
 
   /**
-   * Get ALL feedback forms for students (active + inactive/closed) with versioning support.
-   * Closed forms are shown as read-only so students can see their submitted status.
+   * Get ALL feedback forms for a specific batch (active + inactive/closed) with versioning support.
+   * Requires facultyId (batch UUID) — returns [] if omitted to prevent cross-batch leaks.
    */
-  static async getAllFeedbackForms(): Promise<FeedbackForm[]> {
+  static async getAllFeedbackForms(facultyId?: string): Promise<FeedbackForm[]> {
     try {
+      if (!facultyId || facultyId.trim() === '') {
+        return []
+      }
       const supabase = createClient()
+      const cleanFacultyId = facultyId.trim()
 
       // Try versioning schema first
       try {
@@ -287,6 +291,7 @@ export class FeedbackService {
               )
             )
           `)
+          .eq('faculty_id', cleanFacultyId)
           .eq('current_version.is_active', true)
           .order('created_at', { ascending: false })
 
@@ -304,7 +309,7 @@ export class FeedbackService {
         logger.info('Versioning tables not available, falling back to legacy schema')
       }
 
-      // Fallback to legacy schema — no is_active filter
+      // Fallback to legacy schema — strictly scoped to facultyId
       const { data, error } = await supabase
         .from('feedback_forms')
         .select(`
@@ -313,6 +318,7 @@ export class FeedbackService {
             *
           )
         `)
+        .eq('faculty_id', cleanFacultyId)
         .order('created_at', { ascending: false })
 
       if (error) {
@@ -331,15 +337,19 @@ export class FeedbackService {
   }
 
   /**
-   * Get active feedback forms for students with versioning support
+   * Get active feedback forms for students with versioning support (strictly scoped to facultyId)
    */
   static async getActiveFeedbackForms(facultyId?: string): Promise<FeedbackForm[]> {
     try {
+      if (!facultyId || facultyId.trim() === '') {
+        return []
+      }
       const supabase = createClient()
+      const cleanFacultyId = facultyId.trim()
       
       // First try the new versioning schema
       try {
-        let query = supabase
+        const { data, error } = await supabase
           .from('feedback_forms')
           .select(`
             *,
@@ -352,12 +362,8 @@ export class FeedbackService {
           `)
           .eq('is_active', true)
           .eq('current_version.is_active', true)
-
-        if (facultyId) {
-          query = query.eq('faculty_id', facultyId)
-        }
-
-        const { data, error } = await query.order('created_at', { ascending: false })
+          .eq('faculty_id', cleanFacultyId)
+          .order('created_at', { ascending: false })
 
         if (!error && data) {
           return data.map(form => ({
@@ -374,7 +380,7 @@ export class FeedbackService {
       }
 
       // Fallback to legacy schema
-      let query = supabase
+      const { data, error } = await supabase
         .from('feedback_forms')
         .select(`
           *,
@@ -383,12 +389,8 @@ export class FeedbackService {
           )
         `)
         .eq('is_active', true)
-
-      if (facultyId) {
-        query = query.eq('faculty_id', facultyId)
-      }
-
-      const { data, error } = await query.order('created_at', { ascending: false })
+        .eq('faculty_id', cleanFacultyId)
+        .order('created_at', { ascending: false })
 
       if (error) {
         logger.error('Error getting active feedback forms:', error)

@@ -156,7 +156,8 @@ ${department}
    */
   static async sendEmailWithAttachments(
     facultyEmail: string,
-    selectedExports: ExportOption[]
+    selectedExports: ExportOption[],
+    departmentId?: string
   ): Promise<{ success: boolean; adminEmail?: string; error?: string }> {
     try {
       const response = await fetch('/api/send-export-email', {
@@ -166,6 +167,7 @@ ${department}
         },
         body: JSON.stringify({
           facultyEmail,
+          departmentId,
           selectedExportIds: selectedExports.map(exp => exp.id)
         })
       })

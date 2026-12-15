@@ -3,7 +3,7 @@
 import { useAuth } from '@/lib/auth/AuthContext'
 import { useRouter, usePathname } from 'next/navigation'
 import { logger } from '@/lib/logger'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { StudentService } from '@/lib/services/studentService'
 import StudentSidebar from '@/components/layout/StudentSidebar'
@@ -34,18 +34,20 @@ export default function StudentProtectedRoute({ children }: StudentProtectedRout
     retry: false,
   })
 
-  // Handle redirects based on query state
-  if (!loading && !isVerifying) {
-    if (!user) {
-      router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
-      return null
+  // Handle redirects based on query state inside useEffect
+  useEffect(() => {
+    if (!loading && !isVerifying) {
+      if (!user) {
+        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
+      } else if (error || !isStudent) {
+        logger.info('StudentProtectedRoute: No student access found for user:', user.email)
+        router.push(`/login?error=student_access_denied&redirectTo=${encodeURIComponent(pathname)}`)
+      }
     }
+  }, [loading, isVerifying, user, error, isStudent, router, pathname])
 
-    if (error || !isStudent) {
-      logger.info('StudentProtectedRoute: No student access found for user:', user.email)
-      router.push(`/login?error=student_access_denied&redirectTo=${encodeURIComponent(pathname)}`)
-      return null
-    }
+  if (!loading && !isVerifying && (!user || error || !isStudent)) {
+    return null
   }
 
   if (loading || isVerifying) {

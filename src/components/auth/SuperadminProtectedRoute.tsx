@@ -3,7 +3,7 @@
 import { useAuth } from '@/lib/auth/AuthContext'
 import { useRouter, usePathname } from 'next/navigation'
 import { logger } from '@/lib/logger'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 
@@ -46,18 +46,20 @@ export default function SuperadminProtectedRoute({ children }: SuperadminProtect
     retry: false,
   })
 
-  // Handle redirects based on query state
-  if (!loading && !isVerifying) {
-    if (!user) {
-      router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
-      return null
+  // Handle redirects based on query state inside useEffect
+  useEffect(() => {
+    if (!loading && !isVerifying) {
+      if (!user) {
+        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
+      } else if (error || !isSuperadmin) {
+        logger.info('SuperadminProtectedRoute: No superadmin access found for user:', user.email)
+        router.push(`/login?error=superadmin_access_denied&redirectTo=${encodeURIComponent(pathname)}`)
+      }
     }
+  }, [loading, isVerifying, user, error, isSuperadmin, router, pathname])
 
-    if (error || !isSuperadmin) {
-      logger.info('SuperadminProtectedRoute: No superadmin access found for user:', user.email)
-      router.push(`/login?error=superadmin_access_denied&redirectTo=${encodeURIComponent(pathname)}`)
-      return null
-    }
+  if (!loading && !isVerifying && (!user || error || !isSuperadmin)) {
+    return null
   }
 
   if (loading || isVerifying) {

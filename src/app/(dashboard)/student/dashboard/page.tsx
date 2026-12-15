@@ -2,9 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/lib/auth/AuthContext'
+import StudentProtectedRoute from '@/components/auth/StudentProtectedRoute'
 import { logger } from '@/lib/logger'
-import { StudentService, StudentWithpeertutors } from '@/lib/services/studentService'
 import { FeedbackService, FeedbackForm } from '@/lib/services/feedbackService'
 import {
   useStudentAttendanceData,
@@ -24,28 +23,41 @@ interface FeedbackFormWithStatus extends FeedbackForm {
 }
 
 export default function StudentDashboard() {
-  const { user } = useAuth()
+  return (
+    <StudentProtectedRoute>
+      <StudentDashboardContent />
+    </StudentProtectedRoute>
+  )
+}
+
+function StudentDashboardContent() {
   const router = useRouter()
-  
+
   const { activeStudent: student, isLoading: studentLoading } = useStudentDepartment()
   const [feedbackForms, setFeedbackForms] = useState<FeedbackFormWithStatus[]>([])
   const [loading, setLoading] = useState(true)
   const [showFeedbackModal, setShowFeedbackModal] = useState(false)
   const [selectedFeedbackForm, setSelectedFeedbackForm] = useState<FeedbackForm | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
-  
+
   const [isSidebarCollapsed] = useSidebarCollapsed()
+
+  // Close open feedback modal if active student batch changes
+  useEffect(() => {
+    setShowFeedbackModal(false)
+    setSelectedFeedbackForm(null)
+  }, [student?.id])
 
   // Load feedback forms when active student changes
   const loadFeedbackForms = useCallback(async () => {
-    if (!student?.id) {
+    if (!student?.id || !student?.faculty_id) {
       setFeedbackForms([])
       setLoading(false)
       return
     }
 
     try {
-      const forms = await FeedbackService.getAllFeedbackForms()
+      const forms = await FeedbackService.getActiveFeedbackForms(student.faculty_id)
       const formsWithStatus = await Promise.all(
         forms.map(async (form) => {
           const isSubmitted = await FeedbackService.hasStudentSubmittedFeedback(
@@ -65,18 +77,24 @@ export default function StudentDashboard() {
     } finally {
       setLoading(false)
     }
-  }, [student?.id])
+  }, [student?.id, student?.faculty_id])
 
   useEffect(() => {
     loadFeedbackForms()
   }, [loadFeedbackForms])
 
   // Fetch Attendance and Upcoming Classes via custom hooks
-  const { data: attendanceData, refetch: refetchAttendance } = useStudentAttendanceData(student?.id)
+  const { data: attendanceData, refetch: refetchAttendance } = useStudentAttendanceData(
+    student?.id,
+    student?.dept,
+    student?.faculty_id
+  )
   const { data: upcomingData, isLoading: upcomingLoading, refetch: refetchUpcoming } = useStudentUpcomingClasses(
     student?.dept,
     student?.year?.toString(),
-    student?.section
+    student?.section,
+    student?.faculty_id,
+    student?.assigned_peer_tutor_id
   )
   // Only show genuinely upcoming classes — no past fallback
   const upcomingClasses = upcomingData?.isPast ? [] : (upcomingData?.classes ?? [])
@@ -103,9 +121,9 @@ export default function StudentDashboard() {
 
   // Called only after a successful DB save
   const handleFeedbackSubmitted = async () => {
-    if (!student) return
+    if (!student || !student.faculty_id) return
     // Refresh status from DB
-    const forms = await FeedbackService.getAllFeedbackForms()
+    const forms = await FeedbackService.getActiveFeedbackForms(student.faculty_id)
     const formsWithStatus = await Promise.all(
       forms.map(async (form) => {
         const isSubmitted = await FeedbackService.hasStudentSubmittedFeedback(form.id, student.id)
@@ -117,7 +135,7 @@ export default function StudentDashboard() {
     setSelectedFeedbackForm(null)
   }
 
-  if (loading) {
+  if (studentLoading || loading) {
     return (
       <div className={`${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen bg-[#F8F9FA] p-4 sm:p-6`}>
         <div className="max-w-[1600px] mx-auto w-full space-y-6 animate-pulse">

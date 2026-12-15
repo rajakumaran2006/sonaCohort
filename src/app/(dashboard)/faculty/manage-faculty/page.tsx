@@ -58,25 +58,25 @@ function FacultyManageContent() {
   const [, setLastRefresh] = useState<Date>(new Date())
   const [isRefreshing, setIsRefreshing] = useState(false)
 
-  // Load Data based on active department
-  useEffect(() => {
-    const loadData = async () => {
-      if (!activeDepartment?.name) return
-
-      try {
-        setLoading(true)
-        setDepartmentName(activeDepartment.name)
-        const data = await FacultyService.getAllFaculty(activeDepartment.name)
-        setFaculty(data)
-      } catch (error) {
-        logger.error('Error loading faculty:', error)
-      } finally {
-        setLoading(false)
-      }
+  // Load Data based on active batch
+  const loadFacultyList = async () => {
+    if (!activeDepartment?.id && !activeDepartment?.name) return
+    try {
+      setLoading(true)
+      setDepartmentName(activeDepartment.name)
+      const data = await FacultyService.getAllFaculty(activeDepartment.name, activeDepartment.id)
+      setFaculty(data)
+    } catch (error) {
+      logger.error('Error loading faculty:', error)
+    } finally {
+      setLoading(false)
     }
+  }
 
-    loadData()
-  }, [activeDepartment])
+  useEffect(() => {
+    loadFacultyList()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDepartment?.id, activeDepartment?.name])
 
   // Filtered Data
   const filteredFaculty = faculty.filter(f => {
@@ -122,7 +122,7 @@ function FacultyManageContent() {
     setLoading(true)
     try {
       const emailsToDelete = Array.from(selectedFacultyEmails)
-      const success = await FacultyService.deleteFaculty(emailsToDelete)
+      const success = await FacultyService.deleteFaculty(emailsToDelete, activeDepartment?.name, activeDepartment?.id)
 
       if (success) {
         setFaculty(prev => prev.filter(f => !emailsToDelete.includes(f.email)))
@@ -145,9 +145,8 @@ function FacultyManageContent() {
   const handleManualRefresh = async () => {
     setIsRefreshing(true)
     try {
+      await loadFacultyList()
       setLastRefresh(new Date())
-      // Small delay for animation
-      await new Promise(resolve => setTimeout(resolve, 800))
     } finally {
       setIsRefreshing(false)
     }
@@ -411,10 +410,10 @@ function FacultyManageContent() {
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
         onSuccess={() => {
-          // Trigger reload
-          window.location.reload() // Simple reload for now
+          loadFacultyList()
         }}
         dept={departmentName}
+        departmentId={activeDepartment?.id}
       />
 
       <DeleteConfirmationModal
@@ -441,13 +440,13 @@ function FacultyManageContent() {
             setFacultyToEdit(null)
           }}
           onSuccess={() => {
-            // Reload data to reflect changes
-            window.location.reload()
+            loadFacultyList()
           }}
           facultyEmail={facultyToEdit.email}
           facultyName={facultyToEdit.name}
-          facultyId={facultyToEdit.assignments[0]?.faculty_id || ''} // Fallback if needed, though usually present
+          facultyId={facultyToEdit.assignments[0]?.faculty_id || ''}
           dept={departmentName}
+          departmentId={activeDepartment?.id}
         />
       )}
     </div>

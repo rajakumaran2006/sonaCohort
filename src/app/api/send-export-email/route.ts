@@ -9,7 +9,10 @@ import { logger } from '@/lib/logger'
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { facultyEmail, selectedExportIds } = body
+    const { facultyEmail, selectedExportIds, departmentId } = body
+    const targetDepartmentId = (typeof departmentId === 'string' && departmentId)
+      ? departmentId
+      : request.cookies.get('active_faculty_dept_id')?.value
 
     if (!facultyEmail || !selectedExportIds || selectedExportIds.length === 0) {
       return NextResponse.json(
@@ -21,8 +24,8 @@ export async function POST(request: NextRequest) {
     // Get server-side Supabase client
     const supabase = await createClient()
 
-    // Get faculty department
-    const department = await FacultyService.verifyFacultyAccess(facultyEmail, supabase)
+    // Get faculty batch
+    const department = await FacultyService.verifyFacultyAccess(facultyEmail, supabase, targetDepartmentId)
     if (!department) {
       return NextResponse.json(
         { success: false, error: 'Faculty not found' },
@@ -30,15 +33,16 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Get admin email from department
-    // Prioritize the admin email set in the department record
+    // Get admin email from batch
+    // Prioritize the admin email set in the batch record
     const adminEmail = department.admin_email || process.env.ADMIN_EMAIL || 'admin@peerTutor.edu'
 
-    // Generate exports
+    // Generate exports strictly scoped to batch
     const exportFiles = await ExportGenerationService.generateExports(
       selectedExportIds,
       facultyEmail,
-      department.name
+      department.name,
+      department.id
     )
 
     if (exportFiles.length === 0) {
@@ -76,7 +80,7 @@ I am sharing the following data exports from the Peer Tutors system:
 FACULTY INFORMATION:
 - Name: ${department.faculty_name}
 - Email: ${facultyEmail}
-- Department: ${department.name}
+- Batch: ${department.name}
 - Date: ${new Date().toLocaleDateString()}
 
 EXPORTED DATA:

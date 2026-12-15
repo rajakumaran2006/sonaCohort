@@ -27,8 +27,8 @@ export default function DepartmentSelectionModal({
   onSelect,
   onSwitchAccount,
   isTransitioning,
-  title = 'Choose Your Department',
-  subtitle = 'Select the department workspace to continue'
+  title = 'Choose Your Batch',
+  subtitle = 'Select the batch workspace to continue'
 }: DepartmentSelectionModalProps) {
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null)
 

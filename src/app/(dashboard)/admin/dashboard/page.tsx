@@ -16,6 +16,7 @@ import { Button, EmptyState, Table, TableHeader, TableBody, TableRow, TableHead,
 import { AdminDashboardSkeleton } from '@/components/skeletons/AdminDashboardSkeleton'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { Plus, PencilSimple, Trash, Buildings, Users, GraduationCap, User } from '@phosphor-icons/react'
+import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
 export default function AdminDashboardPage() {
@@ -77,10 +78,10 @@ function AdminDashboardContent() {
       const allpeerTutor = await peertutorservice.getAllpeerTutor()
       const allStudents = await StudentService.getAllStudents()
       
-      // Enrich departments with counts
+      // Enrich batches with counts matched strictly by faculty_id UUID
       const enrichedDepartments: DepartmentWithCounts[] = depts.map(dept => {
-        const peertutorsCount = allpeerTutor.filter(pt => pt.dept === dept.name).length
-        const peerStudentCount = allStudents.filter(s => s.dept === dept.name).length
+        const peertutorsCount = allpeerTutor.filter(pt => pt.faculty_id === dept.id).length
+        const peerStudentCount = allStudents.filter(s => s.faculty_id === dept.id).length
         
         return {
           ...dept,
@@ -116,12 +117,16 @@ function AdminDashboardContent() {
     try {
       const success = await DepartmentService.deleteDepartment(departmentToDelete.id)
       if (success) {
+        toast.success('Batch deleted successfully')
         setDeleteModalOpen(false)
         setDepartmentToDelete(null)
         loadDepartments()
+      } else {
+        toast.error('Failed to delete batch. Please try again.')
       }
     } catch (error) {
-      logger.error('Error deleting department:', error)
+      logger.error('Error deleting batch:', error)
+      toast.error('An error occurred while deleting the batch.')
     } finally {
       setIsDeleting(false)
     }
@@ -129,7 +134,9 @@ function AdminDashboardContent() {
   
   // Calculate totals
   const totalDepartments = departments.length
-  const totalFaculty = departments.length // Assuming 1 faculty per department based on previous code logic
+  const totalFaculty = new Set(
+    departments.map(d => d.faculty_email?.trim().toLowerCase()).filter(Boolean)
+  ).size
 
   return (
     <div className="min-h-screen bg-[#F8F9FA]">
@@ -149,7 +156,7 @@ function AdminDashboardContent() {
         {/* Top Header */}
         <PageHeader
           title="DASHBOARD"
-          tagline="Manage your departments and faculty members"
+          tagline="Manage your batches and faculty members"
           onToggleSidebar={() => setIsSidebarOpen(true)}
           isSidebarCollapsed={isCollapsed}
         >
@@ -159,7 +166,7 @@ function AdminDashboardContent() {
                 className="hidden sm:flex items-center gap-2 bg-[#0f291e] hover:bg-[#1a4432] text-white px-4 py-2.5 rounded-xl font-medium transition-all shadow-sm hover:shadow"
              >
                 <Plus className="w-4 h-4" />
-                <span>New Department</span>
+                <span>New Batch</span>
              </button>
           </div>
         </PageHeader>
@@ -175,14 +182,14 @@ function AdminDashboardContent() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <div className="bg-white rounded-[2rem] p-7 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group">
                    <div className="flex justify-between items-start mb-6">
-                      <div className="text-[10px] text-gray-400 uppercase font-black tracking-[0.15em]">Total Departments</div>
+                      <div className="text-[10px] text-gray-400 uppercase font-black tracking-[0.15em]">Total Batches</div>
                       <div className="p-1.5 bg-gray-50 rounded-lg">
                          <Buildings className="w-3.5 h-3.5 text-gray-400" />
                       </div>
                    </div>
                    <div className="text-4xl font-black text-gray-900 mb-6 tracking-tight">{totalDepartments}</div>
                    <div className="flex items-center text-[10px] text-black font-black tracking-widest bg-gray-100 w-fit px-3 py-1.5 rounded-xl border border-gray-100/50">
-                      <span>ACTIVE DEPARTMENTS</span>
+                      <span>ACTIVE BATCHES</span>
                    </div>
                 </div>
 
@@ -226,10 +233,10 @@ function AdminDashboardContent() {
                 </div>
               </div>
 
-              {/* Departments Table Section */}
+              {/* Batches Table Section */}
               <div className="bg-white rounded-[2rem] shadow-sm border border-gray-100 overflow-hidden">
                 <div className="p-6 border-b border-gray-50 flex items-center justify-between">
-                   <h3 className="text-lg font-bold uppercase text-gray-900">Current Departments</h3>
+                   <h3 className="text-lg font-bold uppercase text-gray-900">Current Batches</h3>
                    <Button 
                       onClick={() => setIsModalOpen(true)}
                       className="sm:hidden"
@@ -243,7 +250,7 @@ function AdminDashboardContent() {
                   {departments.length === 0 ? (
                     <div className="p-12 flex flex-col items-center justify-center text-center">
                       <EmptyState
-                        title="NO DEPARTMENTS"
+                        title="NO BATCHES"
                         action={
                           <Button onClick={() => setIsModalOpen(true)}>
                             CREATE
@@ -256,7 +263,7 @@ function AdminDashboardContent() {
                       <Table>
                         <TableHeader className="bg-gray-50/50">
                           <TableRow className="border-gray-100 hover:bg-transparent">
-                            <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4 pl-6">Department Name</TableHead>
+                            <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4 pl-6">Batch Name</TableHead>
                             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4">Faculty Member</TableHead>
                             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4">Email</TableHead>
                             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4 text-center">Tutors</TableHead>
@@ -297,14 +304,14 @@ function AdminDashboardContent() {
                                   <button
                                     onClick={() => handleEditClick(department)}
                                     className="p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all duration-200"
-                                    title="Edit Department / Incharge"
+                                    title="Edit Batch / Incharge"
                                   >
                                     <PencilSimple className="w-4 h-4" />
                                   </button>
                                   <button
                                     onClick={() => handleDeleteClick(department)}
                                     className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200"
-                                    title="Delete Department"
+                                    title="Delete Batch"
                                   >
                                     <Trash className="w-4 h-4" />
                                   </button>
@@ -349,7 +356,7 @@ function AdminDashboardContent() {
           setDepartmentToDelete(null)
         }}
         onConfirm={handleConfirmDelete}
-        title="Delete Department"
+        title="Delete Batch"
         type="item"
         itemsToDelete={departmentToDelete ? [{
           name: departmentToDelete.name,

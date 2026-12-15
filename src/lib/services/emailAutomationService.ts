@@ -61,10 +61,9 @@ export class EmailAutomationService {
           // if (!options?.force) { ... }
 
           
-          debugLogs.push(`Checking classes for dept: "${dept.name}" on date: ${todayStr}`)
+          debugLogs.push(`Checking classes for batch: "${dept.name}" (${dept.id}) on date: ${todayStr}`)
 
-          // Fetch peer tutors for this department who have scheduled classes TODAY
-          // Using ilike for department name matching as text
+          // Fetch peer tutors for this batch strictly by faculty_id
           const { data: scheduledClasses, error: classError } = await supabase
             .from('scheduled_classes')
             .select(`
@@ -73,11 +72,11 @@ export class EmailAutomationService {
               class:classes(subject_name)
             `)
             .eq('scheduled_date', todayStr)
-            .ilike('dept', dept.name)
+            .eq('faculty_id', dept.id)
             
           if (classError) {
-            logger.error(`Error fetching classes for dept ${dept.name}:`, classError)
-            errors.push(`Dept ${dept.name}: ${classError.message}`)
+            logger.error(`Error fetching classes for batch ${dept.name}:`, classError)
+            errors.push(`Batch ${dept.name}: ${classError.message}`)
             continue
           }
 
@@ -85,19 +84,19 @@ export class EmailAutomationService {
             debugLogs.push(`No classes found for ${dept.name} on ${todayStr}.`)
             
             // DIAGNOSTIC CHECKS
-            // 1. Check if ANY classes exist for today (ignoring dept)
+            // 1. Check if ANY classes exist for today (ignoring batch)
             const { count: totalToday } = await supabase
               .from('scheduled_classes')
               .select('*', { count: 'exact', head: true })
               .eq('scheduled_date', todayStr)
             debugLogs.push(`Diagnostic: Total classes in system for ${todayStr}: ${totalToday}`)
 
-            // 2. Check if ANY classes exist for this dept (ignoring date)
+            // 2. Check if ANY classes exist for this batch (ignoring date)
             const { count: totalDept } = await supabase
               .from('scheduled_classes')
               .select('*', { count: 'exact', head: true })
-              .ilike('dept', dept.name)
-            debugLogs.push(`Diagnostic: Total classes in system for dept "${dept.name}": ${totalDept}`)
+              .eq('faculty_id', dept.id)
+            debugLogs.push(`Diagnostic: Total classes in system for batch "${dept.name}": ${totalDept}`)
             
             continue
           }
@@ -293,11 +292,11 @@ export class EmailAutomationService {
           // const warningTemplate = dept.pending_warning_message || 
           //   "You have consecutive pending classes. Please complete them and update the status immediately."
 
-          // Fetch ALL peer tutors for this department
+          // Fetch ALL peer tutors strictly for this batch
           const { data: tutors, error: tutorError } = await supabase
             .from('peer_tutors')
             .select('id, name, email')
-            .ilike('dept', dept.name)
+            .eq('faculty_id', dept.id)
 
           if (tutorError || !tutors) continue
 

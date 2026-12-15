@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
-import { buildDepartmentFilter } from '@/lib/utils/departmentFilter'
+import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
 
 export interface ScheduledClass {
   id: string
@@ -91,33 +91,40 @@ export class ScheduledClassService {
         return false
       }
 
-      // Handle case where faculty_id is a department name instead of UUID
-      // This happens when called from SectionPage where deptId (string) is passed as faculty_id
+      // Handle case where faculty_id is a department/batch name instead of UUID
       let finalFacultyId = data.faculty_id
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.faculty_id)
+      let resolvedDeptName = data.dept.trim()
 
-      if (!isUUID) {
-        logger.info(`faculty_id "${data.faculty_id}" is not a UUID, attempting to lookup department`)
+      if (!isValidUUID(data.faculty_id)) {
+        logger.info(`faculty_id "${data.faculty_id}" is not a UUID, attempting to lookup batch`)
         const { data: deptData, error: deptError } = await supabase
           .from('departments')
-          .select('id')
-          .ilike('name', data.faculty_id) // Match by name (case insensitive)
+          .select('id, name')
+          .ilike('name', data.faculty_id)
+          .limit(1)
           .maybeSingle()
 
-        if (deptError) {
-          logger.error('Error resolving department name to ID:', deptError)
-        } else if (deptData) {
-          logger.info(`Resolved department name "${data.faculty_id}" to ID:`, deptData.id)
-          finalFacultyId = deptData.id
-        } else {
-          logger.warn(`Could not resolve department name "${data.faculty_id}" to an ID. Using original value.`)
+        if (deptError || !deptData) {
+          logger.error('Error resolving batch name to ID:', deptError)
+          return false
+        }
+        finalFacultyId = deptData.id
+        resolvedDeptName = deptData.name || resolvedDeptName
+      } else {
+        const { data: deptData } = await supabase
+          .from('departments')
+          .select('id, name')
+          .eq('id', data.faculty_id)
+          .maybeSingle()
+        if (deptData?.name) {
+          resolvedDeptName = deptData.name
         }
       }
 
       // Get the class to verify it exists and get section information
       const { data: classData, error: classError } = await supabase
         .from('classes')
-        .select('subject_name, year, dept, section')
+        .select('subject_name, year, dept, section, faculty_id')
         .eq('id', data.class_id)
         .single()
 
@@ -126,8 +133,13 @@ export class ScheduledClassService {
         return false
       }
 
+      if (isValidUUID(classData.faculty_id) && classData.faculty_id !== finalFacultyId) {
+        logger.error('Class faculty_id mismatch with target batch:', { classFacultyId: classData.faculty_id, finalFacultyId })
+        return false
+      }
+
       const normalizedYear = this.normalizeYear(data.year)
-      const normalizedDept = data.dept.trim()
+      const normalizedDept = resolvedDeptName
       const normalizedSection = data.section.trim()
 
       // Verify the class section matches the provided section
@@ -168,13 +180,13 @@ export class ScheduledClassService {
         return false
       }
 
-      // Always create scheduled classes for ALL peer tutors in this section
-      logger.info('Fetching peer tutors for:', { dept: normalizedDept, year: normalizedYear, section: normalizedSection })
+      // Always create scheduled classes strictly for peer tutors in THIS batch & section
+      logger.info('Fetching peer tutors for:', { faculty_id: finalFacultyId, dept: normalizedDept, year: normalizedYear, section: normalizedSection })
 
       const { data: peerTutor, error: tutorsError } = await supabase
         .from('peer_tutors')
         .select('id')
-        .ilike('dept', normalizedDept)
+        .eq('faculty_id', finalFacultyId)
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
 
@@ -188,13 +200,13 @@ export class ScheduledClassService {
       if (!peerTutor || peerTutor.length === 0) {
         logger.warn('No peer tutors found for this section. Creating a placeholder scheduled class.')
 
-        // Check if a placeholder already exists
+        // Check if a placeholder already exists in this batch
         const { data: existingPlaceholder } = await supabase
           .from('scheduled_classes')
           .select('id')
           .eq('class_id', data.class_id)
           .eq('scheduled_date', data.scheduled_date)
-          .ilike('dept', normalizedDept)
+          .eq('faculty_id', finalFacultyId)
           .eq('year', normalizedYear)
           .eq('section', normalizedSection)
           .is('peer_tutor_id', null)
@@ -244,7 +256,7 @@ export class ScheduledClassService {
         .select('peer_tutor_id')
         .eq('class_id', data.class_id)
         .eq('scheduled_date', data.scheduled_date)
-        .ilike('dept', normalizedDept)
+        .eq('faculty_id', finalFacultyId)
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
         .in('peer_tutor_id', peertutorsIds)
@@ -416,13 +428,13 @@ export class ScheduledClassService {
   }
 
   /**
-   * Get all scheduled classes for a specific department
+   * Get all scheduled classes for a specific batch/department
    */
-  static async getScheduledClassesByDepartment(dept: string): Promise<ScheduledClassWithDetails[]> {
+  static async getScheduledClassesByDepartment(dept: string, facultyId?: string): Promise<ScheduledClassWithDetails[]> {
     try {
       const supabase = createClient()
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('scheduled_classes')
         .select(`
           *,
@@ -437,8 +449,16 @@ export class ScheduledClassService {
             email
           )
         `)
-        .ilike('dept', dept.trim())
         .order('scheduled_date', { ascending: true })
+
+      const filter = buildDepartmentFilter(dept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.ilike('dept', dept.trim())
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting scheduled classes by department:', error)
@@ -455,19 +475,11 @@ export class ScheduledClassService {
   /**
    * Get scheduled classes ordered by date for a specific dept/year/section
    */
-  static async getScheduledClassesByDate(dept: string, year: string, section: string, peertutorsId?: string): Promise<ScheduledClassWithDetails[]> {
+  static async getScheduledClassesByDate(dept: string, year: string, section: string, peertutorsId?: string, facultyId?: string): Promise<ScheduledClassWithDetails[]> {
     try {
       const supabase = createClient()
 
-      // Normalize year, department, and section
-      const normalizeYear = (year: string): string => {
-        const yearMap: { [key: string]: string } = {
-          '2nd Year': '2', '3rd Year': '3', '4th Year': '4',
-          '2': '2', '3': '3', '4': '4'
-        }
-        return yearMap[year] || year
-      }
-      const normalizedYear = normalizeYear(year)
+      const normalizedYear = this.normalizeYear(year)
       const normalizedDept = dept.trim()
       const normalizedSection = section.trim()
 
@@ -481,10 +493,16 @@ export class ScheduledClassService {
             created_at
           )
         `)
-        .ilike('dept', normalizedDept)
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
         .order('scheduled_date', { ascending: true })
+
+      const filter = buildDepartmentFilter(normalizedDept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.ilike('dept', normalizedDept)
+      }
 
       if (peertutorsId) {
         query = query.eq('peer_tutor_id', peertutorsId)
@@ -507,7 +525,7 @@ export class ScheduledClassService {
   /**
    * Get occupied dates for a specific dept/year/section
    */
-  static async getOccupiedDates(dept: string, year: string, section: string): Promise<string[]> {
+  static async getOccupiedDates(dept: string, year: string, section: string, facultyId?: string): Promise<string[]> {
     try {
       const supabase = createClient()
 
@@ -515,19 +533,27 @@ export class ScheduledClassService {
       const normalizedDept = dept.trim()
       const normalizedSection = section.trim()
 
-      const { data, error } = await supabase
+      let query = supabase
         .from('scheduled_classes')
         .select('scheduled_date')
-        .ilike('dept', normalizedDept)
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
+
+      const filter = buildDepartmentFilter(normalizedDept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.ilike('dept', normalizedDept)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting occupied dates:', error)
         return []
       }
 
-      return data.map(item => item.scheduled_date).filter(Boolean)
+      return (data || []).map(item => item.scheduled_date).filter(Boolean)
     } catch (error) {
       logger.error('Error in getOccupiedDates:', error)
       return []
@@ -537,7 +563,7 @@ export class ScheduledClassService {
   /**
    * Check if a date is available for a specific dept/year/section
    */
-  static async isDateAvailable(scheduledDate: string, dept: string, year: string, section: string, excludeScheduledClassId?: string): Promise<boolean> {
+  static async isDateAvailable(scheduledDate: string, dept: string, year: string, section: string, excludeScheduledClassId?: string, facultyId?: string): Promise<boolean> {
     try {
       const supabase = createClient()
 
@@ -549,9 +575,15 @@ export class ScheduledClassService {
         .from('scheduled_classes')
         .select('id')
         .eq('scheduled_date', scheduledDate)
-        .ilike('dept', normalizedDept)
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
+
+      const filter = buildDepartmentFilter(normalizedDept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.ilike('dept', normalizedDept)
+      }
 
       if (excludeScheduledClassId) {
         query = query.neq('id', excludeScheduledClassId)
@@ -564,7 +596,7 @@ export class ScheduledClassService {
         return false
       }
 
-      return data.length === 0
+      return (data || []).length === 0
     } catch (error) {
       logger.error('Error in isDateAvailable:', error)
       return false
@@ -574,7 +606,7 @@ export class ScheduledClassService {
   /**
    * Get unique subjects that have scheduled classes for a specific dept/year/section
    */
-  static async getUniqueSubjectsWithSchedules(dept: string, year: string, section: string): Promise<string[]> {
+  static async getUniqueSubjectsWithSchedules(dept: string, year: string, section: string, facultyId?: string): Promise<string[]> {
     try {
       const supabase = createClient()
 
@@ -582,16 +614,24 @@ export class ScheduledClassService {
       const normalizedDept = dept.trim()
       const normalizedSection = section.trim()
 
-      const { data, error } = await supabase
+      let query = supabase
         .from('scheduled_classes')
         .select(`
           class:classes!inner(
             subject_name
           )
         `)
-        .ilike('dept', normalizedDept)
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
+
+      const filter = buildDepartmentFilter(normalizedDept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.ilike('dept', normalizedDept)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting unique subjects with schedules:', error)
@@ -599,7 +639,7 @@ export class ScheduledClassService {
       }
 
       // Get unique subject names
-      const uniqueSubjects = [...new Set(data.map((item: { class: { subject_name: string } | { subject_name: string }[] }) => {
+      const uniqueSubjects = [...new Set((data || []).map((item: { class: { subject_name: string } | { subject_name: string }[] }) => {
         const classData = Array.isArray(item.class) ? item.class[0] : item.class
         return classData?.subject_name
       }))].filter(Boolean)
@@ -613,16 +653,24 @@ export class ScheduledClassService {
   /**
    * Get all subjects (both scheduled and unscheduled) for a specific dept/year/section
    */
-  static async getAllSubjects(dept: string, year: string, section: string): Promise<string[]> {
+  static async getAllSubjects(dept: string, year: string, section: string, facultyId?: string): Promise<string[]> {
     try {
       const supabase = createClient()
 
-      const { data, error } = await supabase
+      let query = supabase
         .from('classes')
         .select('subject_name')
-        .eq('dept', dept)
-        .eq('year', year)
-        .eq('section', section)
+        .eq('year', this.normalizeYear(year))
+        .eq('section', section.trim())
+
+      const filter = buildDepartmentFilter(dept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.eq('dept', dept)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting all subjects:', error)
@@ -630,7 +678,7 @@ export class ScheduledClassService {
       }
 
       // Get unique subject names
-      const uniqueSubjects = [...new Set(data.map(item => item.subject_name))]
+      const uniqueSubjects = [...new Set((data || []).map(item => item.subject_name))].filter(Boolean)
       return uniqueSubjects
     } catch (error) {
       logger.error('Error in getAllSubjects:', error)
@@ -1804,7 +1852,7 @@ export class ScheduledClassService {
   /**
    * Get all peer tutors allocated to a specific scheduled class
    */
-  static async getpeerTutorForScheduledClass(classId: string, dept: string, year: string, section: string): Promise<{
+  static async getpeerTutorForScheduledClass(classId: string, dept: string, year: string, section: string, facultyId?: string): Promise<{
     id: string
     name: string
     email: string
@@ -1816,8 +1864,8 @@ export class ScheduledClassService {
       const normalizedDept = dept.trim()
       const normalizedSection = section.trim()
 
-      // Get all scheduled classes for this class_id, dept, year, section
-      const { data: scheduledClasses, error } = await supabase
+      // Get all scheduled classes for this class_id, batch, year, section
+      let query = supabase
         .from('scheduled_classes')
         .select(`
           peer_tutor_id,
@@ -1828,9 +1876,17 @@ export class ScheduledClassService {
           )
         `)
         .eq('class_id', classId)
-        .ilike('dept', normalizedDept)
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
+
+      const filter = buildDepartmentFilter(normalizedDept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.ilike('dept', normalizedDept)
+      }
+
+      const { data: scheduledClasses, error } = await query
 
       if (error) {
         logger.error('Error getting peer tutors for scheduled class:', error)

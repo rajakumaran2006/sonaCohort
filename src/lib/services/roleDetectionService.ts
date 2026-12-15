@@ -108,6 +108,7 @@ export class RoleDetectionService {
             .from('peer_students')
             .select('id, email, name, assigned_peer_tutor_id')
             .in('email', variants)
+            .eq('peer_tutor', false)
             .limit(1)
           
           if (student && student.length > 0) {

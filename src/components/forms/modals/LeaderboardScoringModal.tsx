@@ -181,7 +181,7 @@ export default function LeaderboardScoringModal({
     const result = await LeaderboardConfigService.upsertConfig(department, {
       ...weights,
       exam_config: examConfig,
-    })
+    }, departmentId)
 
     if (result.success) {
       onSave({

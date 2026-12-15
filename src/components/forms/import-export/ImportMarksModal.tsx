@@ -17,6 +17,7 @@ interface ImportMarksModalProps {
   onClose: () => void
   examId: string
   peertutorsId: string
+  departmentId?: string
   availableSubjects: ExamSubject[]
   onImportComplete: () => void
 }
@@ -33,6 +34,7 @@ export default function ImportMarksModal({
   onClose,
   examId,
   peertutorsId,
+  departmentId,
   availableSubjects,
   onImportComplete,
 }: ImportMarksModalProps) {
@@ -139,12 +141,29 @@ export default function ImportMarksModal({
         return row && row.length > 0 && row[studentNameColIndex] && String(row[studentNameColIndex]).trim() !== ''
       })
 
-      // Get all students from database
+      // Resolve the exam's batch department_id so imports remain strictly scoped to one batch
       const supabase = createClient()
+      let resolvedDepartmentId = departmentId
+      if (!resolvedDepartmentId && examId) {
+        const { data: currentExam } = await supabase
+          .from('exams')
+          .select('department_id')
+          .eq('id', examId)
+          .maybeSingle()
+        resolvedDepartmentId = currentExam?.department_id
+      }
+
+      if (!resolvedDepartmentId) {
+        toast.error('Unable to determine batch scope for this exam import.')
+        return
+      }
+
+      // Get students strictly within the exam's batch
       const { data: allStudents, error: studentsError } = await supabase
         .from('peer_students')
-        .select('id, name, assigned_peer_tutor_id, dept, year, section')
+        .select('id, name, assigned_peer_tutor_id, dept, year, section, faculty_id')
         .eq('peer_tutor', false)
+        .eq('faculty_id', resolvedDepartmentId)
 
       if (studentsError) {
         logger.error('Error fetching students:', studentsError)
@@ -180,10 +199,21 @@ export default function ImportMarksModal({
         errors: [],
       }
 
-      // Get all exam subjects for all exams to check if subject exists
-      const { data: allExamSubjects } = await supabase
-        .from('exam_subjects')
-        .select('id, exam_id, subject_name')
+      // Get exams strictly for this batch
+      const { data: batchExams } = await supabase
+        .from('exams')
+        .select('id, years')
+        .eq('department_id', resolvedDepartmentId)
+
+      const batchExamIds = (batchExams || []).map((e: any) => e.id)
+
+      // Get exam subjects only for this batch's exams
+      const { data: allExamSubjects } = batchExamIds.length > 0
+        ? await supabase
+            .from('exam_subjects')
+            .select('id, exam_id, subject_name')
+            .in('exam_id', batchExamIds)
+        : { data: [] as any[] }
 
       // Create a map of exam_id -> subject_name -> exam_subject_id
       const examSubjectMap = new Map<string, Map<string, string>>()
@@ -296,13 +326,8 @@ export default function ImportMarksModal({
             continue
           }
 
-          // Get all exams for this peer tutor's year
-          const { data: allExams } = await supabase
-            .from('exams')
-            .select('id, years')
-          
-          // Filter exams that include this peer tutor's year
-          const peertutorsExams = (allExams || []).filter((exam: any) => 
+          // Get exams in the resolved batch for this peer tutor's year
+          const peertutorsExams = (batchExams || []).filter((exam: any) =>
             exam.years && Array.isArray(exam.years) && exam.years.includes(peertutors.year)
           )
 

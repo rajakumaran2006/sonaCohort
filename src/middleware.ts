@@ -56,8 +56,14 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/admin/") ||
     pathname === "/faculty" ||
     pathname.startsWith("/faculty/") ||
+    pathname === "/faculty-portal" ||
+    pathname.startsWith("/faculty-portal/") ||
     pathname === "/peer" ||
-    pathname.startsWith("/peer/");
+    pathname.startsWith("/peer/") ||
+    pathname === "/student" ||
+    pathname.startsWith("/student/") ||
+    pathname === "/superadmin" ||
+    pathname.startsWith("/superadmin/");
 
   // If accessing protected route without authenticated user, redirect to login
   // Preserve the originally requested URL so we can redirect back after login

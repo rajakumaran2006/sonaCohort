@@ -1,7 +1,6 @@
 'use client'
 
 import PeerProtectedRoute from '@/components/auth/PeerProtectedRoute'
-import PeerSidebar from '@/components/layout/PeerSidebar'
 import PageHeader from '@/components/layout/PageHeader'
 import { logger } from '@/lib/logger'
 import { useAuth } from '@/lib/auth/AuthContext'
@@ -14,7 +13,7 @@ import { ExamMarksService } from '@/lib/services/examMarksService'
 import { ExamSubjectService } from '@/lib/services/examSubjectService'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 import { usePeerDepartment } from '@/lib/contexts/PeerDepartmentContext'
-import type { Exam } from '@/lib/services/examService'
+import { ExamService, type Exam } from '@/lib/services/examService'
 
 import { FileText, CheckCircle, Clock } from '@phosphor-icons/react'
 
@@ -30,7 +29,6 @@ function PeerExamsContent() {
   const { user } = useAuth()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
   const [isRefreshing, setIsRefreshing] = useState(false)
   // const [peertutorsYear, setpeertutorsYear] = useState<string | null>(null) // Removed state to optimize
@@ -61,82 +59,46 @@ function PeerExamsContent() {
   //   }
   // }, [peertutorsInfo])
 
-    // Fetch exams where peer tutor's year matches the exam years
+    // Fetch exams where peer tutor's batch and year match
   const { data: exams, isLoading: isExamsLoading } = useQuery({
-    queryKey: ['peer-exams', peertutorsInfo?.id, peertutorsInfo?.year, peertutorsInfo?.dept],
+    queryKey: ['peer-exams', peertutorsInfo?.id, peertutorsInfo?.faculty_id, peertutorsInfo?.year, peertutorsInfo?.dept],
     queryFn: async () => {
-      if (!peertutorsInfo?.id || !peertutorsInfo?.year || !peertutorsInfo?.dept) {
+      if (!peertutorsInfo?.id || !peertutorsInfo?.year || !peertutorsInfo?.faculty_id) {
         return []
       }
-      
+
       try {
-        const supabase = await import('@/lib/supabase/client').then(m => m.createClient())
-        
-        // Normalize year: Extract the number from strings like "Year 3", "3rd Year", "3"
-        const rawYear = peertutorsInfo.year.toString()
-        const normalizedYear = rawYear.replace(/\D/g, '') || rawYear
-
-        // CRITICAL FIX: The peertutorsInfo.faculty_id is the Auth ID of the faculty user.
-        // But exams are linked to the Department UUID. We must find the Department ID first.
-        
-        // 1. Find the department ID based on the peer tutor's department name
-        const { data: deptData, error: deptError } = await supabase
-          .from('departments')
-          .select('id')
-          .ilike('name', peertutorsInfo.dept) 
-          .maybeSingle()
-
-        if (deptError) {
-          logger.error('Error fetching department for exams:', deptError)
-          return []
-        }
-
-        if (!deptData) {
-          logger.warn(`No department found with name "${peertutorsInfo.dept}" for peer tutor exam fetch`)
-          return []
-        }
-
-        const correctDepartmentId = deptData.id
-
-        logger.debug('Fetching exams for peer tutor:', {
-          tutorId: peertutorsInfo.id,
-          rawYear,
-          normalizedYear,
-          tutorDeptName: peertutorsInfo.dept,
-          resolvedDepartmentId: correctDepartmentId
-        })
-
-        // 2. Fetch exams using the CORRECT Department ID and normalized year
-        const { data: examsData, error } = await supabase
-          .from('exams')
-          .select('*')
-          .contains('years', [normalizedYear])
-          .eq('department_id', correctDepartmentId) // Use the resolved DB ID, not the Auth ID
-          .order('created_at', { ascending: false })
-        
-        if (error) {
-          logger.error('Error fetching exams:', error)
-          return []
-        }
-        
-        return (examsData || []) as Exam[]
+        return await ExamService.getExamsByYear(peertutorsInfo.year, peertutorsInfo.faculty_id)
       } catch (error) {
         logger.error('Error in exam fetch:', error)
         return []
       }
     },
-    enabled: !!peertutorsInfo?.id && !!peertutorsInfo?.year && !!peertutorsInfo?.dept,
+    enabled: !!peertutorsInfo?.id && !!peertutorsInfo?.year && !!peertutorsInfo?.faculty_id,
     staleTime: 5 * 60 * 1000,
   })
 
   // Calculate detailed stats
   useEffect(() => {
+    let cancelled = false
+
     const calculateStats = async () => {
-      if (!peertutorsInfo?.id || !exams) return
+      if (!peertutorsInfo?.id || !exams) {
+        setExamProgress({})
+        setStats({
+          totalExams: 0,
+          totalStudents: 0,
+          completedExams: 0,
+          overallCompletion: 0,
+          pendingExams: 0
+        })
+        return
+      }
 
       try {
         // 1. Get assigned students count
         const students = await AssignmentService.getStudentsBypeertutors(peertutorsInfo.id)
+        if (cancelled) return
         const totalStudents = students.length
 
         // 2. Calculate progress for each exam
@@ -147,47 +109,46 @@ function PeerExamsContent() {
         for (const exam of exams) {
           const subjects = await ExamSubjectService.getExamSubjectsForPeerTutor(exam.id, peertutorsInfo.id)
           const marks = await ExamMarksService.getExamMarksBypeertutorsAndExam(peertutorsInfo.id, exam.id)
-          
+          if (cancelled) return
+
           const totalPossibleMarks = students.length * subjects.length
-          
-
-
-          // We need a more accurate count based on unique student-subject pairs
-          // But for now, let's look at the fetch logic. getExamMarksBypeertutorsAndExam returns one record per student-exam-subject?
-          // Looking at the service: it returns ExamMark[] which has student_id and exam_subject_id.
-          // So length is the count of entries.
-          
           const entryCount = marks.length
-          
-          const progress = totalPossibleMarks > 0 
+
+          const progress = totalPossibleMarks > 0
             ? Math.round((entryCount / totalPossibleMarks) * 100)
             : 0
-          
+
           progressMap[exam.id] = Math.min(progress, 100)
           totalProgressSum += Math.min(progress, 100)
-          
+
           if (progress >= 100) completedCount++
         }
 
-        const overallCompletion = exams.length > 0 
-          ? Math.round(totalProgressSum / exams.length) 
+        const overallCompletion = exams.length > 0
+          ? Math.round(totalProgressSum / exams.length)
           : 0
 
-        setExamProgress(progressMap)
-        setStats({
-          totalExams: exams.length,
-          totalStudents,
-          completedExams: completedCount,
-          overallCompletion,
-          pendingExams: exams.length - completedCount
-        })
-
+        if (!cancelled) {
+          setExamProgress(progressMap)
+          setStats({
+            totalExams: exams.length,
+            totalStudents,
+            completedExams: completedCount,
+            overallCompletion,
+            pendingExams: exams.length - completedCount
+          })
+        }
       } catch (error) {
-        logger.error("Error calculating stats:", error)
+        if (!cancelled) {
+          logger.error("Error calculating stats:", error)
+        }
       }
     }
 
     calculateStats()
+    return () => {
+      cancelled = true
+    }
   }, [peertutorsInfo, exams])
 
 
@@ -197,8 +158,10 @@ function PeerExamsContent() {
     setIsRefreshing(true)
     try {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['peer-tutor-info', user?.email] }),
-        queryClient.invalidateQueries({ queryKey: ['peer-exams', peertutorsYear, peertutorsInfo?.dept] }),
+        queryClient.invalidateQueries({ queryKey: ['peer-tutor-allocations', user?.email] }),
+        queryClient.invalidateQueries({
+          queryKey: ['peer-exams', peertutorsInfo?.id, peertutorsInfo?.faculty_id, peertutorsInfo?.year, peertutorsInfo?.dept]
+        }),
       ])
       setLastRefresh(new Date())
     } finally {
@@ -208,11 +171,6 @@ function PeerExamsContent() {
 
   return (
     <div className="min-h-screen bg-[#F8F9FA]">
-      <PeerSidebar
-        isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
-      />
-
       <div className={`transition-all duration-300 ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'} min-h-screen flex flex-col w-full lg:w-auto`}>
         <PageHeader
           title="EXAMS"
@@ -220,7 +178,6 @@ function PeerExamsContent() {
           lastRefresh={lastRefresh}
           onRefresh={handleRefresh}
           isRefreshing={isRefreshing}
-          onToggleSidebar={() => setIsSidebarOpen(true)}
           isSidebarCollapsed={isSidebarCollapsed}
         />
 

@@ -45,14 +45,15 @@ function PeerAttendanceContent(): ReactNode {
 
   // Fetch scheduled classes with caching
   const { data: scheduledClassesData, isLoading: scheduledLoading, refresh: refreshScheduled, isRefreshing: isScheduledRefreshing } = useCachedData({
-    queryKey: ['scheduled-classes-by-peer', tutorInfoData?.id, tutorInfoData?.dept, tutorInfoData?.year, tutorInfoData?.section],
+    queryKey: ['scheduled-classes-by-peer', tutorInfoData?.id, tutorInfoData?.faculty_id, tutorInfoData?.dept, tutorInfoData?.year, tutorInfoData?.section],
     queryFn: async () => {
       if (!tutorInfoData?.dept || !tutorInfoData?.year || !tutorInfoData?.section) return []
       return await ScheduledClassService.getScheduledClassesByDate(
         tutorInfoData.dept,
         tutorInfoData.year,
         tutorInfoData.section,
-        tutorInfoData.id
+        tutorInfoData.id,
+        tutorInfoData.faculty_id
       )
     },
     enabled: !!tutorInfoData?.dept && !!tutorInfoData?.year && !!tutorInfoData?.section,
@@ -88,14 +89,15 @@ function PeerAttendanceContent(): ReactNode {
 
   // Fetch attendance history with caching
   const { data: attendanceHistoryData, isLoading: historyLoading, refresh: refreshHistory } = useCachedData({
-    queryKey: ['attendance-history', tutorInfoData?.id, startDate, endDate, selectedScheduledClass],
+    queryKey: ['attendance-history', tutorInfoData?.id, tutorInfoData?.faculty_id, startDate, endDate, selectedScheduledClass],
     queryFn: async () => {
       if (!tutorInfoData?.id) return []
       return await AttendanceService.getAttendanceHistory(
         tutorInfoData.id,
         startDate || undefined,
         endDate || undefined,
-        selectedScheduledClass || undefined
+        selectedScheduledClass || undefined,
+        tutorInfoData.faculty_id
       )
     },
     enabled: !!tutorInfoData?.id,

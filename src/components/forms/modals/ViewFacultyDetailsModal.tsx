@@ -29,12 +29,14 @@ interface ViewFacultyDetailsModalProps {
   isOpen: boolean
   onClose: () => void
   faculty: FacultySummary | null
+  departmentId?: string
 }
 
 export default function ViewFacultyDetailsModal({
   isOpen,
   onClose,
-  faculty
+  faculty,
+  departmentId
 }: ViewFacultyDetailsModalProps) {
   const [loading, setLoading] = useState(true)
   const [subjectAssignments, setSubjectAssignments] = useState<SubjectAssignment[]>([])
@@ -77,7 +79,8 @@ export default function ViewFacultyDetailsModal({
         const peerTutor = await peertutorservice.getpeerTutorBySection(
           assignment.dept,
           assignment.year,
-          assignment.section
+          assignment.section,
+          departmentId
         )
 
         // Calculate stats for each peer tutor

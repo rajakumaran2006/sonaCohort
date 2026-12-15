@@ -28,43 +28,47 @@ export default function StudentClassesPage() {
   const [loading, setLoading] = useState(true)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
-  // Resolve active department name accurately
-  const resolvedDeptName = useMemo(() => {
+  // Resolve active batch name and ID accurately
+  const resolvedDeptInfo = useMemo(() => {
     if (deptId) {
       const decoded = decodeURIComponent(deptId)
       const matched = departments.find(
         d => d.id === deptId || d.name.toLowerCase() === decoded.toLowerCase()
       )
-      if (matched) return matched.name
-      if (activeDepartment?.id === deptId) return activeDepartment.name
-      return decoded
+      if (matched) return { id: matched.id, name: matched.name }
+      if (activeDepartment?.id === deptId) return { id: activeDepartment.id, name: activeDepartment.name }
+      return { id: undefined, name: decoded }
     }
-    return activeDepartment?.name || ''
+    return { id: activeDepartment?.id, name: activeDepartment?.name || '' }
   }, [deptId, departments, activeDepartment])
+  const resolvedDeptName = resolvedDeptInfo.name
+  const resolvedDeptId = resolvedDeptInfo.id
 
   useEffect(() => {
     const fetchStudentData = async () => {
       setLoading(true)
       try {
-        // Fetch student directly by id or from section
+        // Fetch student directly by id or from section strictly within batch
         let studentObj: Student | null = null
         if (studentId) {
           studentObj = await StudentService.getStudentById(studentId)
         }
-        if (!studentObj && resolvedDeptName) {
-          const studentsInSection = await StudentService.getStudentsBySection(resolvedDeptName, yearId, sectionId)
+        if (!studentObj && (resolvedDeptName || resolvedDeptId)) {
+          const studentsInSection = await StudentService.getStudentsBySection(resolvedDeptName, yearId, sectionId, resolvedDeptId)
           studentObj = studentsInSection.find(s => s.id === studentId) || null
         }
         if (studentObj) {
           setStudent(studentObj)
         }
 
-        // Strictly scope attendance records to resolved active department
+        // Strictly scope attendance records to resolved active batch
         const targetDeptForRecords = resolvedDeptName || studentObj?.dept || undefined
+        const targetFacultyId = resolvedDeptId || studentObj?.faculty_id || undefined
         const records = await AttendanceService.getStudentAttendanceHistory(
           studentId,
           undefined,
-          targetDeptForRecords
+          targetDeptForRecords,
+          targetFacultyId
         )
         setAttendanceRecords(records)
       } catch (error) {
@@ -77,7 +81,7 @@ export default function StudentClassesPage() {
     if (studentId) {
       fetchStudentData()
     }
-  }, [studentId, deptId, yearId, sectionId, resolvedDeptName])
+  }, [studentId, deptId, yearId, sectionId, resolvedDeptName, resolvedDeptId])
 
   const handleBack = () => {
     router.push(`/faculty/department/${deptId}/year/${yearId}/section/${sectionId}?tab=students`)

@@ -13,20 +13,23 @@ interface ExampeerTutorModalProps {
   isOpen: boolean
   onClose: () => void
   exam: Exam | null
+  deptName?: string
+  departmentId?: string
 }
 
-export default function ExampeerTutorModal({ isOpen, onClose, exam }: ExampeerTutorModalProps) {
+export default function ExampeerTutorModal({ isOpen, onClose, exam, deptName, departmentId }: ExampeerTutorModalProps) {
   const [selectedYear, setSelectedYear] = useState<string>('all')
   const [selectedSection, setSelectedSection] = useState<string>('all')
+  const resolvedDepartmentId = exam?.department_id || departmentId
 
-  // Fetch peer tutors for the exam's years
+  // Fetch peer tutors for the exam's years within the same batch
   const { data: peerTutor, isLoading } = useQuery({
-    queryKey: ['exam-peer-tutors', exam?.id, exam?.years],
+    queryKey: ['exam-peer-tutors', exam?.id, exam?.years, resolvedDepartmentId],
     queryFn: async () => {
       if (!exam?.years || exam.years.length === 0) return []
-      return await peertutorservice.getpeerTutorByYears(exam.years)
+      return await peertutorservice.getpeerTutorByYears(exam.years, deptName, resolvedDepartmentId)
     },
-    enabled: !!exam && !!exam.years && exam.years.length > 0,
+    enabled: !!exam && !!exam.years && exam.years.length > 0 && !!resolvedDepartmentId,
     staleTime: 5 * 60 * 1000,
   })
 

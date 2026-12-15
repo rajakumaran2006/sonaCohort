@@ -2,6 +2,7 @@
 
 import PeerSidebar from '@/components/layout/PeerSidebar'
 import { PeerSidebarProvider, usePeerSidebar } from '@/components/layout/PeerSidebarContext'
+import { PeerDepartmentProvider } from '@/lib/contexts/PeerDepartmentContext'
 
 function PeerLayoutContent({ children }: { children: React.ReactNode }) {
   const { isMobileOpen, closeMobileSidebar } = usePeerSidebar()
@@ -16,8 +17,10 @@ function PeerLayoutContent({ children }: { children: React.ReactNode }) {
 
 export default function PeerLayout({ children }: { children: React.ReactNode }) {
   return (
-    <PeerSidebarProvider>
-      <PeerLayoutContent>{children}</PeerLayoutContent>
-    </PeerSidebarProvider>
+    <PeerDepartmentProvider>
+      <PeerSidebarProvider>
+        <PeerLayoutContent>{children}</PeerLayoutContent>
+      </PeerSidebarProvider>
+    </PeerDepartmentProvider>
   )
 }

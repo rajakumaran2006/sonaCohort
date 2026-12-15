@@ -113,14 +113,18 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
 
     setLoading(true)
     try {
-      const classes = await AdditionalClassService.getAdditionalClassesBypeertutors(peertutorsInfo.id)
+      const classes = await AdditionalClassService.getAdditionalClassesBypeertutors(
+        peertutorsInfo.id,
+        peertutorsInfo.dept,
+        peertutorsInfo.faculty_id
+      )
       setAdditionalClasses(classes)
     } catch (error) {
       logger.error('Error loading additional classes:', error)
     } finally {
       setLoading(false)
     }
-  }, [peertutorsInfo?.id])
+  }, [peertutorsInfo?.id, peertutorsInfo?.dept, peertutorsInfo?.faculty_id])
 
   useEffect(() => {
     if (peertutorsInfo) {
@@ -156,25 +160,30 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
 
   // Fetch settings on mount or when peer tutor info changes
   useEffect(() => {
+    setShowAddForm(false)
+    setEditingId(null)
+    setAvailableSubjects([])
+
     const fetchSettings = async () => {
-      // We prioritize fetching by department name because peertutorsInfo.faculty_id is likely the Auth ID,
-      // while getFacultyDepartment expects the Department UUID.
-      if (!peertutorsInfo?.dept) {
-        logger.warn('No department found in peer tutor info, skipping settings fetch')
+      if (!peertutorsInfo?.faculty_id && !peertutorsInfo?.dept) {
+        logger.warn('No batch info found in peer tutor info, skipping settings fetch')
         return
       }
 
       try {
-        logger.info(`Checking mandatory link setting for dept: ${peertutorsInfo.dept}`)
-        const facultyDept = await FacultyService.getFacultyDepartmentByName(peertutorsInfo.dept)
-        
+        const facultyDept = peertutorsInfo.faculty_id
+          ? await FacultyService.getFacultyDepartment(peertutorsInfo.faculty_id)
+          : peertutorsInfo.dept
+          ? await FacultyService.getFacultyDepartmentByName(peertutorsInfo.dept)
+          : null
+
         if (facultyDept) {
-            // Explicit check: only true if it is NOT false. (null/undefined => true)
-            const isMandatory = facultyDept.is_class_link_mandatory !== false
-            logger.info(`Mandatory link setting retrieved: ${isMandatory}`)
-            setIsLinkMandatory(isMandatory)
+          // Explicit check: only true if it is NOT false. (null/undefined => true)
+          const isMandatory = facultyDept.is_class_link_mandatory !== false
+          logger.info(`Mandatory link setting retrieved: ${isMandatory}`)
+          setIsLinkMandatory(isMandatory)
         } else {
-            logger.warn(`Could not retrieve faculty settings for department: ${peertutorsInfo.dept}`)
+          logger.warn(`Could not retrieve faculty settings for batch: ${peertutorsInfo.faculty_id || peertutorsInfo.dept}`)
         }
       } catch (error) {
         logger.error('Error fetching class settings:', error)
@@ -579,7 +588,7 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="MagnifyingGlass subject or topic..."
+                  placeholder="Search subject or topic..."
                   className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 focus:border-blue-400 rounded-xl text-xs transition-all outline-none shadow-sm"
                 />
                 <MagnifyingGlass className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />

@@ -110,13 +110,13 @@ function YearContent() {
         faculty_name: user?.user_metadata?.full_name || user?.user_metadata?.name || 'Faculty Member'
       })
 
-      // Load overall year stats
-      const stats = await AssignmentService.getAssignmentStatsByYear(facultyDeptName, yearId as string)
+      // Load overall year stats strictly scoped to batch
+      const stats = await AssignmentService.getAssignmentStatsByYear(facultyDeptName, yearId as string, resolvedId)
       logger.info('Year Page - Year stats loaded:', stats)
       setYearStats(stats)
 
-      // Load sections and their stats
-      const sections = await ClassService.getSectionsForYear(facultyDeptName, yearId as string)
+      // Load sections and their stats strictly scoped to batch
+      const sections = await ClassService.getSectionsForYear(facultyDeptName, yearId as string, resolvedId)
       const allAdditionalClasses = await AdditionalClassService.getAllAdditionalClassesForDepartment(facultyDeptName, resolvedId)
       logger.info('Year Page - Data found:', { sections, additionalCount: allAdditionalClasses.length })
 
@@ -126,7 +126,7 @@ function YearContent() {
 
       const sectionData = await Promise.all(
         uniqueSections.map(async (section) => {
-          const tutors = await peertutorservice.getpeerTutorBySection(facultyDeptName, yearId as string, section)
+          const tutors = await peertutorservice.getpeerTutorBySection(facultyDeptName, yearId as string, section, resolvedId)
 
           const sectionAdditional = allAdditionalClasses.filter(c => {
             const tutor = (c as { peer_tutors?: { year?: string; section?: string } | { year?: string; section?: string }[] }).peer_tutors
@@ -189,7 +189,7 @@ function YearContent() {
     } finally {
       setLoading(false)
     }
-  }, [user, deptId, yearId])
+  }, [user, deptId, yearId, activeDepartment, departments])
 
   useEffect(() => {
     if (user) {

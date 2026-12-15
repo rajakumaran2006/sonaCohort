@@ -5,6 +5,7 @@ import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
 import { DepartmentService } from '@/lib/services/departmentService'
 import { MicrosoftUser, CreateDepartmentData } from '@/lib/types'
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, Input, Button } from '@/components/ui'
+import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
 interface CreateDepartmentModalProps {
@@ -66,18 +67,22 @@ export default function CreateDepartmentModal({ isOpen, onClose, onSuccess }: Cr
       const departmentData: CreateDepartmentData = {
         name: departmentName.trim(),
         faculty_name: selectedFaculty.displayName,
-        faculty_email: selectedFaculty.mail || selectedFaculty.userPrincipalName
+        faculty_email: (selectedFaculty.mail || selectedFaculty.userPrincipalName).trim().toLowerCase()
       }
 
       const newDepartment = await DepartmentService.createDepartment(departmentData)
       
       if (newDepartment) {
+        toast.success('Batch created successfully')
         onSuccess()
         onClose()
         resetForm()
+      } else {
+        toast.error('Failed to create batch. Please check if the batch name already exists.')
       }
     } catch (error) {
-      logger.error('Error creating department:', error)
+      logger.error('Error creating batch:', error)
+      toast.error('Error creating batch. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -93,17 +98,17 @@ export default function CreateDepartmentModal({ isOpen, onClose, onSuccess }: Cr
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="md">
       <ModalHeader onClose={onClose}>
-        <ModalTitle>Create Department</ModalTitle>
+        <ModalTitle>Create Batch</ModalTitle>
       </ModalHeader>
 
       <ModalBody>
         <form onSubmit={handleSubmit} className="space-y-6">
           <Input
-            label="Department Name"
+            label="Batch Name"
             type="text"
             value={departmentName}
             onChange={(e) => setDepartmentName(e.target.value)}
-            placeholder="Enter department name"
+            placeholder="Enter batch name"
             required
             className="rounded-xl border-gray-200 focus:border-[#0f291e] focus:ring-[#0f291e]/20"
           />
@@ -116,7 +121,13 @@ export default function CreateDepartmentModal({ isOpen, onClose, onSuccess }: Cr
               <input
                 type="text"
                 value={facultySearch}
-                onChange={(e) => setFacultySearch(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setFacultySearch(val)
+                  if (selectedFaculty && val !== selectedFaculty.displayName) {
+                    setSelectedFaculty(null)
+                  }
+                }}
                 className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-4 focus:ring-[#0f291e]/10 focus:border-[#0f291e] transition-all"
                 placeholder="Search for faculty member"
                 required
@@ -169,7 +180,7 @@ export default function CreateDepartmentModal({ isOpen, onClose, onSuccess }: Cr
           loading={isLoading}
           onClick={handleSubmit}
         >
-          {isLoading ? 'Creating...' : 'Create Department'}
+          {isLoading ? 'Creating...' : 'Create Batch'}
         </Button>
       </ModalFooter>
     </Modal>

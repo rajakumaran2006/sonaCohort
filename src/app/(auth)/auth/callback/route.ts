@@ -57,16 +57,20 @@ export async function GET(request: Request) {
           return NextResponse.redirect(`${origin}/login?error=no_access`)
         }
 
-        // If user has exactly one role, check whether they have multiple departments/allocations
+        // If user has exactly one role, check whether they have multiple batches/allocations
+        const safeNext = next && next !== '/' ? next : ''
+        const nextQuery = safeNext ? `?next=${encodeURIComponent(safeNext)}` : ''
+        const nextAmpQuery = safeNext ? `&next=${encodeURIComponent(safeNext)}` : ''
+
         if (roles.length === 1) {
           const role = roles[0]
 
-          // Check if single-role faculty has multiple departments
+          // Check if single-role faculty has multiple batches
           if (role === 'faculty') {
             const departments = await FacultyService.getAllFacultyDepartments(userEmail, supabase)
             if (departments.length > 1) {
-              logger.info(`Faculty ${userEmail} has ${departments.length} departments, redirecting to select-department`)
-              const response = NextResponse.redirect(`${origin}/auth/select-department?next=${encodeURIComponent(next)}`)
+              logger.info(`Faculty ${userEmail} has ${departments.length} batches, redirecting to select-department`)
+              const response = NextResponse.redirect(`${origin}/auth/select-department${nextQuery}`)
               response.cookies.set('user_role', 'faculty', {
                 path: '/',
                 httpOnly: true,
@@ -82,7 +86,7 @@ export async function GET(request: Request) {
             const allocations = await peertutorsAuthService.getAllpeertutorsByEmail(userEmail, supabase)
             if (allocations.length > 1) {
               logger.info(`Peer tutor ${userEmail} has ${allocations.length} allocations, redirecting to select-department`)
-              const response = NextResponse.redirect(`${origin}/auth/select-department?role=peer&next=${encodeURIComponent(next)}`)
+              const response = NextResponse.redirect(`${origin}/auth/select-department?role=peer${nextAmpQuery}`)
               response.cookies.set('user_role', 'peer', {
                 path: '/',
                 httpOnly: true,
@@ -91,7 +95,6 @@ export async function GET(request: Request) {
               })
               return response
             } else if (allocations.length === 1) {
-              // Pre-set active peer tutor allocation cookie so user doesn't hit uninitialized department state
               const dashboardPath = dashboardPaths[role] || '/peer/dashboard'
               const response = NextResponse.redirect(`${origin}${dashboardPath}`)
               response.cookies.set('user_role', 'peer', {
@@ -101,6 +104,45 @@ export async function GET(request: Request) {
                 sameSite: 'lax'
               })
               response.cookies.set('active_peer_tutor_id', allocations[0].id, {
+                path: '/',
+                httpOnly: false,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                maxAge: 2592000
+              })
+              return response
+            }
+          }
+
+          // Check if single-role student has multiple batch allocations
+          if (role === 'student') {
+            const { data: studentAllocs } = await supabase
+              .from('peer_students')
+              .select('id')
+              .ilike('email', userEmail.trim())
+              .eq('peer_tutor', false)
+              .order('created_at', { ascending: false })
+
+            if (studentAllocs && studentAllocs.length > 1) {
+              logger.info(`Student ${userEmail} has ${studentAllocs.length} batch allocations, redirecting to select-department`)
+              const response = NextResponse.redirect(`${origin}/auth/select-department?role=student${nextAmpQuery}`)
+              response.cookies.set('user_role', 'student', {
+                path: '/',
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax'
+              })
+              return response
+            } else if (studentAllocs && studentAllocs.length === 1) {
+              const dashboardPath = dashboardPaths[role] || '/student/dashboard'
+              const response = NextResponse.redirect(`${origin}${dashboardPath}`)
+              response.cookies.set('user_role', 'student', {
+                path: '/',
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax'
+              })
+              response.cookies.set('active_student_id', studentAllocs[0].id, {
                 path: '/',
                 httpOnly: false,
                 secure: process.env.NODE_ENV === 'production',
@@ -128,7 +170,7 @@ export async function GET(request: Request) {
         // If user has multiple roles, redirect to role selection page
         logger.info(`User has multiple roles: ${roles.join(', ')}, redirecting to role selection`)
         const pathsParam = encodeURIComponent(JSON.stringify(dashboardPaths))
-        const response = NextResponse.redirect(`${origin}/auth/select-role?roles=${roles.join(',')}&paths=${pathsParam}&next=${encodeURIComponent(next)}`)
+        const response = NextResponse.redirect(`${origin}/auth/select-role?roles=${roles.join(',')}&paths=${pathsParam}${nextAmpQuery}`)
         return response
 
       } catch (roleError) {

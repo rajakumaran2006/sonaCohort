@@ -20,10 +20,10 @@ export async function POST(request: NextRequest) {
     const { deptId } = body
 
     if (!deptId) {
-      return NextResponse.json({ error: 'Department ID is required' }, { status: 400 })
+      return NextResponse.json({ error: 'Batch ID is required' }, { status: 400 })
     }
 
-    // Verify department exists
+    // Verify batch exists
     const { data: dept, error: deptError } = await supabase
       .from('departments')
       .select('id, name, faculty_email')
@@ -31,20 +31,20 @@ export async function POST(request: NextRequest) {
       .single()
 
     if (deptError || !dept) {
-      return NextResponse.json({ error: 'Department not found' }, { status: 404 })
+      return NextResponse.json({ error: 'Batch not found' }, { status: 404 })
     }
 
-    // Verify user authorization: must be superadmin or match department faculty_email
+    // Verify user authorization: must be superadmin or match batch faculty_email
     const { data: superadmin } = await supabase
       .from('superadmin')
       .select('id')
-      .eq('email', userEmail)
+      .ilike('email', userEmail)
       .maybeSingle()
 
     const isDeptIncharge = dept.faculty_email && dept.faculty_email.toLowerCase().trim() === userEmail
 
     if (!superadmin && !isDeptIncharge) {
-      return NextResponse.json({ error: 'Access denied: You can only delete departments allocated to you' }, { status: 403 })
+      return NextResponse.json({ error: 'Access denied: You can only delete batches allocated to you' }, { status: 403 })
     }
 
     // Target email to send OTP
@@ -55,8 +55,8 @@ export async function POST(request: NextRequest) {
 
     // Attempt to send email via Microsoft Graph API if session / provider token exists
     let emailSent = false
-    const subject = `Security OTP: Delete Department ${dept.name} - Sona Cohort`
-    const content = `Dear ${user.user_metadata?.name || 'Faculty Incharge'},\n\nYour security verification OTP to delete the department "${dept.name}" (ID: ${dept.id}) and remove all associated records is:\n\n${otp}\n\nThis OTP is valid for 10 minutes. If you did not request this department deletion, please ignore this email immediately.\n\nRegards,\nSona Cohort Security System`
+    const subject = `Security OTP: Delete Batch ${dept.name} - Sona Cohort`
+    const content = `Dear ${user.user_metadata?.name || 'Faculty Incharge'},\n\nYour security verification OTP to delete the batch "${dept.name}" (ID: ${dept.id}) and remove all associated records is:\n\n${otp}\n\nThis OTP is valid for 10 minutes. If you did not request this batch deletion, please ignore this email immediately.\n\nRegards,\nSona Cohort Security System`
 
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -106,15 +106,23 @@ export async function POST(request: NextRequest) {
       logger.warn('[send-otp] Error attempting to send email via Graph API:', e)
     }
 
-    logger.info(`[SECURITY OTP DISPATCH] Target: ${targetEmail} | Dept: ${dept.name} | OTP: ${otp}`)
+    logger.info(`[SECURITY OTP DISPATCH] Target: ${targetEmail} | Batch: ${dept.name} | EmailSent: ${emailSent}`)
+
+    if (!emailSent) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Failed to dispatch OTP verification email. Please verify your Microsoft session and try again.'
+        },
+        { status: 500 }
+      )
+    }
 
     return NextResponse.json({
       success: true,
       message: `OTP sent to ${targetEmail}`,
       targetEmail,
-      emailSent,
-      // Pass debug OTP in dev mode for convenient testing if needed
-      debugOtp: process.env.NODE_ENV !== 'production' ? otp : undefined
+      emailSent
     })
   } catch (error) {
     logger.error('Error in send-otp route:', error)

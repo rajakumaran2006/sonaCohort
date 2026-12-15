@@ -48,8 +48,8 @@ export default function ClassImportModal({
       
       // Fetch existing data
       const [classes, scheduledClasses] = await Promise.all([
-        ClassService.getClassesByYearSection(dept, year, section),
-        ScheduledClassService.getScheduledClassesByYearSection(dept, year, section)
+        ClassService.getClassesByYearSection(dept, year, section, faculty_id),
+        ScheduledClassService.getScheduledClassesByYearSection(dept, year, section, undefined, faculty_id)
       ])
 
       let templateData: Array<{ Subject: string; 'Scheduled Date': string }> = []
@@ -263,7 +263,7 @@ export default function ClassImportModal({
     try {
       // Fetch existing schedules from ALL SECTIONS for validation
       const sectionPromises = ALL_SECTIONS.map(s => 
-        ScheduledClassService.getScheduledClassesByYearSection(dept, year, s)
+        ScheduledClassService.getScheduledClassesByYearSection(dept, year, s, undefined, faculty_id)
             .then(classes => ({ section: s, classes }))
       )
       
@@ -377,10 +377,10 @@ export default function ClassImportModal({
               const formattedDate = formatToLocalDateString(parsedDate)
 
               // Check if date occupied in this section
-              const isAvailable = await ScheduledClassService.isDateAvailable(formattedDate, dept, year, currentSection)
+              const isAvailable = await ScheduledClassService.isDateAvailable(formattedDate, dept, year, currentSection, undefined, faculty_id)
               
               if (!isAvailable) {
-                  const existingClasses = await ScheduledClassService.getScheduledClassesByDate(dept, year, currentSection)
+                  const existingClasses = await ScheduledClassService.getScheduledClassesByDate(dept, year, currentSection, undefined, faculty_id)
                   const existingOnDate = existingClasses.find(sc => sc.scheduled_date === formattedDate)
                   
                   if (existingOnDate && existingOnDate.class.subject_name.toLowerCase() !== row.subject.toLowerCase()) {
@@ -400,7 +400,7 @@ export default function ClassImportModal({
               }
 
               // Ensure class exists
-              const classExists = await ClassService.classExists(dept, year, currentSection, row.subject)
+              const classExists = await ClassService.classExists(dept, year, currentSection, row.subject, faculty_id)
               
               if (!classExists) {
                 const created = await ClassService.createClass({
@@ -418,7 +418,7 @@ export default function ClassImportModal({
               }
 
               // Get class ID
-              const classes = await ClassService.getClassesByYearSection(dept, year, currentSection)
+              const classes = await ClassService.getClassesByYearSection(dept, year, currentSection, faculty_id)
               const targetClass = classes.find(c => c.subject_name === row.subject)
               
               if (!targetClass) {

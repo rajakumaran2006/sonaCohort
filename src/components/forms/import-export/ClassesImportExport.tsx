@@ -68,8 +68,8 @@ export default function ClassesImportExport({
       setIsExporting(true)
       
       // Get existing classes and scheduled classes
-      const classes = await ClassService.getClassesByYearSection(dept, year, section)
-      const scheduledClasses = await ScheduledClassService.getScheduledClassesByYearSection(dept, year, section)
+      const classes = await ClassService.getClassesByYearSection(dept, year, section, facultyId)
+      const scheduledClasses = await ScheduledClassService.getScheduledClassesByYearSection(dept, year, section, undefined, facultyId)
       
       const today = new Date().toISOString().split('T')[0]
       const tomorrow = new Date()
@@ -81,7 +81,7 @@ export default function ClassesImportExport({
       const exportData = [
         // Header section
         ['CLASSES IMPORT/EXPORT TEMPLATE'],
-        [`Department: ${dept}`],
+        [`Batch: ${dept}`],
         [`Year: ${year}`],
         [`Section: ${section}`],
         [`Generated on: ${new Date().toLocaleDateString('en-US')}`],
@@ -248,7 +248,7 @@ export default function ClassesImportExport({
     today.setHours(0, 0, 0, 0) // Set to start of day for comparison
     
     // Get existing classes for action validation
-    const existingClasses = await ClassService.getClassesByYearSection(dept, year, section)
+    const existingClasses = await ClassService.getClassesByYearSection(dept, year, section, facultyId)
     const existingSubjects = new Set(existingClasses.map(c => c.subject_name.toLowerCase()))
     
     for (const row of rows) {
@@ -350,7 +350,7 @@ export default function ClassesImportExport({
       }
       
       // Check date availability for new schedules
-      const isDateAvailable = await ScheduledClassService.isDateAvailable(scheduledDate, dept, year, section)
+      const isDateAvailable = await ScheduledClassService.isDateAvailable(scheduledDate, dept, year, section, undefined, facultyId)
       if (!isDateAvailable) {
         invalidClasses.push({
           subject_name: subjectName,
@@ -419,7 +419,7 @@ export default function ClassesImportExport({
             }
             
             // Get the created class
-            const classes = await ClassService.getClassesByYearSection(dept, year, section)
+            const classes = await ClassService.getClassesByYearSection(dept, year, section, facultyId)
             const createdClass = classes.find(cls => 
               cls.subject_name === classData.subject_name && 
               cls.dept === dept && 
@@ -453,7 +453,7 @@ export default function ClassesImportExport({
             }
           } else if (classData.action === 'UPDATE') {
             // Update existing class - add new scheduled date
-            const classes = await ClassService.getClassesByYearSection(dept, year, section)
+            const classes = await ClassService.getClassesByYearSection(dept, year, section, facultyId)
             const existingClass = classes.find(cls => 
               cls.subject_name.toLowerCase() === classData.subject_name.toLowerCase()
             )

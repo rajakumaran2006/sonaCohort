@@ -12,7 +12,8 @@ interface AddFacultyModalProps {
   isOpen: boolean
   onClose: () => void
   onSuccess: () => void
-  dept: string // Current Incharge's department
+  dept: string // Current Incharge's batch
+  departmentId?: string
 }
 
 type Assignment = {
@@ -26,7 +27,8 @@ export default function AddFacultyModal({
   isOpen,
   onClose,
   onSuccess,
-  dept
+  dept,
+  departmentId
 }: AddFacultyModalProps) {
   const [step, setStep] = useState<'search' | 'assign'>('search')
   const [searchQuery, setSearchQuery] = useState('')
@@ -135,7 +137,7 @@ export default function AddFacultyModal({
 
     setLoadingSubjects(prev => new Set(prev).add(key))
     try {
-      const subjects = await ScheduledClassService.getAllSubjects(dept, year, section)
+      const subjects = await ScheduledClassService.getAllSubjects(dept, year, section, departmentId)
       setAvailableSubjectsCache(prev => ({ ...prev, [key]: subjects }))
     } catch (e) {
       logger.error('Error fetching subjects', e)
@@ -176,7 +178,8 @@ export default function AddFacultyModal({
     try {
       const success = await FacultyService.assignFaculty({
         user: selectedUser,
-        dept, // Pass the current department
+        dept, // Pass the current batch
+        departmentId,
         assignments
       })
 
@@ -206,7 +209,7 @@ export default function AddFacultyModal({
               {step === 'search' ? 'Add Faculty' : 'Assign Classes'}
             </h3>
             <p className="text-sm text-gray-500 mt-1 font-medium">
-              {step === 'search' ? 'MagnifyingGlass for a user to add as faculty' : `Assigning to: ${selectedUser?.displayName}`}
+              {step === 'search' ? 'Search for a user to add as faculty' : `Assigning to: ${selectedUser?.displayName}`}
             </p>
           </div>
           <button

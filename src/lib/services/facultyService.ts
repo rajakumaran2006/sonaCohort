@@ -3,6 +3,7 @@ import { logger } from '@/lib/logger'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MicrosoftGraphService } from '../auth/microsoftGraph'
 import { getEmailVariants } from '@/lib/utils/emailUtils'
+import { buildDepartmentFilter, isMissingSchemaError, isValidUUID } from '@/lib/utils/departmentFilter'
 export interface FacultyDepartment {
   id: string
   name: string
@@ -28,6 +29,7 @@ export interface FacultyAllocation {
   faculty_name: string
   faculty_email: string
   faculty_id: string
+  department_id?: string
   dept: string
   year: string
   section: string
@@ -254,6 +256,7 @@ export class FacultyService {
         .from('departments')
         .select('*')
         .ilike('name', deptName.trim())
+        .limit(1)
         .maybeSingle()
 
       if (error) {
@@ -339,18 +342,39 @@ export class FacultyService {
   }
 
   /**
-   * Get assignments for an individual faculty member
+   * Get assignments for an individual faculty member (optionally scoped to a batch)
    * @param email User's email
    */
-  static async getIndividualAssignments(email: string): Promise<FacultyAllocation[]> {
+  static async getIndividualAssignments(email: string, deptName?: string, departmentId?: string): Promise<FacultyAllocation[]> {
     try {
       const supabase = createClient()
 
-      // Use ilike for case-insensitive email matching
-      const { data, error } = await supabase
+      const query = supabase
         .from('faculty_allocations')
         .select('*')
         .ilike('faculty_email', email.trim())
+
+      if (isValidUUID(departmentId)) {
+        const { data, error } = await query.eq('department_id', departmentId)
+        if (!error) {
+          return (data as FacultyAllocation[]) || []
+        }
+        if (!isMissingSchemaError(error)) {
+          logger.error('Error fetching faculty assignments by department_id:', error)
+          return []
+        }
+      }
+
+      let fallbackQuery = supabase
+        .from('faculty_allocations')
+        .select('*')
+        .ilike('faculty_email', email.trim())
+
+      if (deptName) {
+        fallbackQuery = fallbackQuery.eq('dept', deptName)
+      }
+
+      const { data, error } = await fallbackQuery
 
       if (error) {
         logger.error('Error fetching faculty assignments:', error)
@@ -375,11 +399,9 @@ export class FacultyService {
 
       if (!assignments.length) return []
 
-      // For each assignment, fetch stats from scheduled_classes
+      // For each assignment, fetch stats from scheduled_classes strictly scoped by batch when department_id is available
       const statsPromises = assignments.map(async (assignment) => {
-        // Query scheduled_classes for this specific assignment (subject, dept, year, section)
-        // We use the faculty_id if available, but filtering by subject/section is safer given the data model
-        const { data: classes, error } = await supabase
+        let query = supabase
           .from('scheduled_classes')
           .select(`
             peer_tutor_id, 
@@ -388,31 +410,31 @@ export class FacultyService {
             topics_completed,
             class:classes!inner(subject_name)
           `)
-          .eq('dept', assignment.dept)
           .eq('year', assignment.year)
           .eq('section', assignment.section)
-          .eq('classes.subject_name', assignment.subject_name)
+
+        if (isValidUUID(assignment.department_id)) {
+          query = query.eq('faculty_id', assignment.department_id)
+        } else {
+          query = query.eq('dept', assignment.dept)
+        }
+
+        const { data: rawClasses, error } = await query
 
         if (error) {
           logger.error(`Error fetching stats for ${assignment.subject_name}:`, error)
-          logger.error(`Detailed error for ${assignment.subject_name}:`, {
-            message: error.message,
-            code: error.code,
-            details: error.details,
-            hint: error.hint,
-            assignment: {
-              dept: assignment.dept,
-              year: assignment.year,
-              section: assignment.section,
-              subject: assignment.subject_name
-            }
-          })
           return {
             ...assignment,
             peerTutorsCount: 0,
             completionPercentage: 0
           }
         }
+
+        const targetSubject = (assignment.subject_name || '').trim().toLowerCase()
+        const classes = (rawClasses || []).filter((c) => {
+          const clsObj = Array.isArray(c.class) ? c.class[0] : c.class
+          return (clsObj?.subject_name || '').trim().toLowerCase() === targetSubject
+        })
 
         const uniqueTutors = new Set(classes.map(c => c.peer_tutor_id).filter(Boolean))
         const totalClasses = classes.length
@@ -485,20 +507,44 @@ export class FacultyService {
 
 
 
-  static async getAllFaculty(deptName?: string): Promise<FacultySummary[]> {
+  static async getAllFaculty(deptName?: string, departmentId?: string): Promise<FacultySummary[]> {
     try {
       const supabase = createClient()
 
-      let query = supabase
-        .from('faculty_allocations')
-        .select('*')
+      let data: FacultyAllocation[] | null = null
+      let error: { code?: string; message?: string } | null = null
 
-      // Filter by department if provided
-      if (deptName) {
-        query = query.eq('dept', deptName)
+      if (isValidUUID(departmentId)) {
+        const res = await supabase
+          .from('faculty_allocations')
+          .select('*')
+          .eq('department_id', departmentId)
+
+        if (!res.error) {
+          data = res.data as FacultyAllocation[]
+        } else if (!isMissingSchemaError(res.error)) {
+          error = res.error
+        } else {
+          // Migration not yet applied: fall back to dept string
+          let fallback = supabase.from('faculty_allocations').select('*')
+          if (deptName) fallback = fallback.eq('dept', deptName)
+          const fbRes = await fallback
+          data = fbRes.data as FacultyAllocation[]
+          error = fbRes.error
+        }
+      } else {
+        let query = supabase
+          .from('faculty_allocations')
+          .select('*')
+
+        if (deptName) {
+          query = query.eq('dept', deptName)
+        }
+
+        const res = await query
+        data = res.data as FacultyAllocation[]
+        error = res.error
       }
-
-      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting all faculty:', error)
@@ -549,12 +595,13 @@ export class FacultyService {
   }
 
   /**
-    * Assign faculty to classes/sections
+    * Assign faculty to classes/sections strictly scoped to the batch
     */
 
   static async assignFaculty(data: {
     user: import('@/lib/types').MicrosoftUser
     dept: string
+    departmentId?: string
     assignments: {
       year: string
       section: string
@@ -573,7 +620,8 @@ export class FacultyService {
             faculty_name: data.user.displayName || data.user.givenName || 'Unknown Faculty',
             faculty_email: data.user.mail || data.user.userPrincipalName,
             faculty_id: data.user.id,
-            dept: data.dept, // Use actual department from input
+            ...(isValidUUID(data.departmentId) ? { department_id: data.departmentId } : {}),
+            dept: data.dept,
             year: assignment.year,
             section: assignment.section,
             subject_name: subject,
@@ -587,9 +635,17 @@ export class FacultyService {
         return true
       }
 
-      const { error } = await supabase
+      let { error } = await supabase
         .from('faculty_allocations')
         .insert(recordsToInsert)
+
+      if (error && isMissingSchemaError(error) && isValidUUID(data.departmentId)) {
+        const withoutDeptId = recordsToInsert.map(({ department_id: _omit, ...rest }) => rest)
+        const retry = await supabase
+          .from('faculty_allocations')
+          .insert(withoutDeptId)
+        error = retry.error
+      }
 
       if (error) {
         logger.error('Error inserting faculty allocations:', error)
@@ -605,21 +661,50 @@ export class FacultyService {
   }
 
   /**
-   * Delete faculty members (remove all their allocations)
+   * Delete faculty members strictly within the specified batch (never globally across batches)
    * @param emails List of faculty emails to delete
+   * @param deptName Batch/department name
+   * @param departmentId Batch UUID
    */
-  static async deleteFaculty(emails: string[]): Promise<boolean> {
+  static async deleteFaculty(emails: string[], deptName?: string, departmentId?: string): Promise<boolean> {
     try {
       if (!emails || emails.length === 0) return true
+      if (!isValidUUID(departmentId) && !deptName) {
+        logger.error('Refusing unscoped deleteFaculty call without departmentId or deptName')
+        return false
+      }
 
       const supabase = createClient()
 
-      logger.info('Attempting to delete faculty allocations for emails:', emails)
+      logger.info('Attempting to delete batch faculty allocations for emails:', { emails, deptName, departmentId })
+
+      if (isValidUUID(departmentId)) {
+        const { error, count } = await supabase
+          .from('faculty_allocations')
+          .delete({ count: 'exact' })
+          .in('faculty_email', emails)
+          .eq('department_id', departmentId)
+
+        if (!error) {
+          logger.info(`Successfully deleted ${count} faculty allocation records for batch ${departmentId}`)
+          return true
+        }
+        if (!isMissingSchemaError(error)) {
+          logger.error('Error deleting faculty by department_id:', error)
+          return false
+        }
+      }
+
+      if (!deptName) {
+        logger.error('Cannot delete faculty without deptName fallback when department_id column is missing')
+        return false
+      }
 
       const { error, count } = await supabase
         .from('faculty_allocations')
         .delete({ count: 'exact' })
         .in('faculty_email', emails)
+        .eq('dept', deptName)
 
       if (error) {
         logger.error('Error deleting faculty:', error)
@@ -688,7 +773,7 @@ export class FacultyService {
   static async createFacultyAllocation(allocation: Omit<FacultyAllocation, 'id' | 'created_at'>): Promise<FacultyAllocation | null> {
     try {
       const supabase = createClient()
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('faculty_allocations')
         .insert({
           ...allocation,
@@ -696,6 +781,21 @@ export class FacultyService {
         })
         .select()
         .single()
+
+      if (error && isMissingSchemaError(error) && 'department_id' in allocation) {
+        const { department_id: _omit, ...rest } = allocation
+        void _omit
+        const retry = await supabase
+          .from('faculty_allocations')
+          .insert({
+            ...rest,
+            created_at: new Date().toISOString()
+          })
+          .select()
+          .single()
+        data = retry.data
+        error = retry.error
+      }
 
       if (error) {
         logger.error('Error creating faculty allocation:', error)
@@ -715,16 +815,18 @@ export class FacultyService {
    * @param supabaseClient Optional Supabase client (for server-side usage)
    * @returns List of valid emails
    */
-  static async getAllDepartmentEmails(deptName: string, supabaseClient?: SupabaseClient): Promise<string[]> {
+  static async getAllDepartmentEmails(deptName: string, supabaseClient?: SupabaseClient, facultyId?: string): Promise<string[]> {
     try {
       const supabase = supabaseClient || createClient()
       const emails = new Set<string>()
+      const filter = buildDepartmentFilter(deptName, facultyId)
 
-      // 1. Get all peer tutors for the department
-      const { data: peerTutors, error: ptError } = await supabase
-        .from('peer_tutors')
-        .select('email')
-        .eq('dept', deptName)
+      // 1. Get all peer tutors strictly for this batch
+      let ptQuery = supabase.from('peer_tutors').select('email')
+      if (filter) ptQuery = ptQuery.or(filter)
+      else ptQuery = ptQuery.eq('dept', deptName)
+
+      const { data: peerTutors, error: ptError } = await ptQuery
 
       if (ptError) {
         logger.error('Error fetching peer tutor emails:', ptError)
@@ -734,11 +836,12 @@ export class FacultyService {
         })
       }
 
-      // 2. Get all students for the department
-      const { data: students, error: sError } = await supabase
-        .from('peer_students')
-        .select('email')
-        .eq('dept', deptName)
+      // 2. Get all students strictly for this batch
+      let stQuery = supabase.from('peer_students').select('email')
+      if (filter) stQuery = stQuery.or(filter)
+      else stQuery = stQuery.eq('dept', deptName)
+
+      const { data: students, error: sError } = await stQuery
 
       if (sError) {
         logger.error('Error fetching student emails:', sError)

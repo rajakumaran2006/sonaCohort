@@ -16,6 +16,7 @@ interface EditFacultyAssignmentsModalProps {
     facultyName: string
     facultyId: string // The user ID of the faculty member
     dept: string
+    departmentId?: string
 }
 
 type EditableAssignment = {
@@ -35,7 +36,8 @@ export default function EditFacultyAssignmentsModal({
     facultyEmail,
     facultyName,
     facultyId,
-    dept
+    dept,
+    departmentId
 }: EditFacultyAssignmentsModalProps) {
     const [loading, setLoading] = useState(true)
     const [assignments, setAssignments] = useState<EditableAssignment[]>([])
@@ -56,7 +58,7 @@ export default function EditFacultyAssignmentsModal({
 
         setLoadingSubjects(prev => new Set(prev).add(key))
         try {
-            const subjects = await ScheduledClassService.getAllSubjects(dept, year, section)
+            const subjects = await ScheduledClassService.getAllSubjects(dept, year, section, departmentId)
             setAvailableSubjectsCache(prev => ({ ...prev, [key]: subjects }))
         } catch (e) {
             logger.error('Error fetching subjects', e)
@@ -67,13 +69,13 @@ export default function EditFacultyAssignmentsModal({
                 return next
             })
         }
-    }, [availableSubjectsCache, loadingSubjects, dept])
+    }, [availableSubjectsCache, loadingSubjects, dept, departmentId])
 
     const loadAssignments = useCallback(async () => {
         setLoading(true)
         setError(null)
         try {
-            const data = await FacultyService.getIndividualAssignments(facultyEmail)
+            const data = await FacultyService.getIndividualAssignments(facultyEmail, dept, departmentId)
 
             const mapped: EditableAssignment[] = data.map(a => ({
                 id: a.id,
@@ -206,7 +208,8 @@ export default function EditFacultyAssignmentsModal({
                     faculty_name: facultyName,
                     faculty_email: facultyEmail,
                     faculty_id: facultyId,
-                    dept: dept, // Ensure this matches current context/dept
+                    ...(departmentId ? { department_id: departmentId } : {}),
+                    dept: dept, // Ensure this matches current context/batch
                     year: item.year,
                     section: item.section,
                     subject_name: item.subject_name

@@ -166,8 +166,9 @@ function FacultyClassesContent() {
     const yearId = yearMap[classItem.year] || classItem.year
     const sectionId = sectionMap[classItem.section] || classItem.section
 
-    // Navigate to the specific year+section page with classes tab active
-    router.push(`/faculty/department/${classItem.dept}/year/${yearId}/section/${sectionId}?tab=classes`)
+    // Navigate to the specific year+section page using batch UUID
+    const targetDeptId = activeDepartment?.id || classItem.faculty_id || classItem.dept
+    router.push(`/faculty/department/${targetDeptId}/year/${yearId}/section/${sectionId}?tab=classes`)
   }
 
   // Handle refresh

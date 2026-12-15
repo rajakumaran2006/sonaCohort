@@ -29,12 +29,29 @@ function getCookie(name: string): string | null {
   return null
 }
 
+function getSavedFacultyDeptId(email: string | undefined, departments: FacultyDepartment[]): string | null {
+  if (!email || typeof window === 'undefined' || departments.length === 0) return null
+  const storageKey = `active_faculty_dept_id_${email.toLowerCase()}`
+  const candidates = [
+    sessionStorage.getItem(storageKey),
+    localStorage.getItem(storageKey),
+    getCookie('active_faculty_dept_id'),
+    localStorage.getItem('active_faculty_dept_id'),
+  ]
+  for (const id of candidates) {
+    if (id && departments.some(d => d.id === id)) {
+      return id
+    }
+  }
+  return null
+}
+
 export function FacultyDepartmentProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null)
 
-  // Fetch all departments managed by the faculty email
+  // Fetch all batches managed by the faculty email
   const { data: departments = [], isLoading, refetch } = useQuery({
     queryKey: ['faculty-all-departments', user?.email],
     queryFn: async () => {
@@ -49,30 +66,21 @@ export function FacultyDepartmentProvider({ children }: { children: React.ReactN
     refetch()
   }, [refetch])
 
-  // Restore saved active department from cookie, localStorage, sessionStorage or fallback to first department
+  // Sync saved active batch ID to storage & cookie when departments load
   useEffect(() => {
     if (!user?.email || departments.length === 0) return
 
     const storageKey = `active_faculty_dept_id_${user.email.toLowerCase()}`
-    
-    let savedId: string | null = null
-    if (typeof window !== 'undefined') {
-      savedId = getCookie('active_faculty_dept_id') ||
-        sessionStorage.getItem(storageKey) || 
-        localStorage.getItem(storageKey) ||
-        localStorage.getItem('active_faculty_dept_id')
-    }
+    const savedId = getSavedFacultyDeptId(user.email, departments)
+    const targetId = savedId || departments[0]?.id || null
 
-    if (savedId && departments.some(d => d.id === savedId)) {
-      setSelectedDeptId(savedId)
-    } else {
-      const firstDeptId = departments[0]?.id || null
-      setSelectedDeptId(firstDeptId)
-      if (typeof window !== 'undefined' && firstDeptId) {
-        sessionStorage.setItem(storageKey, firstDeptId)
-        localStorage.setItem(storageKey, firstDeptId)
-        localStorage.setItem('active_faculty_dept_id', firstDeptId)
-        document.cookie = `active_faculty_dept_id=${firstDeptId}; path=/; max-age=2592000; SameSite=Lax`
+    if (targetId) {
+      setSelectedDeptId(targetId)
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem(storageKey, targetId)
+        localStorage.setItem(storageKey, targetId)
+        localStorage.setItem('active_faculty_dept_id', targetId)
+        document.cookie = `active_faculty_dept_id=${targetId}; path=/; max-age=2592000; SameSite=Lax`
       }
     }
   }, [user?.email, departments])
@@ -90,30 +98,36 @@ export function FacultyDepartmentProvider({ children }: { children: React.ReactN
       localStorage.setItem('active_faculty_dept_id', deptId)
       document.cookie = `active_faculty_dept_id=${deptId}; path=/; max-age=2592000; SameSite=Lax`
 
-      // Call server endpoint to update cookie for SSR
       fetch('/api/set-department', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ departmentId: deptId })
-      }).catch(err => console.error('Failed to set department on server:', err))
+      }).catch(err => console.error('Failed to set batch on server:', err))
 
-      // Broadcast custom event for immediate UI notification
       window.dispatchEvent(new CustomEvent('faculty-department-changed', { detail: { department: target } }))
     }
 
-    // Immediately invalidate React Query caches to refetch all department data
-    queryClient.invalidateQueries({ queryKey: ['dashboardStats'] })
-    queryClient.invalidateQueries({ queryKey: ['all-classes'] })
-    queryClient.invalidateQueries({ queryKey: ['scheduled-class-counts'] })
-    queryClient.invalidateQueries({ queryKey: ['faculty-department'] })
-    queryClient.invalidateQueries({ queryKey: ['peer-tutors'] })
-    queryClient.invalidateQueries({ queryKey: ['students'] })
+    // Invalidate all batch-scoped React Query caches
+    queryClient.invalidateQueries({
+      predicate: (q) =>
+        q.queryKey[0] !== 'faculty-all-departments' &&
+        q.queryKey[0] !== 'superadmin-college-name' &&
+        q.queryKey[0] !== 'faculty-verification'
+    })
   }, [departments, user?.email, queryClient])
 
   const activeDepartment = useMemo(() => {
-    if (!selectedDeptId) return departments[0] || null
-    return departments.find(d => d.id === selectedDeptId) || departments[0] || null
-  }, [departments, selectedDeptId])
+    if (selectedDeptId) {
+      const found = departments.find(d => d.id === selectedDeptId)
+      if (found) return found
+    }
+    const savedId = getSavedFacultyDeptId(user?.email, departments)
+    if (savedId) {
+      const found = departments.find(d => d.id === savedId)
+      if (found) return found
+    }
+    return departments[0] || null
+  }, [departments, selectedDeptId, user?.email])
 
   const value = useMemo(() => ({
     activeDepartment,

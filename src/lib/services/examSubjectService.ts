@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
+import { isValidUUID } from '@/lib/utils/departmentFilter'
 
 export interface ExamSubject {
   id: string
@@ -212,16 +213,36 @@ export class ExamSubjectService {
     peertutorsId: string,
     _dept: string,
     _year: string,
-    _section: string
+    _section: string,
+    facultyId?: string
   ): Promise<boolean> {
     try {
       const supabase = createClient()
       
-      // Get unique class_ids scheduled for this peer tutor
-      const { data: scheduledClasses, error: scheduledError } = await supabase
+      // Verify the exam belongs to this batch if facultyId is provided
+      if (isValidUUID(facultyId)) {
+        const { data: examRow } = await supabase
+          .from('exams')
+          .select('department_id')
+          .eq('id', examId)
+          .maybeSingle()
+        if (examRow?.department_id && examRow.department_id !== facultyId) {
+          logger.warn('Refusing initializeSubjectsFromClasses across batch boundary', { examId, facultyId, examDeptId: examRow.department_id })
+          return false
+        }
+      }
+
+      // Get unique class_ids scheduled for this peer tutor (scoped by batch when available)
+      let scheduledQuery = supabase
         .from('scheduled_classes')
         .select('class_id')
         .eq('peer_tutor_id', peertutorsId)
+
+      if (isValidUUID(facultyId)) {
+        scheduledQuery = scheduledQuery.eq('faculty_id', facultyId)
+      }
+
+      const { data: scheduledClasses, error: scheduledError } = await scheduledQuery
 
       if (scheduledError) {
         logger.error('Error getting scheduled classes for peer tutor:', scheduledError)

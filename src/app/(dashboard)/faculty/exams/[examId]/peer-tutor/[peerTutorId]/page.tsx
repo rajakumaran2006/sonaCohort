@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { useRouter, useParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FacultyService } from '@/lib/services/facultyService'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { ExamService } from '@/lib/services/examService'
 import { peertutorservice } from '@/lib/services/peerTutorService'
 import { AssignmentService } from '@/lib/services/assignmentService'
@@ -59,16 +59,8 @@ function PeerTutorsExamDetailsContent() {
 
   const [isSidebarCollapsed] = useSidebarCollapsed()
 
-  // Fetch department data
-  const { data: department, isLoading: isDepartmentLoading } = useQuery({
-    queryKey: ['faculty-department', user?.email],
-    queryFn: async () => {
-      if (!user?.email) return null
-      return await FacultyService.verifyFacultyAccess(user.email)
-    },
-    enabled: !!user?.email,
-    staleTime: 10 * 60 * 1000,
-  })
+  // Active batch from context
+  const { activeDepartment: department, isLoading: isDepartmentLoading } = useFacultyDepartment()
 
   // Fetch exam details
   const { data: exam, isLoading: isExamLoading } = useQuery({
@@ -116,13 +108,14 @@ function PeerTutorsExamDetailsContent() {
         peertutors.id,
         peertutors.dept,
         peertutors.year,
-        peertutors.section
+        peertutors.section,
+        peertutors.faculty_id || department?.id
       ).then(() => {
         refetchSubjects()
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exam?.id, peertutors?.id, examId, refetchSubjects])
+  }, [exam?.id, peertutors?.id, examId, department?.id, refetchSubjects])
 
   // Fetch existing exam marks
   const { data: existingMarks, isLoading: isMarksLoading } = useQuery({

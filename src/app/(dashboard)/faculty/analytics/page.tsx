@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import FacultyProtectedRoute from '@/components/auth/FacultyProtectedRoute'
 import FacultySidebar from '@/components/layout/FacultySidebar'
@@ -36,22 +36,28 @@ function AnalyticsContent() {
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchExpanded, setIsSearchExpanded] = useState(false)
 
-  // Get active department from context
+  // Get active batch from context
   const { activeDepartment: department, isLoading: isDepartmentLoading } = useFacultyDepartment()
 
-  // Get analytics data
+  // Clear modal selection when batch switches
+  useEffect(() => {
+    setSelectedStudent(null)
+  }, [department?.id])
+
+  // Get analytics data strictly scoped by batch UUID
   const { data: analytics, isLoading: isAnalyticsLoading, refetch } = useQuery({
-    queryKey: ['pendingClassAnalytics', department?.name, threshold, excludeAdditionalClasses, continuousPendingOnly],
+    queryKey: ['pendingClassAnalytics', department?.id, department?.name, threshold, excludeAdditionalClasses, continuousPendingOnly],
     queryFn: async () => {
-      if (!department?.name) return null
+      if (!department?.name && !department?.id) return null
       return AnalyticsService.getPendingClassAnalytics(
-        department.name,
+        department?.name || '',
         threshold,
         excludeAdditionalClasses,
-        continuousPendingOnly
+        continuousPendingOnly,
+        department?.id
       )
     },
-    enabled: !!department?.name
+    enabled: !!(department?.name || department?.id)
   })
 
   const handleRefresh = async () => {

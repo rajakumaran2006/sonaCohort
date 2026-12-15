@@ -50,7 +50,7 @@ export default function SettingsPage() {
 function SettingsContent() {
   const { user } = useAuth()
   const router = useRouter()
-  const { departments: facultyDepts, refetchDepartments } = useFacultyDepartment()
+  const { activeDepartment, departments: facultyDepts, refetchDepartments } = useFacultyDepartment()
   const [deleteModalState, setDeleteModalState] = useState<{
     isOpen: boolean
     dept: { id: string; name: string; faculty_email?: string; faculty_name?: string } | null
@@ -161,9 +161,10 @@ function SettingsContent() {
     try {
       if (!user?.email) return
 
-      // Get faculty department
-      const facultyDept = await FacultyService.verifyFacultyAccess(user.email)
+      // Use active batch from context (falling back to verifyFacultyAccess with activeDepartment?.id)
+      const facultyDept = activeDepartment || await FacultyService.verifyFacultyAccess(user.email, undefined, undefined)
       const deptName = facultyDept?.name || 'Not Assigned'
+      const deptId = facultyDept?.id
 
       // Load settings
       if (facultyDept) {
@@ -173,16 +174,18 @@ function SettingsContent() {
         setEnablePendingReminders(facultyDept.enable_pending_reminders || false)
         setPendingThreshold(facultyDept.pending_class_threshold || 3)
         setExcludeAdditional(facultyDept.exclude_additional_classes || false)
-        if (facultyDept.morning_reminder_time) setMorningTime(facultyDept.morning_reminder_time)
-        if (facultyDept.morning_reminder_message) setMorningMessage(facultyDept.morning_reminder_message)
-        if (facultyDept.pending_warning_message) setPendingMessage(facultyDept.pending_warning_message)
+        setMorningTime(facultyDept.morning_reminder_time || '09:00')
+        setMorningMessage(facultyDept.morning_reminder_message || '')
+        setPendingMessage(facultyDept.pending_warning_message || '')
         setEmailLastSent(facultyDept.last_daily_reminder_date || null)
         setAcademicYear(facultyDept.academic_year || '')
         setSemesterType((facultyDept.semester_type as 'odd' | 'even') || '')
       }
 
-      // Get all peer tutors for this department
-      const peerTutor = await peertutorservice.getpeerTutorByDepartment(deptName)
+      // Get all peer tutors strictly for this batch
+      const peerTutor = deptId
+        ? await peertutorservice.getpeerTutorByDepartment(deptName, deptId)
+        : []
 
       // Get all students assigned to these peer tutors
       let totalStudents = 0
@@ -201,7 +204,7 @@ function SettingsContent() {
     } finally {
       setLoading(false)
     }
-  }, [user?.email])
+  }, [user?.email, activeDepartment])
 
   useEffect(() => {
     if (user) {
@@ -237,7 +240,11 @@ function SettingsContent() {
         logger.info('[Auto-PaperPlaneTilt] Time matched! Triggering email automation...')
         
         try {
-          const res = await fetch('/api/settings/test-email-automation', { method: 'POST' })
+          const res = await fetch('/api/settings/test-email-automation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ departmentId: activeDepartment?.id || facultyId })
+          })
           const data = await res.json()
           if (data.success) {
             if (data.sentCount > 0) {
@@ -276,8 +283,9 @@ function SettingsContent() {
       setAvailableRecipients([])
 
       try {
+        const activeBatchId = activeDepartment?.id || facultyId || undefined
         if (recipientType === 'peer_tutor') {
-          const tutors = await peertutorservice.getpeerTutorByDepartment(stats.department)
+          const tutors = await peertutorservice.getpeerTutorByDepartment(stats.department, activeBatchId)
           setAvailableRecipients(tutors.map(t => ({
             id: t.id,
             name: t.name,
@@ -286,7 +294,7 @@ function SettingsContent() {
             year: t.year
           })))
         } else if (recipientType === 'student') {
-          const tutors = await peertutorservice.getpeerTutorByDepartment(stats.department)
+          const tutors = await peertutorservice.getpeerTutorByDepartment(stats.department, activeBatchId)
           const allStudents: Recipient[] = []
           for (const tutor of tutors) {
             const students = await StudentService.getStudentsBypeertutors(tutor.id)
@@ -418,25 +426,26 @@ function SettingsContent() {
       
       if (selectedReports.length > 0) {
         setGeneratingReports(true)
-        const dept = stats.department || 'Unknown Dept'
+        const dept = stats.department || 'Unknown Batch'
+        const activeBatchId = activeDepartment?.id || facultyId || undefined
 
         if (selectedReports.includes('students')) {
-           const students = await StudentService.getStudentsByDepartment(dept)
+           const students = await StudentService.getStudentsByDepartment(dept, activeBatchId)
            const file = await ReportService.generateStudentReport(students, dept)
            finalAttachments.push(file)
         }
         if (selectedReports.includes('tutors')) {
-           const tutors = await peertutorservice.getpeerTutorByDepartment(dept)
+           const tutors = await peertutorservice.getpeerTutorByDepartment(dept, activeBatchId)
            const file = await ReportService.generatePeerTutorReport(tutors, dept)
            finalAttachments.push(file)
         }
         if (selectedReports.includes('mapping')) {
-           const mappingData = await ReportService.fetchMappingData(dept)
+           const mappingData = await ReportService.fetchMappingData(dept, activeBatchId)
            const file = await ReportService.generateMappingReport(mappingData, dept)
            finalAttachments.push(file)
         }
         if (selectedReports.includes('classes')) {
-           const classes = await ScheduledClassService.getScheduledClassesByDepartment(dept)
+           const classes = await ScheduledClassService.getScheduledClassesByDepartment(dept, activeBatchId)
            const file = await ReportService.generateClassReport(classes, dept)
            finalAttachments.push(file)
         }
@@ -502,8 +511,8 @@ function SettingsContent() {
     const newValue = !enableDailyReminders
     setEnableDailyReminders(newValue) // Optimistic update
 
-    // Use stored facultyId or fetch it if missing
-    let id = facultyId
+    // Use active batch ID
+    let id = activeDepartment?.id || facultyId
     if (!id && user?.email) {
       try {
         const dept = await FacultyService.verifyFacultyAccess(user.email)
@@ -534,11 +543,10 @@ function SettingsContent() {
 
     setUpdatingSettings(true)
     try {
-      // Get faculty ID (we need to get it again or store it - retrieving from service for now or assuming we can get from dept)
-      // Since we don't have the ID readily available in stats, let's re-verify or better yet, verifyFacultyAccess returns the object with ID.
-      // We should probably store the full department object in state, but to minimize changes, let's fetch ID via service or rely on verifyFacultyAccess being cached/fast
-
-      const facultyDept = await FacultyService.verifyFacultyAccess(user?.email || '')
+      const targetId = activeDepartment?.id || facultyId
+      const facultyDept = targetId
+        ? activeDepartment || await FacultyService.getFacultyDepartment(targetId)
+        : await FacultyService.verifyFacultyAccess(user?.email || '')
       if (facultyDept) {
         const newValue = !isClassLinkMandatory
         const success = await FacultyService.updateFacultySettings(facultyDept.id, {
@@ -655,7 +663,7 @@ function SettingsContent() {
                 <div className="flex flex-col sm:flex-row items-center md:items-start gap-4 mt-6">
                   <div className="flex items-center gap-3 px-4 py-2 bg-black rounded-xl shadow-sm border border-gray-800">
                     <div>
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Department</p>
+                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Batch</p>
                       <p className="text-sm font-bold text-white">{stats.department}</p>
                     </div>
                   </div>
@@ -711,16 +719,16 @@ function SettingsContent() {
             </div>
           </div>
 
-          {/* Allocated Departments Section */}
+          {/* Allocated Batches Section */}
           <div className="bg-white rounded-[32px] p-8 border border-gray-100 shadow-sm mb-8">
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h3 className="text-lg font-black text-gray-900 uppercase tracking-tight flex items-center gap-2">
                   <Buildings className="w-5 h-5 text-gray-700" />
-                  Allocated Department Incharge Management
+                  Allocated Batch Incharge Management
                 </h3>
                 <p className="text-xs font-medium text-gray-400 mt-1">
-                  Manage departments allocated to your incharge profile. Deleting an allocated department requires OTP verification sent to your Sonatech ID and removes all department records and student/tutor access for that department.
+                  Manage batches allocated to your incharge profile. Deleting an allocated batch requires OTP verification sent to your Sonatech ID and removes all batch records and student/tutor access for that batch.
                 </p>
               </div>
             </div>
@@ -745,10 +753,10 @@ function SettingsContent() {
                     <button
                       onClick={() => setDeleteModalState({ isOpen: true, dept })}
                       className="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-xs flex items-center gap-2 transition-all shadow-sm"
-                      title="Delete Department with OTP"
+                      title="Delete Batch with OTP"
                     >
                       <Trash className="w-4 h-4" />
-                      Delete Dept
+                      Delete Batch
                     </button>
                   </div>
                 ))
@@ -759,7 +767,7 @@ function SettingsContent() {
                       <Buildings className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-gray-900 text-base">{stats.department || 'Allocated Department'}</h4>
+                      <h4 className="font-bold text-gray-900 text-base">{stats.department || 'Allocated Batch'}</h4>
                       <p className="text-xs text-gray-500 font-medium">Incharge: {user?.email}</p>
                     </div>
                   </div>
@@ -768,13 +776,13 @@ function SettingsContent() {
                     <button
                       onClick={() => setDeleteModalState({
                         isOpen: true,
-                        dept: { id: facultyId, name: stats.department || 'Department', faculty_email: user?.email || undefined }
+                        dept: { id: facultyId, name: stats.department || 'Batch', faculty_email: user?.email || undefined }
                       })}
                       className="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-xs flex items-center gap-2 transition-all shadow-sm"
-                      title="Delete Department with OTP"
+                      title="Delete Batch with OTP"
                     >
                       <Trash className="w-4 h-4" />
-                      Delete Dept
+                      Delete Batch
                     </button>
                   )}
                 </div>
@@ -1071,7 +1079,10 @@ function SettingsContent() {
                             onClick={async () => {
                               setUpdatingSettings(true)
                               try {
-                                const facultyDept = await FacultyService.verifyFacultyAccess(user?.email || '')
+                                const targetId = activeDepartment?.id || facultyId
+                                const facultyDept = targetId
+                                  ? activeDepartment || await FacultyService.getFacultyDepartment(targetId)
+                                  : await FacultyService.verifyFacultyAccess(user?.email || '')
                                 if (facultyDept) {
                                   await FacultyService.updateFacultySettings(facultyDept.id, {
                                     enable_daily_reminders: enableDailyReminders,

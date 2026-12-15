@@ -7,12 +7,14 @@ import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { UploadSimple, DownloadSimple } from '@phosphor-icons/react'
 import AssignmentImportModal from '@/components/forms/import-export/AssignmentImportModal'
 import PeerTutorsMappingExport from '@/components/forms/import-export/PeerTutorMappingExport'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { logger } from '@/lib/logger'
 
 interface AssignTabProps {
   dept: string
   year: string
   section: string
+  facultyId?: string
 }
 
 // Helper function to get initials from name
@@ -35,7 +37,9 @@ const getAvatarColor = (name: string): string => {
   return colors[index]
 }
 
-export default function AssignTab({ dept, year, section }: AssignTabProps) {
+export default function AssignTab({ dept, year, section, facultyId }: AssignTabProps) {
+  const { activeDepartment } = useFacultyDepartment()
+  const effectiveFacultyId = facultyId || activeDepartment?.id
   const [stats, setStats] = useState<AssignmentStats>({
     totalStudents: 0,
     totalpeerTutor: 0,
@@ -55,10 +59,10 @@ export default function AssignTab({ dept, year, section }: AssignTabProps) {
     setLoading(true)
     try {
       const [statsData, assignmentsData, studentsData, tutorsData] = await Promise.all([
-        AssignmentService.getAssignmentStats(dept, year, section),
-        AssignmentService.getAssignments(dept, year, section),
-        StudentService.getStudentsBySection(dept, year, section),
-        peertutorservice.getpeerTutorBySection(dept, year, section)
+        AssignmentService.getAssignmentStats(dept, year, section, effectiveFacultyId),
+        AssignmentService.getAssignments(dept, year, section, effectiveFacultyId),
+        StudentService.getStudentsBySection(dept, year, section, effectiveFacultyId),
+        peertutorservice.getpeerTutorBySection(dept, year, section, effectiveFacultyId)
       ])
 
       setStats(statsData)
@@ -70,7 +74,7 @@ export default function AssignTab({ dept, year, section }: AssignTabProps) {
     } finally {
       setLoading(false)
     }
-  }, [dept, year, section])
+  }, [dept, year, section, effectiveFacultyId])
 
   useEffect(() => {
     loadData()
@@ -79,7 +83,7 @@ export default function AssignTab({ dept, year, section }: AssignTabProps) {
   const handleAutoAssign = async () => {
     setAutoAssigning(true)
     try {
-      const success = await AssignmentService.autoAssignStudents(dept, year, section)
+      const success = await AssignmentService.autoAssignStudents(dept, year, section, effectiveFacultyId)
       if (success) {
         await loadData() // Reload data
       }
@@ -242,6 +246,7 @@ export default function AssignTab({ dept, year, section }: AssignTabProps) {
           dept={dept}
           year={year}
           section={section}
+          facultyId={effectiveFacultyId}
           onClose={() => setShowImportModal(false)}
           onSuccess={() => {
             setShowImportModal(false)
@@ -255,6 +260,7 @@ export default function AssignTab({ dept, year, section }: AssignTabProps) {
           dept={dept}
           year={year}
           section={section}
+          facultyId={effectiveFacultyId}
           onClose={() => setShowExportModal(false)}
         />
       )}

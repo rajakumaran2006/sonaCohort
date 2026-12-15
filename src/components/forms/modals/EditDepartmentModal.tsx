@@ -5,6 +5,7 @@ import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
 import { DepartmentService } from '@/lib/services/departmentService'
 import { MicrosoftUser, Department } from '@/lib/types'
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, Input, Button } from '@/components/ui'
+import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { UserCheck, MagnifyingGlass } from '@phosphor-icons/react'
 
@@ -78,17 +79,21 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
         {
           name: departmentName.trim(),
           faculty_name: facultyName.trim(),
-          faculty_email: facultyEmail.trim(),
+          faculty_email: facultyEmail.trim().toLowerCase(),
         },
         department.name
       )
 
       if (updatedDepartment) {
+        toast.success('Batch updated successfully')
         onSuccess()
         onClose()
+      } else {
+        toast.error('Failed to update batch. Please check if the batch name already exists.')
       }
     } catch (error) {
-      logger.error('Error updating department:', error)
+      logger.error('Error updating batch:', error)
+      toast.error('Error updating batch. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -97,25 +102,25 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="md">
       <ModalHeader onClose={onClose}>
-        <ModalTitle>Edit Department & Faculty Incharge</ModalTitle>
+        <ModalTitle>Edit Batch & Faculty Incharge</ModalTitle>
       </ModalHeader>
 
       <ModalBody>
         <form onSubmit={handleSubmit} className="space-y-5">
           <Input
-            label="Department Name"
+            label="Batch Name"
             type="text"
             value={departmentName}
             onChange={(e) => setDepartmentName(e.target.value)}
-            placeholder="Enter department name"
+            placeholder="Enter batch name"
             required
             className="rounded-xl border-gray-200 focus:border-[#0f291e] focus:ring-[#0f291e]/20"
           />
 
-          {/* Quick MagnifyingGlass Faculty from Directory */}
+          {/* Quick Search Faculty from Directory */}
           <div>
             <label className="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wide text-[11px]">
-              MagnifyingGlass Directory (Optional)
+              Search Directory (Optional)
             </label>
             <div className="relative">
               <MagnifyingGlass className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
@@ -124,7 +129,7 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
                 value={facultySearch}
                 onChange={(e) => setFacultySearch(e.target.value)}
                 className="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-4 focus:ring-[#0f291e]/10 focus:border-[#0f291e] transition-all"
-                placeholder="MagnifyingGlass by name or email to auto-fill"
+                placeholder="Search by name or email to auto-fill"
               />
               {isSearching && (
                 <div className="absolute right-3.5 top-3">
@@ -133,7 +138,7 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
               )}
             </div>
 
-            {/* MagnifyingGlass Results */}
+            {/* Search Results */}
             {searchResults.length > 0 && (
               <div className="mt-2 border border-gray-100 rounded-xl max-h-48 overflow-y-auto bg-white shadow-lg custom-scrollbar">
                 {searchResults.map((user) => (

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { isMissingSchemaError } from "@/lib/utils/departmentFilter";
 
 export interface LeaderboardEntry {
   id: string;
@@ -15,6 +16,7 @@ export interface LeaderboardEntry {
 interface ExamConfigItem {
   exam_id: string;
   weight: number;
+  included?: boolean;
 }
 
 export async function calculateLeaderboard(
@@ -31,12 +33,25 @@ export async function calculateLeaderboard(
 
   if (!deptData) return [];
 
-  // Get scoring config
-  const { data: scoringConfig } = await supabase
+  // Get scoring config strictly by department_id (fallback to department name if unmigrated)
+  let scoringConfig = null;
+  const { data: byIdConfig, error: byIdErr } = await supabase
     .from("leaderboard_scoring_config")
     .select("*")
-    .eq("department", deptData.name)
-    .single();
+    .eq("department_id", departmentId)
+    .maybeSingle();
+
+  if (!byIdErr && byIdConfig) {
+    scoringConfig = byIdConfig;
+  } else if (!byIdErr || isMissingSchemaError(byIdErr)) {
+    const { data: byNameConfig } = await supabase
+      .from("leaderboard_scoring_config")
+      .select("*")
+      .eq("department", deptData.name)
+      .limit(1)
+      .maybeSingle();
+    scoringConfig = byNameConfig;
+  }
 
   const scheduledWeight = scoringConfig?.scheduled_classes_weight ?? 100;
   const additionalWeight = scoringConfig?.additional_classes_weight ?? 0;
@@ -99,9 +114,10 @@ export async function calculateLeaderboard(
 
   // --- EXAM SCORE: from exam_peer_tutor_summary ---
   const examScores: Record<string, number> = {};
-  if (examConfig.length > 0 && examWeight > 0) {
-    const examIds = examConfig.map((e) => e.exam_id);
-    const totalExamConfigWeight = examConfig.reduce((s, e) => s + e.weight, 0);
+  const includedExams = examConfig.filter((e) => e.included !== false);
+  if (includedExams.length > 0 && examWeight > 0) {
+    const examIds = includedExams.map((e) => e.exam_id);
+    const totalExamConfigWeight = includedExams.reduce((s, e) => s + e.weight, 0);
 
     const { data: examSummaries } = await supabase
       .from("exam_peer_tutor_summary")
@@ -111,11 +127,12 @@ export async function calculateLeaderboard(
 
     if (examSummaries && totalExamConfigWeight > 0) {
       const wMap: Record<string, number> = {};
-      for (const ec of examConfig) wMap[ec.exam_id] = ec.weight;
+      for (const ec of includedExams) wMap[ec.exam_id] = ec.weight;
 
       for (const s of examSummaries) {
         const w = wMap[s.exam_id] || 0;
-        const score = (Number(s.ascend_score) * w) / totalExamConfigWeight;
+        const normalizedAscend = (Number(s.ascend_score) / 10) * 100;
+        const score = (normalizedAscend * w) / totalExamConfigWeight;
         examScores[s.peer_tutor_id] = (examScores[s.peer_tutor_id] || 0) + score;
       }
     }

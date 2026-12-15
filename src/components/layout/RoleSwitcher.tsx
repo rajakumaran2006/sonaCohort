@@ -20,7 +20,7 @@ export const ROLE_CONFIG: Record<UserRole, {
   admin: {
     label: 'Administrator',
     shortLabel: 'Admin',
-    description: 'System & department management',
+    description: 'System & batch management',
     path: '/admin/dashboard',
     icon: ShieldCheck,
     badgeBg: 'bg-[#bef264]/10 border-[#bef264]/30',
@@ -29,7 +29,7 @@ export const ROLE_CONFIG: Record<UserRole, {
   faculty: {
     label: 'Faculty Incharge',
     shortLabel: 'Faculty',
-    description: 'Department & class management',
+    description: 'Batch & class management',
     path: '/faculty/dashboard',
     icon: Buildings,
     badgeBg: 'bg-emerald-400/10 border-emerald-400/30',

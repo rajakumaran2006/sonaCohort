@@ -7,6 +7,7 @@ import { useRouter, useParams } from 'next/navigation'
 import { ReportService, ClassAttendanceReport } from '@/lib/services/reportService'
 import { ScheduledClassWithDetails } from '@/lib/services/scheduledClassService'
 import SubjectReportSkeleton from '@/components/skeletons/SubjectReportSkeleton'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { logger } from '@/lib/logger'
 
 export default function SubjectReportsPage() {
@@ -81,13 +82,14 @@ function SubjectReportsContent() {
 
   const tutorId = params.tutorId as string
   const subjectId = params.subjectId as string
+  const { activeDepartment } = useFacultyDepartment()
 
   useEffect(() => {
     if (tutorId && subjectId) {
       loadSubjectData()
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tutorId, subjectId])
+  }, [tutorId, subjectId, activeDepartment?.id])
 
   const loadSubjectData = async () => {
     setLoading(true)
@@ -123,8 +125,13 @@ function SubjectReportsContent() {
 
       setSubjectName(classData.subject_name)
 
-      // Get scheduled classes for this subject
-      const classes = await ReportService.getSubjectScheduledClasses(tutorId, classData.subject_name)
+      // Get scheduled classes strictly scoped to batch
+      const classes = await ReportService.getSubjectScheduledClasses(
+        tutorId,
+        classData.subject_name,
+        activeDepartment?.name || peertutors.dept,
+        peertutors.faculty_id || activeDepartment?.id
+      )
       setScheduledClasses(classes)
     } catch (error) {
       logger.error('Error loading subject data:', error)

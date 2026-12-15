@@ -53,8 +53,6 @@ export function useCachedData<T>({
     initialData: hasCachedData ? cachedData : undefined,
     // Always fetch on mount if enabled, even if we have initial data
     refetchOnMount: enabled ? 'always' : false,
-    // Keep showing cached data while fetching in background
-    placeholderData: (previousData) => previousData,
   })
 
   // Call success callback when data changes

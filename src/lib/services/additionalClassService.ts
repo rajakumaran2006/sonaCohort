@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
 import { AttendanceRecord } from './attendanceService'
-import { buildDepartmentFilter } from '@/lib/utils/departmentFilter'
+import { buildDepartmentFilter, isMissingSchemaError, isValidUUID } from '@/lib/utils/departmentFilter'
 
 export interface AdditionalClass {
   id: string
@@ -41,10 +41,10 @@ export class AdditionalClassService {
     try {
       const supabase = createClient()
       
-      // Get peer tutor info
+      // Get peer tutor info including batch UUID (faculty_id)
       const { data: peertutors, error: tutorError } = await supabase
         .from('peer_tutors')
-        .select('dept, year, section')
+        .select('faculty_id, dept, year, section')
         .eq('id', peertutorsId)
         .single()
 
@@ -53,13 +53,21 @@ export class AdditionalClassService {
         return []
       }
 
-      // Get all subjects for this peer tutor's dept/year/section
-      const { data: classes, error: classesError } = await supabase
+      // Get all subjects strictly for this peer tutor's batch, year, and section
+      let classesQuery = supabase
         .from('classes')
         .select('subject_name')
-        .eq('dept', peertutors.dept)
         .eq('year', peertutors.year)
         .eq('section', peertutors.section)
+
+      const filter = buildDepartmentFilter(peertutors.dept, peertutors.faculty_id)
+      if (filter) {
+        classesQuery = classesQuery.or(filter)
+      } else {
+        classesQuery = classesQuery.eq('dept', peertutors.dept)
+      }
+
+      const { data: classes, error: classesError } = await classesQuery
 
       if (classesError) {
         logger.error('Error getting classes:', classesError)
@@ -91,20 +99,47 @@ export class AdditionalClassService {
     try {
       const supabase = createClient()
       
-      // First, create the additional class record
-      const { data: additionalClass, error: classError } = await supabase
+      // Resolve tutor metadata for batch isolation
+      const { data: tutorMeta } = await supabase
+        .from('peer_tutors')
+        .select('faculty_id, dept, year, section')
+        .eq('id', peertutorsId)
+        .maybeSingle()
+
+      const basePayload = {
+        peer_tutor_id: peertutorsId,
+        subject_name: subjectName,
+        topic: topic,
+        class_date: classDate,
+        start_time: startTime,
+        end_time: endTime,
+        link: link
+      }
+
+      const extendedPayload = tutorMeta ? {
+        ...basePayload,
+        year: tutorMeta.year,
+        section: tutorMeta.section,
+        ...(tutorMeta.faculty_id ? { faculty_id: tutorMeta.faculty_id } : {}),
+        ...(tutorMeta.dept ? { dept: tutorMeta.dept } : {}),
+      } : basePayload
+
+      // First, create the additional class record (gracefully fall back if migration columns aren't added yet)
+      let { data: additionalClass, error: classError } = await supabase
         .from('additional_classes')
-        .insert([{
-          peer_tutor_id: peertutorsId,
-          subject_name: subjectName,
-          topic: topic,
-          class_date: classDate,
-          start_time: startTime,
-          end_time: endTime,
-          link: link
-        }])
+        .insert([extendedPayload])
         .select()
         .single()
+
+      if (classError && isMissingSchemaError(classError)) {
+        const retry = await supabase
+          .from('additional_classes')
+          .insert([basePayload])
+          .select()
+          .single()
+        additionalClass = retry.data
+        classError = retry.error
+      }
 
       if (classError) {
         logger.error('Error creating additional class:', classError)
@@ -152,23 +187,56 @@ export class AdditionalClassService {
   static async getAdditionalClassesBypeertutors(peertutorsId: string, deptName?: string, facultyId?: string): Promise<AdditionalClassWithAttendance[]> {
     try {
       const supabase = createClient()
-      
-      // Get additional classes
-      let query = supabase
-        .from('additional_classes')
-        .select(`
-          *,
-          peer_tutors!inner(dept, faculty_id)
-        `)
-        .eq('peer_tutor_id', peertutorsId)
 
-      const filter = buildDepartmentFilter(deptName, facultyId)
-      if (filter) {
-        query = query.or(filter, { referencedTable: 'peer_tutors' })
+      let resolvedFacultyId = isValidUUID(facultyId) ? facultyId.trim() : undefined
+      if (!resolvedFacultyId) {
+        const { data: tutorRow } = await supabase
+          .from('peer_tutors')
+          .select('faculty_id')
+          .eq('id', peertutorsId)
+          .maybeSingle()
+        if (isValidUUID(tutorRow?.faculty_id)) {
+          resolvedFacultyId = tutorRow.faculty_id
+        }
       }
 
-      const { data: additionalClasses, error: classesError } = await query
-        .order('class_date', { ascending: false })
+      let additionalClasses: AdditionalClass[] | null = null
+      let classesError: { code?: string; message?: string } | null = null
+
+      if (resolvedFacultyId) {
+        // Strictly filter additional_classes by its own batch UUID (faculty_id)
+        const res = await supabase
+          .from('additional_classes')
+          .select('*')
+          .eq('peer_tutor_id', peertutorsId)
+          .eq('faculty_id', resolvedFacultyId)
+          .order('class_date', { ascending: false })
+
+        if (!res.error) {
+          additionalClasses = res.data as AdditionalClass[]
+        } else if (!isMissingSchemaError(res.error)) {
+          classesError = res.error
+        }
+      }
+
+      if (additionalClasses === null && !classesError) {
+        let query = supabase
+          .from('additional_classes')
+          .select(`
+            *,
+            peer_tutors!inner(dept, faculty_id)
+          `)
+          .eq('peer_tutor_id', peertutorsId)
+
+        const filter = buildDepartmentFilter(deptName, resolvedFacultyId)
+        if (filter) {
+          query = query.or(filter, { referencedTable: 'peer_tutors' })
+        }
+
+        const fallbackRes = await query.order('class_date', { ascending: false })
+        additionalClasses = (fallbackRes.data as AdditionalClass[]) || []
+        classesError = fallbackRes.error
+      }
 
       if (classesError) {
         logger.error('Error getting additional classes:', classesError)

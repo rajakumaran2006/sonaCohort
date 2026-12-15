@@ -47,13 +47,13 @@ export default function PeerSidebar({ isOpen, onClose }: PeerSidebarProps) {
 
   // Check if peer tutor has access to exams (check once and cache)
   const { data: hasExamAccess } = useQuery({
-    queryKey: ['peer-exam-access', peertutors?.year],
+    queryKey: ['peer-exam-access', peertutors?.id, peertutors?.faculty_id, peertutors?.year],
     queryFn: async () => {
-      if (!peertutors?.year) return false
-      const exams = await ExamService.getExamsByYear(peertutors.year)
+      if (!peertutors?.year || !peertutors?.faculty_id) return false
+      const exams = await ExamService.getExamsByYear(peertutors.year, peertutors.faculty_id)
       return exams.length > 0
     },
-    enabled: !!peertutors?.year,
+    enabled: !!(peertutors?.year && peertutors?.faculty_id),
     staleTime: 10 * 60 * 1000, // 10 minutes - cache for a long time
     refetchOnWindowFocus: false,
     refetchOnMount: false, // Don't refetch on mount if data exists

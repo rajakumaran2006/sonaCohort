@@ -74,16 +74,26 @@ function PeerDashboardContent() {
   // --- DATA FETCHING WITH HOOKS ---
   const { activePeerTutor: peertutorsInfo, isLoading: isTutorLoading } = usePeerDepartment()
   
-  const { data: assignedStudents = [], isLoading: isStudentsLoading } = useAssignedStudents(peertutorsInfo?.id)
+  const { data: assignedStudents = [], isLoading: isStudentsLoading } = useAssignedStudents(
+    peertutorsInfo?.id,
+    peertutorsInfo?.faculty_id
+  )
   
-  const { data: renumerations = [], isLoading: isRenumerationsLoading } = useRenumerations(peertutorsInfo?.id)
+  const { data: renumerations = [], isLoading: isRenumerationsLoading } = useRenumerations(
+    peertutorsInfo?.id,
+    peertutorsInfo?.faculty_id
+  )
   
   // Only fetch class stats if we have students (to match original logic, though strictly not necessary)
-  const { data: classStats, isLoading: isClassStatsLoading } = useClassStats(peertutorsInfo?.id)
+  const { data: classStats, isLoading: isClassStatsLoading } = useClassStats(
+    peertutorsInfo?.id,
+    peertutorsInfo?.dept,
+    peertutorsInfo?.faculty_id
+  )
   const classesTaken = classStats?.completedClasses ?? 0
   const totalClassesAllocated = classStats?.totalClasses ?? 0
   
-  const { data: studentsWithAttendance = [] } = useAssignedStudentsPerformance(assignedStudents, peertutorsInfo as { id: string, dept: string } | null)
+  const { data: studentsWithAttendance = [] } = useAssignedStudentsPerformance(assignedStudents, peertutorsInfo as { id: string, dept: string, faculty_id?: string } | null)
 
   const { data: alertData } = usePendingClassAlert(peertutorsInfo)
   const showPendingAlert = alertData?.showPendingAlert ?? false
@@ -102,7 +112,7 @@ function PeerDashboardContent() {
     staleTime: 10 * 60 * 1000,
   })
 
-  // Match the department info locally for better reliability
+  // Match the batch info strictly by faculty_id (fallback exact name only if faculty_id missing)
   const deptInfo = useMemo(() => {
     if (!peertutorsInfo || !allDepts?.length) return null
     
@@ -113,47 +123,54 @@ function PeerDashboardContent() {
     
     if (peertutorsInfo.dept) {
       const normalizedTutorDept = peertutorsInfo.dept.trim().toLowerCase()
-      const match = allDepts.find(d => 
-        d.name.trim().toLowerCase() === normalizedTutorDept ||
-        normalizedTutorDept.includes(d.name.trim().toLowerCase()) ||
-        d.name.trim().toLowerCase().includes(normalizedTutorDept)
-      )
+      const match = allDepts.find(d => d.name.trim().toLowerCase() === normalizedTutorDept)
       if (match) return match
     }
     
+    return null
   }, [peertutorsInfo, allDepts])
 
   const checkTodayClass = useCallback(async () => {
-    if (!peertutorsInfo?.id || !peertutorsInfo?.dept || !peertutorsInfo?.year || !peertutorsInfo?.section) return
+    if (!peertutorsInfo?.id || !peertutorsInfo?.dept || !peertutorsInfo?.year || !peertutorsInfo?.section) {
+      setTodayClasses([])
+      return
+    }
     
     const todayStr = new Date().toISOString().split('T')[0]
     
-    // Fetch scheduled classes
+    // Fetch scheduled classes strictly scoped to batch & tutor
     const schedules = await ScheduledClassService.getScheduledClassesByDate(
       peertutorsInfo.dept,
       peertutorsInfo.year,
       peertutorsInfo.section,
-      peertutorsInfo.id
+      peertutorsInfo.id,
+      peertutorsInfo.faculty_id
     )
     const matchingSchedules = schedules.filter(s => s.scheduled_date === todayStr && s.completion_status !== 'completed')
     const mappedSchedules = matchingSchedules.map(today => ({
       ...today.class,
       id: today.class_id,
       scheduled_class_id: today.id,
-      faculty_id: today.faculty_id,
+      peer_tutor_id: peertutorsInfo.id,
+      faculty_id: today.faculty_id || peertutorsInfo.faculty_id,
       class_date: today.scheduled_date,
       isEditable: true,
       type: 'scheduled' as const
     }))
 
-    // Fetch additional classes
-    const additionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(peertutorsInfo.id)
+    // Fetch additional classes strictly scoped to batch & tutor
+    const additionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(
+      peertutorsInfo.id,
+      peertutorsInfo.dept,
+      peertutorsInfo.faculty_id
+    )
     const matchingAdditional = additionalClasses.filter(c => c.class_date === todayStr)
     const mappedAdditional = matchingAdditional.map(c => ({
       ...c,
       dept: peertutorsInfo.dept,
       year: peertutorsInfo.year,
       section: peertutorsInfo.section,
+      peer_tutor_id: peertutorsInfo.id,
       faculty_id: peertutorsInfo?.faculty_id || '',
       subject_name: c.subject_name,
       class_date: c.class_date,
@@ -223,13 +240,15 @@ function PeerDashboardContent() {
     setIsRefreshing(true)
     try {
         await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ['peertutors'] }),
+            queryClient.invalidateQueries({ queryKey: ['peer-tutor-allocations'] }),
             queryClient.invalidateQueries({ queryKey: ['assignedStudents'] }),
             queryClient.invalidateQueries({ queryKey: ['renumerations'] }),
             queryClient.invalidateQueries({ queryKey: ['classStats'] }),
             queryClient.invalidateQueries({ queryKey: ['assignedStudentsPerformance'] }),
-            queryClient.invalidateQueries({ queryKey: [ 'activeFeedbackForms' ] }),
-            queryClient.invalidateQueries({ queryKey: [ 'pendingClassAlert' ] }),
+            queryClient.invalidateQueries({ queryKey: ['activeFeedbackForms'] }),
+            queryClient.invalidateQueries({ queryKey: ['pendingClassAlert'] }),
+            queryClient.invalidateQueries({ queryKey: ['peerLeaderboard'] }),
+            queryClient.invalidateQueries({ queryKey: ['peerSubjects'] }),
             checkTodayClass()
         ])
     } finally {

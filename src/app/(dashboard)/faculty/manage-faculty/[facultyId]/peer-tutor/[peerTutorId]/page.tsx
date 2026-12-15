@@ -10,6 +10,7 @@ import { AdditionalClassService } from '@/lib/services/additionalClassService'
 import PageHeader from '@/components/layout/PageHeader'
 import FacultySidebar from '@/components/layout/FacultySidebar'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { cn } from '@/lib/utils'
 
 interface CombinedClass {
@@ -33,6 +34,8 @@ export default function PeerTutorClassesPage() {
   const dept = searchParams.get('dept') || ''
   const year = searchParams.get('year') || ''
   const section = searchParams.get('section') || ''
+  const facultyIdParam = searchParams.get('facultyId') || ''
+  const { activeDepartment } = useFacultyDepartment()
 
   const [loading, setLoading] = useState(true)
   const [peerTutor, setPeerTutor] = useState<peertutors | null>(null)
@@ -52,8 +55,10 @@ export default function PeerTutorClassesPage() {
         setPeerTutor(tutorData)
       }
 
-      // Fetch Scheduled Classes
-      const scheduledClasses = await ScheduledClassService.getScheduledClassesByDate(dept, year, section, peerTutorId)
+      const resolvedFacultyId = facultyIdParam || tutorData?.faculty_id || activeDepartment?.id
+
+      // Fetch Scheduled Classes strictly scoped to batch
+      const scheduledClasses = await ScheduledClassService.getScheduledClassesByDate(dept, year, section, peerTutorId, resolvedFacultyId)
       
       // Filter scheduled classes for the specific subject
       const subjectScheduledClasses = scheduledClasses.filter((cls) => {
@@ -61,8 +66,8 @@ export default function PeerTutorClassesPage() {
         return classData?.subject_name === subjectName
       })
 
-      // Fetch Additional Classes
-      const allAdditionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(peerTutorId)
+      // Fetch Additional Classes strictly scoped to batch
+      const allAdditionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(peerTutorId, dept || tutorData?.dept, resolvedFacultyId)
       
       // Filter additional classes for the specific subject
       const subjectAdditionalClasses = allAdditionalClasses.filter((cls) => cls.subject_name === subjectName)

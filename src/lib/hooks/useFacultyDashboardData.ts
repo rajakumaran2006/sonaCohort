@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { FacultyService } from '@/lib/services/facultyService'
 import { ScheduledClassService } from '@/lib/services/scheduledClassService'
 import { AdditionalClassService } from '@/lib/services/additionalClassService'
 import { peertutorservice } from '@/lib/services/peerTutorService'
 import { StudentService } from '@/lib/services/studentService'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 
 export interface RecentClassStats {
   subject_name: string
@@ -42,20 +42,20 @@ export interface DashboardStats {
 }
 
 export function useFacultyDashboardData(userEmail: string | undefined | null) {
+  const { activeDepartment } = useFacultyDepartment()
+
   return useQuery({
-    queryKey: ['faculty-dashboard', userEmail],
+    queryKey: ['faculty-dashboard', userEmail, activeDepartment?.id],
     queryFn: async (): Promise<DashboardStats> => {
       if (!userEmail) throw new Error('User email not found')
 
-      // 1. Get Department
-      const dept = await FacultyService.verifyFacultyAccess(userEmail)
-      
+      const dept = activeDepartment
       if (!dept) {
-        throw new Error('Faculty department not found')
+        throw new Error('Active batch not found')
       }
 
-      // 2. Get All Classes for Department
-      const { completed, pending } = await ScheduledClassService.getAllClassesForDepartment(dept.name)
+      // 2. Get All Classes strictly for active batch
+      const { completed, pending } = await ScheduledClassService.getAllClassesForDepartment(dept.name, dept.id)
       const allClasses = [...completed, ...pending].sort((a, b) => 
         new Date(b.scheduled_date).getTime() - new Date(a.scheduled_date).getTime()
       )
@@ -72,8 +72,8 @@ export function useFacultyDashboardData(userEmail: string | undefined | null) {
       // Calculate Rates
       const attendanceRate = totalClasses > 0 ? Math.round((completedCount / totalClasses) * 100) : 0
       
-      // 4. Get Additional Classes Stats (For Department)
-      const additionalClasses = await AdditionalClassService.getAllAdditionalClassesForDepartment(dept.name)
+      // 4. Get Additional Classes Stats strictly for active batch
+      const additionalClasses = await AdditionalClassService.getAllAdditionalClassesForDepartment(dept.name, dept.id)
       const totalAdditionalClasses = additionalClasses.length
       
       const addClassCounts: Record<string, number> = { '2': 0, '3': 0, '4': 0 }
@@ -94,11 +94,11 @@ export function useFacultyDashboardData(userEmail: string | undefined | null) {
         { year: '4', count: addClassCounts['4'] }
       ]
 
-      // 5. Get Tutor/Student Counts for Department
-      const allpeerTutor = await peertutorservice.getpeerTutorByDepartment(dept.name)
+      // 5. Get Tutor/Student Counts strictly for active batch
+      const allpeerTutor = await peertutorservice.getpeerTutorByDepartment(dept.name, dept.id)
       const totalpeerTutor = allpeerTutor.length
 
-      const allStudents = await StudentService.getStudentsByDepartment(dept.name)
+      const allStudents = await StudentService.getStudentsByDepartment(dept.name, dept.id)
       const totalStudents = allStudents.length
 
       // Weekly Activity & Comparison Logic

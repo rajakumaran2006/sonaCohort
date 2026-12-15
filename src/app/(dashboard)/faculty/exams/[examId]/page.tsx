@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { useRouter, useParams } from 'next/navigation'
 import { useState, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FacultyService } from '@/lib/services/facultyService'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { ExamService } from '@/lib/services/examService'
 import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { ExamMarksService } from '@/lib/services/examMarksService'
@@ -52,16 +52,8 @@ function ExamDetailsContent() {
 
   const [isSidebarCollapsed] = useSidebarCollapsed()
 
-  // Fetch department data
-  const { data: department, isLoading: isDepartmentLoading } = useQuery({
-    queryKey: ['faculty-department', user?.email],
-    queryFn: async () => {
-      if (!user?.email) return null
-      return await FacultyService.verifyFacultyAccess(user.email)
-    },
-    enabled: !!user?.email,
-    staleTime: 10 * 60 * 1000,
-  })
+  // Active batch from context
+  const { activeDepartment: department, isLoading: isDepartmentLoading } = useFacultyDepartment()
 
   // Fetch exam details
   const { data: exam, isLoading: isExamLoading } = useQuery({
@@ -71,14 +63,21 @@ function ExamDetailsContent() {
     staleTime: 5 * 60 * 1000,
   })
 
-  // Fetch peer tutors for the exam's years
+  // Redirect back if batch switched to one that doesn't own this exam
+  useEffect(() => {
+    if (exam && department && exam.department_id && exam.department_id !== department.id) {
+      router.replace('/faculty/exams')
+    }
+  }, [exam, department, router])
+
+  // Fetch peer tutors strictly for this batch and exam years
   const { data: peerTutor, isLoading: ispeerTutorLoading } = useQuery({
-    queryKey: ['exam-peer-tutors', examId, exam?.years],
+    queryKey: ['exam-peer-tutors', examId, exam?.years, department?.id],
     queryFn: async () => {
-      if (!exam?.years || exam.years.length === 0) return []
-      return await peertutorservice.getpeerTutorByYears(exam.years)
+      if (!exam?.years || exam.years.length === 0 || !department?.id) return []
+      return await peertutorservice.getpeerTutorByYears(exam.years, department.name, department.id)
     },
-    enabled: !!exam && !!exam.years && exam.years.length > 0,
+    enabled: !!exam && !!exam.years && exam.years.length > 0 && !!department?.id && (!exam.department_id || exam.department_id === department.id),
     staleTime: 5 * 60 * 1000,
   })
 

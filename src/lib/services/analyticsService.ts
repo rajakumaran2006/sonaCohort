@@ -226,12 +226,9 @@ export class AnalyticsService {
           .select('id, class_date, subject_name, peer_tutors!inner(dept, faculty_id)')
           .eq('peer_tutor_id', peertutorsId)
 
-        if (facultyId && dept && dept.trim()) {
-          addQuery = addQuery.or(`faculty_id.eq.${facultyId},dept.eq.${dept.trim()}`, { referencedTable: 'peer_tutors' })
-        } else if (facultyId) {
-          addQuery = addQuery.eq('peer_tutors.faculty_id', facultyId)
-        } else if (dept && dept.trim()) {
-          addQuery = addQuery.eq('peer_tutors.dept', dept.trim())
+        const filter = buildDepartmentFilter(dept, facultyId)
+        if (filter) {
+          addQuery = addQuery.or(filter, { referencedTable: 'peer_tutors' })
         }
 
         const { data: addClasses, error: addError } = await addQuery
@@ -369,31 +366,25 @@ export class AnalyticsService {
   /**
    * Get pending class statistics by year
    */
-  static async getPendingClassStatsByYear(dept: string): Promise<{
+  static async getPendingClassStatsByYear(dept: string, facultyId?: string): Promise<{
     year: string
     total_students: number
     pending_students: number
     total_pending_classes: number
   }[]> {
     try {
-      // const supabase = createClient()
+      const years = ['1', '2', '3', '4']
+      const analytics = await this.getPendingClassAnalytics(dept, 1, false, false, facultyId)
 
-      const years = ['2', '3', '4']
-      const stats = []
-
-      for (const year of years) {
-        const analytics = await this.getPendingClassAnalytics(dept, 1, false, false)
+      return years.map((year) => {
         const yearStudents = analytics.students.filter(s => s.year === year)
-
-        stats.push({
+        return {
           year,
           total_students: yearStudents.length,
           pending_students: yearStudents.length,
           total_pending_classes: yearStudents.reduce((sum, s) => sum + s.pending_count, 0)
-        })
-      }
-
-      return stats
+        }
+      })
     } catch (error) {
       logger.error('Error in getPendingClassStatsByYear:', error)
       return []

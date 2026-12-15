@@ -115,25 +115,21 @@ export class ExamService {
   }
 
   /**
-   * Get exams by year
+   * Get exams by year strictly scoped to a batch (departmentId)
    */
   static async getExamsByYear(year: string, departmentId?: string): Promise<Exam[]> {
     try {
-      const supabase = createClient()
-      
-      // Fetch all exams and filter in memory for array contains
-      // This is more reliable than using .contains() which may have issues with array columns
-      let query = supabase
-        .from('exams')
-        .select('*')
-        .order('created_at', { ascending: false })
-
-      // Filter by department if provided
-      if (departmentId) {
-        query = query.eq('department_id', departmentId)
+      if (!departmentId || departmentId.trim() === '') {
+        return []
       }
 
-      const { data, error } = await query
+      const supabase = createClient()
+      
+      const { data, error } = await supabase
+        .from('exams')
+        .select('*')
+        .eq('department_id', departmentId.trim())
+        .order('created_at', { ascending: false })
 
       if (error) {
         logger.error('Error getting exams by year:', error)

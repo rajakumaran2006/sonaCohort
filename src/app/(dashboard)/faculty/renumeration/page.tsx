@@ -5,6 +5,7 @@ import FacultyProtectedRoute from '@/components/auth/FacultyProtectedRoute'
 import FacultySidebar from '@/components/layout/FacultySidebar'
 import PageHeader from '@/components/layout/PageHeader'
 import { useAuth } from '@/lib/auth/AuthContext'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { RenumerationService, RenumerationTemplate } from '@/lib/services/renumerationService'
 import RenumerationModal from '@/components/forms/modals/RenumerationModal'
 import DeleteConfirmationModal from '@/components/forms/modals/DeleteConfirmationModal'
@@ -22,6 +23,8 @@ export default function FacultyRenumerationPage() {
 
 function FacultyRenumerationContent() {
   const { user } = useAuth()
+  const { activeDepartment } = useFacultyDepartment()
+  const batchId = activeDepartment?.id
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<'templates' | 'submissions'>('templates')
   const [showRenumerationModal, setShowRenumerationModal] = useState(false)
@@ -33,28 +36,28 @@ function FacultyRenumerationContent() {
   const [selectedTemplateForView, setSelectedTemplateForView] = useState<RenumerationTemplate | null>(null)
   const [showViewModal, setShowViewModal] = useState(false)
 
-  // Fetch templates with caching
+  // Fetch templates strictly for active batch
   const { data: templatesData, isLoading: templatesLoading, refresh: refreshTemplates, isRefreshing: isTemplatesRefreshing } = useCachedData({
-    queryKey: ['renumeration-templates', user?.id],
+    queryKey: ['renumeration-templates', batchId],
     queryFn: async () => {
-      if (!user?.id) return []
-      return await RenumerationService.getRenumerationTemplates(user.id)
+      if (!batchId) return []
+      return await RenumerationService.getRenumerationTemplates(batchId)
     },
-    enabled: !!user?.id,
+    enabled: !!batchId,
     initialData: [],
     staleTime: 5 * 60 * 1000, // 5 minutes
   })
 
-  // Fetch submissions with caching
+  // Fetch submissions strictly for active batch
   const { data: submissionsData, isLoading: submissionsLoading, refresh: refreshSubmissions, isRefreshing: isSubmissionsRefreshing } = useCachedData({
-    queryKey: ['renumeration-submissions', user?.id],
+    queryKey: ['renumeration-submissions', batchId],
     queryFn: async () => {
-      if (!user?.id) return []
-      const submissions = await RenumerationService.getRenumerationSubmissions(user.id)
+      if (!batchId) return []
+      const submissions = await RenumerationService.getRenumerationSubmissions(batchId)
       // Filter out rejected submissions
       return submissions.filter(s => s.status !== 'rejected')
     },
-    enabled: !!user?.id,
+    enabled: !!batchId,
     initialData: [],
     staleTime: 5 * 60 * 1000, // 5 minutes
   })
@@ -626,12 +629,12 @@ function FacultyRenumerationContent() {
       </div>
 
       {/* Renumeration Modal */}
-      {user && (
+      {user && batchId && (
         <RenumerationModal
           isOpen={showRenumerationModal}
           onClose={() => setShowRenumerationModal(false)}
           onSuccess={handleRefresh}
-          facultyId={user.id}
+          facultyId={batchId}
         />
       )}
 

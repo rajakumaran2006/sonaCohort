@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { X, Envelope, DownloadSimple, CheckCircle } from '@phosphor-icons/react'
 import { EmailService, ExportOption, AVAILABLE_EXPORTS } from '@/lib/services/emailService'
+import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
@@ -10,6 +11,7 @@ interface EmailExportModalProps {
   isOpen: boolean
   onClose: () => void
   facultyEmail: string
+  departmentId?: string
   onExportsGenerated?: (exports: ExportOption[]) => void
 }
 
@@ -17,8 +19,11 @@ export default function EmailExportModal({
   isOpen,
   onClose,
   facultyEmail,
+  departmentId,
   onExportsGenerated
 }: EmailExportModalProps) {
+  const { activeDepartment } = useFacultyDepartment()
+  const effectiveDepartmentId = departmentId || activeDepartment?.id
   const [selectedExports, setSelectedExports] = useState<Set<string>>(new Set())
   const [step, setStep] = useState<'select' | 'generating' | 'ready'>('select')
 
@@ -60,7 +65,8 @@ export default function EmailExportModal({
       // Call API to send email with attachments
       const result = await EmailService.sendEmailWithAttachments(
         facultyEmail,
-        selected
+        selected,
+        effectiveDepartmentId
       )
       
       if (result.success) {

@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
-import { buildDepartmentFilter } from '@/lib/utils/departmentFilter'
+import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
 
 export interface Class {
   id: string
@@ -62,62 +62,49 @@ export class ClassService {
       
       logger.info('Creating class with data:', classData, 'Normalized:', { dept: normalizedDept, year: normalizedYear, section: normalizedSection })
       
-      // Validate and get the correct faculty_id (department UUID)
+      // Validate and get the correct faculty_id (batch UUID)
       let validFacultyId = classData.faculty_id
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-      
-      // If faculty_id is not a valid UUID, or if we need to verify it exists, look it up
-      if (!uuidRegex.test(classData.faculty_id)) {
-        logger.info('faculty_id is not a valid UUID, looking up department by name...')
+      let resolvedDeptName = normalizedDept
+
+      if (!isValidUUID(classData.faculty_id)) {
+        logger.info('faculty_id is not a valid UUID, looking up batch by name...')
         const { data: deptData, error: deptError } = await supabase
           .from('departments')
-          .select('id')
+          .select('id, name')
           .ilike('name', normalizedDept)
           .limit(1)
-          .single()
+          .maybeSingle()
         
         if (deptError || !deptData) {
-          logger.error('Could not find department in database:', normalizedDept, deptError)
+          logger.error('Could not find batch in database:', normalizedDept, deptError)
           return false
         }
         
         validFacultyId = deptData.id
-        logger.info('Found department ID:', validFacultyId)
+        resolvedDeptName = deptData.name || normalizedDept
+        logger.info('Found batch ID:', validFacultyId)
       } else {
         // Verify the UUID exists in departments table
         const { data: deptCheck, error: deptCheckError } = await supabase
           .from('departments')
-          .select('id')
+          .select('id, name')
           .eq('id', classData.faculty_id)
           .limit(1)
-          .single()
+          .maybeSingle()
         
         if (deptCheckError || !deptCheck) {
-          logger.warn('faculty_id UUID does not exist in departments table, looking up by name...')
-          const { data: deptData, error: deptError } = await supabase
-            .from('departments')
-            .select('id')
-            .ilike('name', normalizedDept)
-            .limit(1)
-            .single()
-          
-          if (deptError || !deptData) {
-            logger.error('Could not find department in database:', normalizedDept, deptError)
-            return false
-          }
-          
-          validFacultyId = deptData.id
-          logger.info('Found department ID:', validFacultyId)
-        } else {
-          validFacultyId = classData.faculty_id
+          logger.error('faculty_id UUID does not exist in departments table:', classData.faculty_id)
+          return false
         }
+        validFacultyId = deptCheck.id
+        resolvedDeptName = deptCheck.name || normalizedDept
       }
       
-      // Check if a class already exists for this specific section
+      // Check if a class already exists for this specific section WITHIN THIS BATCH ONLY
       const { data: existingClass, error: classError } = await supabase
         .from('classes')
         .select('id')
-        .ilike('dept', normalizedDept)
+        .eq('faculty_id', validFacultyId)
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
         .eq('subject_name', classData.subject_name)
@@ -129,7 +116,7 @@ export class ClassService {
       }
 
       if (existingClass && existingClass.length > 0) {
-        logger.info('Class already exists for this section; no action needed')
+        logger.info('Class already exists for this section in this batch; no action needed')
         return true
       }
 
@@ -138,7 +125,7 @@ export class ClassService {
         .from('classes')
         .insert([{
           subject_name: classData.subject_name,
-          dept: normalizedDept,
+          dept: resolvedDeptName,
           year: normalizedYear,
           section: normalizedSection,
           faculty_id: validFacultyId
@@ -389,17 +376,25 @@ export class ClassService {
   }
 
   /**
-   * Get unique year-section combinations for a department
+   * Get unique year-section combinations for a batch/department
    */
-  static async getYearSectionCombinations(dept: string): Promise<{year: string, section: string}[]> {
+  static async getYearSectionCombinations(dept: string, facultyId?: string): Promise<{year: string, section: string}[]> {
     try {
       const supabase = createClient()
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('peer_students')
         .select('year, section')
-        .eq('dept', dept)
         .eq('peer_tutor', false)
+
+      const filter = buildDepartmentFilter(dept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.eq('dept', dept)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting year-section combinations:', error)
@@ -439,36 +434,38 @@ export class ClassService {
   }
 
   /**
-   * Normalize department name for case-insensitive matching
+   * Preserve exact batch/department name (only trim whitespace, never strip suffixes)
    */
   private static normalizeDepartment(dept: string): string {
-    const clean = (dept || '').trim()
-    const base = clean.replace(/\s*\(.*?\)\s*/g, '').trim()
-    return base || clean
+    return (dept || '').trim()
   }
 
   /**
-   * Get all sections for a specific year in a department
+   * Get all sections for a specific year in a batch/department
    */
-  static async getSectionsForYear(dept: string, year: string): Promise<string[]> {
+  static async getSectionsForYear(dept: string, year: string, facultyId?: string): Promise<string[]> {
     try {
       const supabase = createClient()
       
       // Normalize year format (convert "2nd Year" to "2")
       const normalizedYear = this.normalizeYear(year)
       const normalizedDept = this.normalizeDepartment(dept)
+      const resolvedFacultyId = isValidUUID(facultyId) ? facultyId : (isValidUUID(normalizedDept) ? normalizedDept : undefined)
+      const deptFilter = buildDepartmentFilter(isValidUUID(normalizedDept) ? undefined : normalizedDept, resolvedFacultyId)
       
-      logger.info('getSectionsForYear called with:', { dept, year, normalizedDept, normalizedYear })
+      logger.info('getSectionsForYear called with:', { dept, year, normalizedDept, normalizedYear, resolvedFacultyId })
       
-      // Collect sections from multiple sources to ensure we get all available sections
       const allSections = new Set<string>()
       
-      // 1. Query sections from peer_students (both students and peer tutors)
-      const { data: peerStudentsData, error: peerStudentsError } = await supabase
+      // 1. Query sections from peer_students (strictly scoped to batch)
+      let stQuery = supabase
         .from('peer_students')
         .select('section')
-        .ilike('dept', normalizedDept)
         .eq('year', normalizedYear)
+      if (deptFilter) stQuery = stQuery.or(deptFilter)
+      else stQuery = stQuery.ilike('dept', normalizedDept)
+
+      const { data: peerStudentsData, error: peerStudentsError } = await stQuery
 
       if (peerStudentsError) {
         logger.error('Error getting sections from peer_students:', peerStudentsError)
@@ -478,12 +475,15 @@ export class ClassService {
         })
       }
       
-      // 2. Also query sections from the classes table
-      const { data: classesData, error: classesError } = await supabase
+      // 2. Also query sections from the classes table (strictly scoped to batch)
+      let clsQuery = supabase
         .from('classes')
         .select('section')
-        .ilike('dept', normalizedDept)
         .eq('year', normalizedYear)
+      if (deptFilter) clsQuery = clsQuery.or(deptFilter)
+      else clsQuery = clsQuery.ilike('dept', normalizedDept)
+
+      const { data: classesData, error: classesError } = await clsQuery
 
       if (classesError) {
         logger.error('Error getting sections from classes:', classesError)
@@ -493,56 +493,8 @@ export class ClassService {
         })
       }
       
-      let uniqueSections = [...allSections].filter(Boolean).sort()
-      
-      logger.info('Found sections from all sources:', uniqueSections, 'for dept:', normalizedDept, 'year:', normalizedYear)
-      
-      // If no sections found with case-insensitive, try exact match
-      if (uniqueSections.length === 0) {
-        const { data: dataExact, error: errorExact } = await supabase
-          .from('peer_students')
-          .select('section')
-          .eq('dept', normalizedDept)
-          .eq('year', normalizedYear)
-
-        if (!errorExact && dataExact) {
-          dataExact.forEach(item => {
-            if (item.section) allSections.add(item.section)
-          })
-        }
-        
-        const { data: classesExact, error: classesExactError } = await supabase
-          .from('classes')
-          .select('section')
-          .eq('dept', normalizedDept)
-          .eq('year', normalizedYear)
-
-        if (!classesExactError && classesExact) {
-          classesExact.forEach(item => {
-            if (item.section) allSections.add(item.section)
-          })
-        }
-        
-        uniqueSections = [...allSections].filter(Boolean).sort()
-        logger.info('Found sections with exact match:', uniqueSections)
-      }
-      
-      // If still no sections found, try year-only query
-      if (uniqueSections.length === 0) {
-        logger.info('No sections found with department filter, trying year-only query...')
-        const { data: dataYearOnly, error: errorYearOnly } = await supabase
-          .from('peer_students')
-          .select('section')
-          .eq('year', normalizedYear)
-
-        if (!errorYearOnly && dataYearOnly) {
-          dataYearOnly.forEach(item => {
-            if (item.section) allSections.add(item.section)
-          })
-          uniqueSections = [...allSections].filter(Boolean).sort()
-          logger.info('Found sections for year (all departments):', uniqueSections)
-        }
-      }
+      const uniqueSections = [...allSections].filter(Boolean).sort()
+      logger.info('Found sections strictly for batch:', uniqueSections, 'facultyId:', resolvedFacultyId)
 
       return uniqueSections
     } catch (error) {
@@ -554,7 +506,7 @@ export class ClassService {
   /**
    * Check if a class exists for a specific dept/year/section/subject
    */
-  static async classExists(dept: string, year: string, section: string, subjectName: string): Promise<boolean> {
+  static async classExists(dept: string, year: string, section: string, subjectName: string, facultyId?: string): Promise<boolean> {
     try {
       const supabase = createClient()
       
@@ -563,31 +515,26 @@ export class ClassService {
       const normalizedDept = this.normalizeDepartment(dept)
       const normalizedSection = section.trim()
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('classes')
         .select('id')
-        .ilike('dept', normalizedDept) // Case-insensitive
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
         .eq('subject_name', subjectName)
         .limit(1)
 
+      const filter = buildDepartmentFilter(normalizedDept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.ilike('dept', normalizedDept)
+      }
+
+      const { data, error } = await query
+
       if (error) {
         logger.error('Error checking if class exists:', error)
-        // Try exact match if case-insensitive fails
-        const { data: dataExact, error: errorExact } = await supabase
-          .from('classes')
-          .select('id')
-          .eq('dept', normalizedDept)
-          .eq('year', normalizedYear)
-          .eq('section', normalizedSection)
-          .eq('subject_name', subjectName)
-          .limit(1)
-        
-        if (errorExact) {
-          return false
-        }
-        return (dataExact?.length || 0) > 0
+        return false
       }
 
       return (data?.length || 0) > 0
@@ -752,40 +699,53 @@ export class ClassService {
   /**
    * Get classes with completion status for a peer tutor
    */
-  static async getClassesWithCompletion(peertutorsId: string, dept: string, year: string, section: string): Promise<(Class & { isEditable: boolean; completion: ClassCompletion })[]> {
+  static async getClassesWithCompletion(peertutorsId: string, dept: string, year: string, section: string, facultyId?: string): Promise<(Class & { isEditable: boolean; completion: ClassCompletion })[]> {
     try {
       const supabase = createClient()
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('classes')
         .select(`
           *,
           class_completion!left(
+            peer_tutor_id,
             attendance_completed,
             topics_completed,
             completion_status,
             completed_at
           )
         `)
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
         .order('created_at', { ascending: true })
+
+      const filter = buildDepartmentFilter(dept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.eq('dept', dept)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting classes with completion:', error)
         return []
       }
 
-      return (data || []).map(classItem => ({
-        ...classItem,
-        isEditable: ClassService.isClassEditable(),
-        completion: classItem.class_completion?.[0] || {
-          attendance_completed: false,
-          topics_completed: false,
-          completion_status: 'pending'
+      return (data || []).map(classItem => {
+        const completionRows = (classItem.class_completion || []) as Array<ClassCompletion & { peer_tutor_id?: string }>
+        const matched = completionRows.find(c => !peertutorsId || c.peer_tutor_id === peertutorsId)
+        return {
+          ...classItem,
+          isEditable: ClassService.isClassEditable(),
+          completion: matched || {
+            attendance_completed: false,
+            topics_completed: false,
+            completion_status: 'pending'
+          }
         }
-      }))
+      })
     } catch (error) {
       logger.error('Error in getClassesWithCompletion:', error)
       return []
@@ -795,7 +755,7 @@ export class ClassService {
   /**
    * Get unique subjects for a specific dept/year/section
    */
-  static async getUniqueSubjects(dept: string, year: string, section: string): Promise<string[]> {
+  static async getUniqueSubjects(dept: string, year: string, section: string, facultyId?: string): Promise<string[]> {
     try {
       const supabase = createClient()
       
@@ -804,12 +764,20 @@ export class ClassService {
       const normalizedDept = this.normalizeDepartment(dept)
       const normalizedSection = section.trim()
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('classes')
         .select('subject_name')
-        .ilike('dept', normalizedDept)
         .eq('year', normalizedYear)
         .eq('section', normalizedSection)
+
+      const filter = buildDepartmentFilter(normalizedDept, facultyId)
+      if (filter) {
+        query = query.or(filter)
+      } else {
+        query = query.ilike('dept', normalizedDept)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting unique subjects:', error)
@@ -919,8 +887,8 @@ export class ClassService {
     departmentId: string
   ): Promise<{ success: boolean; message: string }> {
     try {
-      // 1. Get all unique sections for this dept and year
-      const dbSections = await this.getSectionsForYear(dept, year)
+      // 1. Get all unique sections for this batch and year
+      const dbSections = await this.getSectionsForYear(dept, year, departmentId)
       
       // Ensure standard sections are always included
       const standardSections = ['A', 'B', 'C']
@@ -941,8 +909,8 @@ export class ClassService {
       // 2. Process each section
       await Promise.all(sections.map(async (section) => {
         try {
-          // Check if class already exists for this section
-          const exists = await this.classExists(dept, year, section, subjectName)
+          // Check if class already exists for this section in this batch
+          const exists = await this.classExists(dept, year, section, subjectName, departmentId)
           
           if (exists) {
             alreadyExistedCount++
@@ -991,7 +959,7 @@ export class ClassService {
    * Check if all sections in a year are synced (same subjects and scheduled classes)
    * Now checks for EXACT matching of subjects and scheduled dates, not just counts
    */
-  static async getYearSyncStatus(dept: string, year: string): Promise<{
+  static async getYearSyncStatus(dept: string, year: string, facultyId?: string): Promise<{
     isSynced: boolean
     details: {
       section: string
@@ -1001,7 +969,7 @@ export class ClassService {
   }> {
     try {
       const supabase = createClient()
-      const sections = await this.getSectionsForYear(dept, year)
+      const sections = await this.getSectionsForYear(dept, year, facultyId)
       
       if (sections.length <= 1) {
         // If 0 or 1 section, it's synced by definition
@@ -1015,29 +983,34 @@ export class ClassService {
 
       const normalizedYear = this.normalizeYear(year)
       const normalizedDept = this.normalizeDepartment(dept)
+      const deptFilter = buildDepartmentFilter(normalizedDept, facultyId)
 
       // Fetch actual subjects and scheduled classes for each section
       const sectionData = await Promise.all(sections.map(async (section) => {
-        // Get all subjects for this section
-        const { data: classesData } = await supabase
+        // Get all subjects for this section strictly within batch
+        let clsQuery = supabase
           .from('classes')
           .select('subject_name')
-          .ilike('dept', normalizedDept)
           .eq('year', normalizedYear)
           .eq('section', section)
+        if (deptFilter) clsQuery = clsQuery.or(deptFilter)
+        else clsQuery = clsQuery.ilike('dept', normalizedDept)
+        const { data: classesData } = await clsQuery
         
         const subjects = new Set(classesData?.map(c => c.subject_name.toLowerCase().trim()) || [])
         
-        // Get all scheduled dates (unique by subject name and date)
-        const { data: scheduledData } = await supabase
+        // Get all scheduled dates strictly within batch
+        let scQuery = supabase
           .from('scheduled_classes')
           .select(`
             scheduled_date,
             classes!inner(subject_name)
           `)
-          .ilike('dept', normalizedDept)
           .eq('year', normalizedYear)
           .eq('section', section)
+        if (deptFilter) scQuery = scQuery.or(deptFilter)
+        else scQuery = scQuery.ilike('dept', normalizedDept)
+        const { data: scheduledData } = await scQuery
 
         // Create set of "subject_name|date" pairs for exact matching
         const scheduledPairs = new Set(

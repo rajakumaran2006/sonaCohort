@@ -16,16 +16,16 @@ export async function POST(request: NextRequest) {
     const { departmentId } = body
 
     if (!departmentId || typeof departmentId !== 'string') {
-      return NextResponse.json({ error: 'Invalid department ID' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid batch ID' }, { status: 400 })
     }
 
-    // Check if user has access to this department
+    // Check if user has access to this batch
     const departments = await FacultyService.getAllFacultyDepartments(user.email, supabase)
     const matchedDept = departments.find(d => d.id === departmentId)
 
     if (!matchedDept) {
-      logger.warn(`User ${user.email} attempted to set unauthorized department: ${departmentId}`)
-      return NextResponse.json({ error: 'Unauthorized department access' }, { status: 403 })
+      logger.warn(`User ${user.email} attempted to set unauthorized batch: ${departmentId}`)
+      return NextResponse.json({ error: 'Unauthorized batch access' }, { status: 403 })
     }
 
     const response = NextResponse.json({ 
@@ -48,6 +48,6 @@ export async function POST(request: NextRequest) {
     return response
   } catch (error) {
     logger.error('Error in /api/set-department:', error)
-    return NextResponse.json({ error: 'Failed to set active department' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to set active batch' }, { status: 500 })
   }
 }

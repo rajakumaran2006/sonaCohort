@@ -29,6 +29,7 @@ interface AdditionalClassModalProps {
   peertutorsInfo: {
     id: string
     name: string
+    faculty_id?: string
     dept?: string
     year?: string
     section?: string
@@ -76,16 +77,20 @@ export default function AdditionalClassModal({
   }, [peertutorsInfo?.id])
 
   const fetchSettings = useCallback(async () => {
-    if (!peertutorsInfo?.dept) return
+    if (!peertutorsInfo?.faculty_id && !peertutorsInfo?.dept) return
     try {
-      const facultyDept = await FacultyService.getFacultyDepartmentByName(peertutorsInfo.dept)
+      const facultyDept = peertutorsInfo.faculty_id
+        ? await FacultyService.getFacultyDepartment(peertutorsInfo.faculty_id)
+        : peertutorsInfo.dept
+        ? await FacultyService.getFacultyDepartmentByName(peertutorsInfo.dept)
+        : null
       if (facultyDept) {
         setIsLinkMandatory(facultyDept.is_class_link_mandatory !== false)
       }
     } catch (error) {
       logger.error('Error fetching class settings:', error)
     }
-  }, [peertutorsInfo?.dept])
+  }, [peertutorsInfo?.faculty_id, peertutorsInfo?.dept])
 
   useEffect(() => {
     if (isOpen && assignedStudents.length > 0) {

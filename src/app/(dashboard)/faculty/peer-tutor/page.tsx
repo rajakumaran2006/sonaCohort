@@ -271,11 +271,11 @@ function FacultypeertutorsContent() {
   const [feedbackRatingsMap, setFeedbackRatingsMap] = useState<Record<string, number>>({})
   const [examSummariesMap, setExamSummariesMap] = useState<Record<string, ExamPeerTutorSummary[]>>({})
 
-  // Load leaderboard scoring config, exam summaries, and feedback ratings when department is available
+  // Load leaderboard scoring config, exam summaries, and feedback ratings when batch is available
   useEffect(() => {
     const loadScoringConfig = async () => {
-      if (!department?.name) return
-      const config = await LeaderboardConfigService.getConfig(department.name)
+      if (!department?.name || !department?.id) return
+      const config = await LeaderboardConfigService.getConfig(department.name, department.id)
       setScoringConfig(config)
 
       // If exam weight > 0, fetch exam summaries for included exams
@@ -291,12 +291,12 @@ function FacultypeertutorsContent() {
         setExamSummariesMap(summariesMap)
       }
 
-      // Always load feedback ratings map (used when feedback_weight > 0)
-      const ratingsMap = await FeedbackAnalyticsService.getAvgFeedbackRatingsByPeerTutor(department.name)
+      // Always load feedback ratings map strictly scoped to active batch
+      const ratingsMap = await FeedbackAnalyticsService.getAvgFeedbackRatingsByPeerTutor(department.name, department.id)
       setFeedbackRatingsMap(ratingsMap)
     }
     loadScoringConfig()
-  }, [department?.name])
+  }, [department?.name, department?.id])
 
   // Email Assignment State
   const [selectedStudentForEmail, setSelectedStudentForEmail] = useState<StudentWithpeertutors | null>(null)
@@ -522,7 +522,7 @@ function FacultypeertutorsContent() {
     }
 
     loadpeerTutortats()
-  }, [filteredpeerTutor])
+  }, [filteredpeerTutor, department?.name, department?.id])
 
   // Load student statistics when filtered students change
   useEffect(() => {
@@ -560,7 +560,7 @@ function FacultypeertutorsContent() {
     }
 
     loadStudentStats()
-  }, [filteredStudents])
+  }, [filteredStudents, department?.name, department?.id])
 
   // Close popup when clicking outside
   useEffect(() => {
@@ -1046,36 +1046,35 @@ function FacultypeertutorsContent() {
     setDeleteModalOpen(true)
   }
 
-  // Load renumeration templates
+  // Load renumeration templates strictly scoped to active batch
   const loadRenumerationTemplates = useCallback(async () => {
-    if (!user?.id) return
+    if (!department?.id) return
 
     setTemplatesLoading(true)
     try {
-      const templates = await RenumerationService.getRenumerationTemplates(user.id)
+      const templates = await RenumerationService.getRenumerationTemplates(department.id)
       setRenumerationTemplates(templates)
     } catch (error) {
-
       logger.error('Error loading renumeration templates:', error)
     } finally {
       setTemplatesLoading(false)
     }
-  }, [user?.id])
+  }, [department?.id])
 
-  // Load renumeration submissions
+  // Load renumeration submissions strictly scoped to active batch
   const loadRenumerationSubmissions = useCallback(async () => {
-    if (!user?.id) return
+    if (!department?.id) return
 
     setRenumerationLoading(true)
     try {
-      const submissions = await RenumerationService.getRenumerationSubmissions(user.id)
+      const submissions = await RenumerationService.getRenumerationSubmissions(department.id)
       setRenumerationSubmissions(submissions)
     } catch (error) {
       logger.error('Error loading renumeration submissions:', error)
     } finally {
       setRenumerationLoading(false)
     }
-  }, [user?.id])
+  }, [department?.id])
 
   // Load template-specific submissions
   const loadTemplateSubmissions = async (templateId: string) => {
@@ -1266,16 +1265,15 @@ function FacultypeertutorsContent() {
     }
   }
 
-  // Load feedback forms
+  // Load feedback forms strictly scoped to active batch
   const loadFeedbackForms = useCallback(async () => {
-
-    if (!user?.id) {
+    if (!department?.id) {
       return
     }
 
     setFeedbackLoading(true)
     try {
-      const forms = await FeedbackService.getFeedbackFormsByFaculty(user.id)
+      const forms = await FeedbackService.getFeedbackFormsByFaculty(department.id)
 
       // Load response counts and delta scores for each form
       const formsWithCounts = await Promise.all(
@@ -1315,7 +1313,7 @@ function FacultypeertutorsContent() {
     } finally {
       setFeedbackLoading(false)
     }
-  }, [user])
+  }, [department?.id])
 
   // Handle feedback form checkbox selection
   const handleFeedbackFormCheckboxChange = (formId: string, checked: boolean) => {
@@ -1419,27 +1417,27 @@ function FacultypeertutorsContent() {
   }
 
   useEffect(() => {
-    if (activeTab === 'renumeration') {
+    if (activeTab === 'renumeration' && department?.id) {
       loadRenumerationTemplates()
       loadRenumerationSubmissions()
     }
-  }, [activeTab, user?.id, loadRenumerationTemplates, loadRenumerationSubmissions])
+  }, [activeTab, department?.id, loadRenumerationTemplates, loadRenumerationSubmissions])
 
   useEffect(() => {
-    if (activeTab === 'feedback') {
+    if (activeTab === 'feedback' && department?.id) {
       loadFeedbackForms()
       // Reset analytics view when switching to feedback tab
       setSelectedFeedbackFormForAnalytics(null)
     }
-  }, [activeTab, loadFeedbackForms])
+  }, [activeTab, department?.id, loadFeedbackForms])
 
-  // Load peer tutor reports
+  // Load peer tutor reports strictly scoped to active batch
   const loadpeertutorsReports = useCallback(async () => {
-    if (!user?.id) return
+    if (!department?.id) return
 
     setReportsLoading(true)
     try {
-      const reports = await ReportService.getAllpeertutorsReports(user.id, department?.name)
+      const reports = await ReportService.getAllpeertutorsReports(department.id, department?.name)
       setpeertutorsReports(reports)
       setFilteredpeertutorsReports(reports)
     } catch (error) {
@@ -1447,7 +1445,7 @@ function FacultypeertutorsContent() {
     } finally {
       setReportsLoading(false)
     }
-  }, [user?.id, department?.name])
+  }, [department?.id, department?.name])
 
   // Load reports data when switching to reports tab
   useEffect(() => {
@@ -2657,7 +2655,7 @@ function FacultypeertutorsContent() {
                         <span className="text-gray-900 font-medium">{selectedFeedbackFormForAnalytics.name}</span>
                       </nav>
                     </div>
-                    <FeedbackAnalyticsPage form={selectedFeedbackFormForAnalytics} />
+                    <FeedbackAnalyticsPage form={selectedFeedbackFormForAnalytics} departmentId={department?.id} />
                   </>
                 ) : (
                   <>
@@ -4384,12 +4382,12 @@ function FacultypeertutorsContent() {
 
       {/* Renumeration Modal */}
       {
-        user && (
+        department?.id && (
           <RenumerationModal
             isOpen={showRenumerationModal}
             onClose={() => setShowRenumerationModal(false)}
             onSuccess={handleRenumerationSuccess}
-            facultyId={user.id}
+            facultyId={department.id}
           />
         )
       }
@@ -4411,7 +4409,7 @@ function FacultypeertutorsContent() {
 
       {/* Feedback Form Modal */}
       {
-        user && (
+        department?.id && (
           <FeedbackFormModal
             isOpen={showFeedbackModal}
             onClose={() => {
@@ -4419,7 +4417,7 @@ function FacultypeertutorsContent() {
               setSelectedFeedbackForm(null)
             }}
             onSuccess={handleFeedbackFormSuccess}
-            facultyId={user.id}
+            facultyId={department.id}
             editingForm={selectedFeedbackForm}
           />
         )
@@ -4567,9 +4565,10 @@ function FacultypeertutorsContent() {
 
       {/* Peer Tutor Import Modal */}
       {
-        showImportModal && (
+        showImportModal && department?.id && (
           <PeerTutorImportModal
-            dept={user?.user_metadata?.dept || 'AIDS'}
+            dept={department.name}
+            facultyId={department.id}
             year={selectedYear !== 'all' ? selectedYear : ''}
             section={selectedSection !== 'all' ? selectedSection : ''}
             onClose={() => setShowImportModal(false)}

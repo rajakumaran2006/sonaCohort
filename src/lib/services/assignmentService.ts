@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
 import { Student } from './studentService'
 import { peertutors } from './peerTutorService'
+import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
 
 export interface Assignment {
   id: string
@@ -27,19 +28,22 @@ export interface AssignmentStats {
 
 export class AssignmentService {
   /**
-   * Get assignment statistics for a year across all sections
+   * Get assignment statistics for a year across all sections (strictly scoped to batch)
    */
-  static async getAssignmentStatsByYear(dept: string, year: string): Promise<AssignmentStats> {
+  static async getAssignmentStatsByYear(dept: string, year: string, facultyId?: string): Promise<AssignmentStats> {
     try {
       const supabase = createClient()
-      
-      // Get all students in the year (all sections)
-      const { data: students, error: studentsError } = await supabase
+      const filter = buildDepartmentFilter(dept, facultyId)
+
+      let studentsQuery = supabase
         .from('peer_students')
         .select('id, assigned_peer_tutor_id')
-        .eq('dept', dept)
         .eq('year', year)
-        .eq('peer_tutor', false) // Only regular students, not peer tutors
+        .eq('peer_tutor', false)
+      if (filter) studentsQuery = studentsQuery.or(filter)
+      else studentsQuery = studentsQuery.eq('dept', dept)
+
+      const { data: students, error: studentsError } = await studentsQuery
 
       if (studentsError) {
         logger.error('Error getting students by year:', studentsError)
@@ -52,12 +56,14 @@ export class AssignmentService {
         }
       }
 
-      // Get all peer tutors in the year (all sections)
-      const { data: peerTutor, error: tutorsError } = await supabase
+      let tutorsQuery = supabase
         .from('peer_tutors')
         .select('id')
-        .eq('dept', dept)
         .eq('year', year)
+      if (filter) tutorsQuery = tutorsQuery.or(filter)
+      else tutorsQuery = tutorsQuery.eq('dept', dept)
+
+      const { data: peerTutor, error: tutorsError } = await tutorsQuery
 
       if (tutorsError) {
         logger.error('Error getting peer tutors by year:', tutorsError)
@@ -96,20 +102,23 @@ export class AssignmentService {
   }
 
   /**
-   * Get assignment statistics for a section
+   * Get assignment statistics for a section (strictly scoped to batch)
    */
-  static async getAssignmentStats(dept: string, year: string, section: string): Promise<AssignmentStats> {
+  static async getAssignmentStats(dept: string, year: string, section: string, facultyId?: string): Promise<AssignmentStats> {
     try {
       const supabase = createClient()
-      
-      // Get all students in the section
-      const { data: students, error: studentsError } = await supabase
+      const filter = buildDepartmentFilter(dept, facultyId)
+
+      let studentsQuery = supabase
         .from('peer_students')
         .select('id, assigned_peer_tutor_id')
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
-        .eq('peer_tutor', false) // Only regular students, not peer tutors
+        .eq('peer_tutor', false)
+      if (filter) studentsQuery = studentsQuery.or(filter)
+      else studentsQuery = studentsQuery.eq('dept', dept)
+
+      const { data: students, error: studentsError } = await studentsQuery
 
       if (studentsError) {
         logger.error('Error getting students:', studentsError)
@@ -122,13 +131,15 @@ export class AssignmentService {
         }
       }
 
-      // Get all peer tutors in the section
-      const { data: peerTutor, error: tutorsError } = await supabase
+      let tutorsQuery = supabase
         .from('peer_tutors')
         .select('id')
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
+      if (filter) tutorsQuery = tutorsQuery.or(filter)
+      else tutorsQuery = tutorsQuery.eq('dept', dept)
+
+      const { data: peerTutor, error: tutorsError } = await tutorsQuery
 
       if (tutorsError) {
         logger.error('Error getting peer tutors:', tutorsError)
@@ -169,8 +180,8 @@ export class AssignmentService {
   /**
    * Get all assignments for a section (alias for getAssignments)
    */
-  static async getAssignmentsBySection(dept: string, year: string, section: string): Promise<Assignment[]> {
-    return this.getAssignments(dept, year, section)
+  static async getAssignmentsBySection(dept: string, year: string, section: string, facultyId?: string): Promise<Assignment[]> {
+    return this.getAssignments(dept, year, section, facultyId)
   }
 
   /**
@@ -179,7 +190,7 @@ export class AssignmentService {
   static async getAssignmentByStudentAndTutor(studentId: string, peertutorsId: string): Promise<Assignment | null> {
     try {
       const supabase = createClient()
-      
+
       const { data, error } = await supabase
         .from('peer_students')
         .select(`
@@ -237,7 +248,7 @@ export class AssignmentService {
   }): Promise<boolean> {
     try {
       const supabase = createClient()
-      
+
       const { error } = await supabase
         .from('peer_students')
         .update({ assigned_peer_tutor_id: assignmentData.peer_tutor_id })
@@ -256,13 +267,14 @@ export class AssignmentService {
   }
 
   /**
-   * Get all assignments for a section
+   * Get all assignments for a section (strictly scoped to batch)
    */
-  static async getAssignments(dept: string, year: string, section: string): Promise<Assignment[]> {
+  static async getAssignments(dept: string, year: string, section: string, facultyId?: string): Promise<Assignment[]> {
     try {
       const supabase = createClient()
-      
-      const { data, error } = await supabase
+      const filter = buildDepartmentFilter(dept, facultyId)
+
+      let query = supabase
         .from('peer_students')
         .select(`
           id,
@@ -275,11 +287,15 @@ export class AssignmentService {
             email
           )
         `)
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
         .eq('peer_tutor', false)
         .not('assigned_peer_tutor_id', 'is', null)
+
+      if (filter) query = query.or(filter)
+      else query = query.eq('dept', dept)
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting assignments:', error)
@@ -311,7 +327,7 @@ export class AssignmentService {
   static async assignStudent(studentId: string, peertutorsId: string): Promise<boolean> {
     try {
       const supabase = createClient()
-      
+
       const { error } = await supabase
         .from('peer_students')
         .update({ assigned_peer_tutor_id: peertutorsId })
@@ -335,7 +351,7 @@ export class AssignmentService {
   static async unassignStudent(studentId: string): Promise<boolean> {
     try {
       const supabase = createClient()
-      
+
       const { error } = await supabase
         .from('peer_students')
         .update({ assigned_peer_tutor_id: null })
@@ -354,35 +370,39 @@ export class AssignmentService {
   }
 
   /**
-   * Automatically assign all unassigned students to peer tutors
-   * Ensures each peer tutor gets an equal total number of students (including existing assignments)
+   * Automatically assign all unassigned students to peer tutors strictly within the same batch
    */
-  static async autoAssignStudents(dept: string, year: string, section: string): Promise<boolean> {
+  static async autoAssignStudents(dept: string, year: string, section: string, facultyId?: string): Promise<boolean> {
     try {
       const supabase = createClient()
-      
-      // Get all unassigned students
-      const { data: unassignedStudents, error: studentsError } = await supabase
+      const filter = buildDepartmentFilter(dept, facultyId)
+
+      let studentsQuery = supabase
         .from('peer_students')
         .select('id')
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
         .eq('peer_tutor', false)
         .is('assigned_peer_tutor_id', null)
+      if (filter) studentsQuery = studentsQuery.or(filter)
+      else studentsQuery = studentsQuery.eq('dept', dept)
+
+      const { data: unassignedStudents, error: studentsError } = await studentsQuery
 
       if (studentsError) {
         logger.error('Error getting unassigned students:', studentsError)
         return false
       }
 
-      // Get all peer tutors
-      const { data: peerTutor, error: tutorsError } = await supabase
+      let tutorsQuery = supabase
         .from('peer_tutors')
         .select('id, name')
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
+      if (filter) tutorsQuery = tutorsQuery.or(filter)
+      else tutorsQuery = tutorsQuery.eq('dept', dept)
+
+      const { data: peerTutor, error: tutorsError } = await tutorsQuery
 
       if (tutorsError) {
         logger.error('Error getting peer tutors:', tutorsError)
@@ -390,10 +410,9 @@ export class AssignmentService {
       }
 
       if (!unassignedStudents || !peerTutor || peerTutor.length === 0) {
-        return true // No students to assign or no peer tutors
+        return true
       }
 
-      // Calculate current assignment counts for each peer tutor
       const tutorAssignmentCounts = await Promise.all(
         peerTutor.map(async (tutor) => {
           const { count } = await supabase
@@ -401,7 +420,7 @@ export class AssignmentService {
             .select('*', { count: 'exact', head: true })
             .eq('assigned_peer_tutor_id', tutor.id)
             .eq('peer_tutor', false)
-          
+
           return {
             id: tutor.id,
             name: tutor.name,
@@ -410,38 +429,22 @@ export class AssignmentService {
         })
       )
 
-      logger.info('Tutor assignment counts before auto-assign:', tutorAssignmentCounts)
-      logger.info('Unassigned students count:', unassignedStudents.length)
-
-      // Sort tutors by current assignment count (ascending) to prioritize those with fewer students
       tutorAssignmentCounts.sort((a, b) => a.currentCount - b.currentCount)
 
-      // Calculate target assignments per tutor
       const totalStudents = unassignedStudents.length + tutorAssignmentCounts.reduce((sum, tutor) => sum + tutor.currentCount, 0)
       const targetPerTutor = Math.floor(totalStudents / peerTutor.length)
       const remainder = totalStudents % peerTutor.length
 
-      logger.info('Total students:', totalStudents)
-      logger.info('Target per tutor:', targetPerTutor)
-      logger.info('Remainder:', remainder)
-
-      // Assign students to balance the load
       let studentIndex = 0
       for (let i = 0; i < tutorAssignmentCounts.length && studentIndex < unassignedStudents.length; i++) {
         const tutor = tutorAssignmentCounts[i]
-        
-        // Calculate how many more students this tutor should get
         const additionalStudentsNeeded = targetPerTutor - tutor.currentCount + (i < remainder ? 1 : 0)
         const studentsToAssign = Math.min(additionalStudentsNeeded, unassignedStudents.length - studentIndex)
-        
-        logger.info(`Tutor ${tutor.name}: current=${tutor.currentCount}, needs=${additionalStudentsNeeded}, will assign=${studentsToAssign}`)
-        
-        // Only assign if this tutor needs more students
+
         if (studentsToAssign > 0) {
-          // Assign students to this tutor
           for (let j = 0; j < studentsToAssign && studentIndex < unassignedStudents.length; j++) {
             const student = unassignedStudents[studentIndex]
-            
+
             const { error } = await supabase
               .from('peer_students')
               .update({ assigned_peer_tutor_id: tutor.id })
@@ -451,8 +454,7 @@ export class AssignmentService {
               logger.error('Error auto-assigning student:', error)
               return false
             }
-            
-            logger.info(`Assigned student ${student.id} to tutor ${tutor.name}`)
+
             studentIndex++
           }
         }
@@ -467,17 +469,35 @@ export class AssignmentService {
   }
 
   /**
-   * Get students assigned to a specific peer tutor
+   * Get students assigned to a specific peer tutor strictly within the tutor's active batch
    */
-  static async getStudentsBypeertutors(peertutorsId: string): Promise<Student[]> {
+  static async getStudentsBypeertutors(peertutorsId: string, facultyId?: string): Promise<Student[]> {
     try {
       const supabase = createClient()
-      
-      const { data, error } = await supabase
+
+      let resolvedFacultyId = isValidUUID(facultyId) ? facultyId.trim() : undefined
+      if (!resolvedFacultyId) {
+        const { data: tutorRow } = await supabase
+          .from('peer_tutors')
+          .select('faculty_id')
+          .eq('id', peertutorsId)
+          .maybeSingle()
+        if (isValidUUID(tutorRow?.faculty_id)) {
+          resolvedFacultyId = tutorRow.faculty_id
+        }
+      }
+
+      let query = supabase
         .from('peer_students')
         .select('*')
         .eq('assigned_peer_tutor_id', peertutorsId)
         .eq('peer_tutor', false)
+
+      if (resolvedFacultyId) {
+        query = query.eq('faculty_id', resolvedFacultyId)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting students by peer tutor:', error)
@@ -492,12 +512,12 @@ export class AssignmentService {
   }
 
   /**
-   * Get all assignments for a specific faculty
+   * Get all assignments for a specific batch (faculty_id)
    */
   static async getAllAssignmentsByFaculty(facultyId: string): Promise<Assignment[]> {
     try {
       const supabase = createClient()
-      
+
       const { data, error } = await supabase
         .from('peer_students')
         .select(`
@@ -515,6 +535,7 @@ export class AssignmentService {
           )
         `)
         .eq('faculty_id', facultyId)
+        .eq('peer_tutor', false)
         .not('assigned_peer_tutor_id', 'is', null)
 
       if (error) {
@@ -551,20 +572,24 @@ export class AssignmentService {
   }
 
   /**
-   * Get unassigned students for a section
+   * Get unassigned students for a section (strictly scoped to batch)
    */
-  static async getUnassignedStudents(dept: string, year: string, section: string): Promise<Student[]> {
+  static async getUnassignedStudents(dept: string, year: string, section: string, facultyId?: string): Promise<Student[]> {
     try {
       const supabase = createClient()
-      
-      const { data, error } = await supabase
+      const filter = buildDepartmentFilter(dept, facultyId)
+
+      let query = supabase
         .from('peer_students')
         .select('id, name, email, dept, year, section')
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
         .eq('peer_tutor', false)
         .is('assigned_peer_tutor_id', null)
+      if (filter) query = query.or(filter)
+      else query = query.eq('dept', dept)
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting unassigned students:', error)
@@ -579,22 +604,25 @@ export class AssignmentService {
   }
 
   /**
-   * Get peer tutors with their assigned students for a section
+   * Get peer tutors with their assigned students for a section (strictly scoped to batch)
    */
-  static async getpeerTutorWithStudents(dept: string, year: string, section: string): Promise<Array<{
+  static async getpeerTutorWithStudents(dept: string, year: string, section: string, facultyId?: string): Promise<Array<{
     peertutors: peertutors
     students: Student[]
   }>> {
     try {
       const supabase = createClient()
-      
-      // Get all peer tutors for this section
-      const { data: peerTutor, error: tutorsError } = await supabase
+      const filter = buildDepartmentFilter(dept, facultyId)
+
+      let tutorsQuery = supabase
         .from('peer_tutors')
         .select('*')
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
+      if (filter) tutorsQuery = tutorsQuery.or(filter)
+      else tutorsQuery = tutorsQuery.eq('dept', dept)
+
+      const { data: peerTutor, error: tutorsError } = await tutorsQuery
 
       if (tutorsError) {
         logger.error('Error getting peer tutors:', tutorsError)
@@ -605,7 +633,6 @@ export class AssignmentService {
         return []
       }
 
-      // Get students for each peer tutor
       const tutorsWithStudents = await Promise.all(
         peerTutor.map(async (tutor) => {
           const { data: students, error: studentsError } = await supabase
@@ -619,9 +646,9 @@ export class AssignmentService {
             return { peertutors: tutor as peertutors, students: [] as Student[] }
           }
 
-          return { 
-            peertutors: tutor as peertutors, 
-            students: (students || []) as Student[] 
+          return {
+            peertutors: tutor as peertutors,
+            students: (students || []) as Student[]
           }
         })
       )
@@ -634,170 +661,170 @@ export class AssignmentService {
   }
 
   /**
- * Export assignments to CSV format
- */
-static async exportAssignmentsToCSV(dept: string, year: string, section: string): Promise<string> {
-  try {
-    const assignments = await this.getAssignments(dept, year, section)
-    
-    // CSV header
-    const headers = ['Student Name', 'Student Email', 'Assigned Peer Tutor', 'Peer Tutor Email']
-    
-    // CSV rows
-    const rows = assignments.map(assignment => [
-      assignment.student_name,
-      assignment.student_email,
-      assignment.peer_tutor_name,
-      assignment.peer_tutor_email
-    ])
-    
-    // Combine headers and rows
-    const csvContent = [headers, ...rows]
-      .map(row => row.map(field => `"${field}"`).join(','))
-      .join('\n')
-    
-    return csvContent
-  } catch (error) {
-    logger.error('Error exporting assignments to CSV:', error)
-    throw error
-  }
-}
-
-/**
- * Import assignments from CSV data
- */
-static async importAssignmentsFromCSV(
-  dept: string, 
-  year: string, 
-  section: string, 
-  csvData: string
-): Promise<{
-  success: boolean
-  added: number
-  skipped: string[]
-  errors: string[]
-}> {
-  try {
-    const supabase = createClient()
-    const lines = csvData.trim().split('\n')
-    const headers = lines[0].split(',').map(h => h.replace(/"/g, '').trim())
-    
-    // Validate headers
-    const expectedHeaders = ['Student Name', 'Student Email', 'Assigned Peer Tutor', 'Peer Tutor Email']
-    if (!expectedHeaders.every(header => headers.includes(header))) {
-      throw new Error('Invalid CSV format. Expected headers: Student Name, Student Email, Assigned Peer Tutor, Peer Tutor Email')
-    }
-    
-    const skipped: string[] = []
-    const errors: string[] = []
-    let added = 0
-    
-    // Process each row (skip header)
-    for (let i = 1; i < lines.length; i++) {
-      const row = lines[i].split(',').map(field => field.replace(/"/g, '').trim())
-      
-      if (row.length !== 4) {
-        errors.push(`Row ${i + 1}: Invalid number of columns`)
-        continue
-      }
-      
-      const [studentName, studentEmail, peertutorsName, peertutorsEmail] = row
-      
-      try {
-        // Check if student exists in this section
-        const { data: student, error: studentError } = await supabase
-          .from('peer_students')
-          .select('id, assigned_peer_tutor_id')
-          .eq('email', studentEmail)
-          .eq('dept', dept)
-          .eq('year', year)
-          .eq('section', section)
-          .eq('peer_tutor', false)
-          .single()
-        
-        if (studentError || !student) {
-          skipped.push(`${studentName} (${studentEmail}) - Student not found in this section`)
-          continue
-        }
-        
-        // Check if student is already assigned
-        if (student.assigned_peer_tutor_id) {
-          skipped.push(`${studentName} (${studentEmail}) - Already assigned to another peer tutor`)
-          continue
-        }
-        
-        // Check if peer tutor exists in this section
-        const { data: peertutors, error: tutorError } = await supabase
-          .from('peer_tutors')
-          .select('id')
-          .eq('email', peertutorsEmail)
-          .eq('dept', dept)
-          .eq('year', year)
-          .eq('section', section)
-          .single()
-        
-        if (tutorError || !peertutors) {
-          skipped.push(`${studentName} (${studentEmail}) - Peer tutor ${peertutorsName} not found in this section`)
-          continue
-        }
-        
-        // Assign student to peer tutor
-        const { error: assignError } = await supabase
-          .from('peer_students')
-          .update({ assigned_peer_tutor_id: peertutors.id })
-          .eq('id', student.id)
-        
-        if (assignError) {
-          errors.push(`Row ${i + 1}: Failed to assign ${studentName} to ${peertutorsName}`)
-          continue
-        }
-        
-        added++
-      } catch (rowError) {
-        errors.push(`Row ${i + 1}: ${(rowError as Error).message}`)
-      }
-    }
-    
-    return {
-      success: true,
-      added,
-      skipped,
-      errors
-    }
-  } catch (error) {
-    logger.error('Error importing assignments from CSV:', error)
-    return {
-      success: false,
-      added: 0,
-      skipped: [],
-      errors: [(error as Error).message]
-    }
-  }
-}
-
-
-  // Unassign all students in a section
-  static async unassignAllStudents(dept: string, year: string, section: string): Promise<boolean> {
-    const supabase = createClient()
-    
+   * Export assignments to CSV format
+   */
+  static async exportAssignmentsToCSV(dept: string, year: string, section: string, facultyId?: string): Promise<string> {
     try {
-      const { error } = await supabase
+      const assignments = await this.getAssignments(dept, year, section, facultyId)
+
+      const headers = ['Student Name', 'Student Email', 'Assigned Peer Tutor', 'Peer Tutor Email']
+      const rows = assignments.map(assignment => [
+        assignment.student_name,
+        assignment.student_email,
+        assignment.peer_tutor_name,
+        assignment.peer_tutor_email
+      ])
+
+      const csvContent = [headers, ...rows]
+        .map(row => row.map(field => `"${field}"`).join(','))
+        .join('\n')
+
+      return csvContent
+    } catch (error) {
+      logger.error('Error exporting assignments to CSV:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Import assignments from CSV data (strictly scoped to batch)
+   */
+  static async importAssignmentsFromCSV(
+    dept: string,
+    year: string,
+    section: string,
+    csvData: string,
+    facultyId?: string
+  ): Promise<{
+    success: boolean
+    added: number
+    skipped: string[]
+    errors: string[]
+  }> {
+    try {
+      const supabase = createClient()
+      const filter = buildDepartmentFilter(dept, facultyId)
+      const lines = csvData.trim().split('\n')
+      const headers = lines[0].split(',').map(h => h.replace(/"/g, '').trim())
+
+      const expectedHeaders = ['Student Name', 'Student Email', 'Assigned Peer Tutor', 'Peer Tutor Email']
+      if (!expectedHeaders.every(header => headers.includes(header))) {
+        throw new Error('Invalid CSV format. Expected headers: Student Name, Student Email, Assigned Peer Tutor, Peer Tutor Email')
+      }
+
+      const skipped: string[] = []
+      const errors: string[] = []
+      let added = 0
+
+      for (let i = 1; i < lines.length; i++) {
+        const row = lines[i].split(',').map(field => field.replace(/"/g, '').trim())
+
+        if (row.length !== 4) {
+          errors.push(`Row ${i + 1}: Invalid number of columns`)
+          continue
+        }
+
+        const [studentName, studentEmail, peertutorsName, peertutorsEmail] = row
+
+        try {
+          let stQuery = supabase
+            .from('peer_students')
+            .select('id, assigned_peer_tutor_id')
+            .ilike('email', studentEmail)
+            .eq('year', year)
+            .eq('section', section)
+            .eq('peer_tutor', false)
+          if (filter) stQuery = stQuery.or(filter)
+          else stQuery = stQuery.eq('dept', dept)
+
+          const { data: student, error: studentError } = await stQuery.limit(1).maybeSingle()
+
+          if (studentError || !student) {
+            skipped.push(`${studentName} (${studentEmail}) - Student not found in this section`)
+            continue
+          }
+
+          if (student.assigned_peer_tutor_id) {
+            skipped.push(`${studentName} (${studentEmail}) - Already assigned to another peer tutor`)
+            continue
+          }
+
+          let tutorQuery = supabase
+            .from('peer_tutors')
+            .select('id')
+            .ilike('email', peertutorsEmail)
+            .eq('year', year)
+            .eq('section', section)
+          if (filter) tutorQuery = tutorQuery.or(filter)
+          else tutorQuery = tutorQuery.eq('dept', dept)
+
+          const { data: peertutors, error: tutorError } = await tutorQuery.limit(1).maybeSingle()
+
+          if (tutorError || !peertutors) {
+            skipped.push(`${studentName} (${studentEmail}) - Peer tutor ${peertutorsName} not found in this section`)
+            continue
+          }
+
+          const { error: assignError } = await supabase
+            .from('peer_students')
+            .update({ assigned_peer_tutor_id: peertutors.id })
+            .eq('id', student.id)
+
+          if (assignError) {
+            errors.push(`Row ${i + 1}: Failed to assign ${studentName} to ${peertutorsName}`)
+            continue
+          }
+
+          added++
+        } catch (rowError) {
+          errors.push(`Row ${i + 1}: ${(rowError as Error).message}`)
+        }
+      }
+
+      return {
+        success: true,
+        added,
+        skipped,
+        errors
+      }
+    } catch (error) {
+      logger.error('Error importing assignments from CSV:', error)
+      return {
+        success: false,
+        added: 0,
+        skipped: [],
+        errors: [(error as Error).message]
+      }
+    }
+  }
+
+  /**
+   * Unassign all students in a section strictly within this batch
+   */
+  static async unassignAllStudents(dept: string, year: string, section: string, facultyId?: string): Promise<boolean> {
+    const supabase = createClient()
+    const filter = buildDepartmentFilter(dept, facultyId)
+
+    try {
+      let query = supabase
         .from('peer_students')
         .update({ assigned_peer_tutor_id: null })
-        .eq('dept', dept)
         .eq('year', year)
         .eq('section', section)
-        
+      if (filter) query = query.or(filter)
+      else query = query.eq('dept', dept)
+
+      const { error } = await query
+
       if (error) {
         logger.error('Error unassigning all students:', error)
         return false
       }
-      
+
       return true
     } catch (error) {
       logger.error('Error in unassignAllStudents:', error)
       return false
     }
   }
-
 }

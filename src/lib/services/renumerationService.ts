@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
+import { isValidUUID } from '@/lib/utils/departmentFilter'
 
 export interface RenumerationField {
   id: string
@@ -329,9 +330,21 @@ export class RenumerationService {
   /**
    * Get renumeration for a specific peer tutor
    */
-  static async getpeertutorsRenumeration(peertutorsId: string): Promise<peertutorsRenumeration[]> {
+  static async getpeertutorsRenumeration(peertutorsId: string, facultyId?: string): Promise<peertutorsRenumeration[]> {
     try {
       const supabase = createClient()
+
+      let resolvedFacultyId = isValidUUID(facultyId) ? facultyId.trim() : undefined
+      if (!resolvedFacultyId) {
+        const { data: tutorRow } = await supabase
+          .from('peer_tutors')
+          .select('faculty_id')
+          .eq('id', peertutorsId)
+          .maybeSingle()
+        if (isValidUUID(tutorRow?.faculty_id)) {
+          resolvedFacultyId = tutorRow.faculty_id
+        }
+      }
       
       const { data: renumeration, error: renumerationError } = await supabase
         .from('peer_tutor_renumerations')
@@ -350,10 +363,9 @@ export class RenumerationService {
         return []
       }
 
-      // Get template details separately
+      // Get template details separately and strictly isolate to the tutor's active batch
       const enrichedRenumerations = await Promise.all(
         (renumeration || []).map(async (renum) => {
-          // Get template with fields
           const { data: template } = await supabase
             .from('renumeration_templates')
             .select(`
@@ -369,6 +381,12 @@ export class RenumerationService {
           }
         })
       )
+
+      if (resolvedFacultyId) {
+        return enrichedRenumerations.filter(
+          item => item.template && item.template.faculty_id === resolvedFacultyId
+        )
+      }
 
       return enrichedRenumerations
     } catch (error) {

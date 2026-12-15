@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
 import { useAuth } from '@/lib/auth/AuthContext'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
 import { peertutors } from '@/lib/services/peerTutorService'
 
@@ -20,11 +20,37 @@ const PeerDepartmentContext = createContext<PeerDepartmentContextType>({
   isLoading: true,
 })
 
+function getCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null
+  const value = `; ${document.cookie}`
+  const parts = value.split(`; ${name}=`)
+  if (parts.length === 2) return parts.pop()?.split(';').shift() || null
+  return null
+}
+
+function getSavedTutorId(email: string | undefined, allocations: peertutors[]): string | null {
+  if (!email || typeof window === 'undefined' || allocations.length === 0) return null
+  const storageKey = `active_peer_tutor_id_${email.toLowerCase()}`
+  const candidates = [
+    sessionStorage.getItem(storageKey),
+    localStorage.getItem(storageKey),
+    getCookie('active_peer_tutor_id'),
+    localStorage.getItem('active_peer_tutor_id'),
+  ]
+  for (const id of candidates) {
+    if (id && allocations.some(a => a.id === id)) {
+      return id
+    }
+  }
+  return null
+}
+
 export function PeerDepartmentProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
+  const queryClient = useQueryClient()
   const [selectedTutorId, setSelectedTutorId] = useState<string | null>(null)
 
-  // Fetch all allocations for the peer tutor email
+  // Fetch all batch allocations for the peer tutor email
   const { data: allocations = [], isLoading } = useQuery({
     queryKey: ['peer-tutor-allocations', user?.email],
     queryFn: async () => {
@@ -35,20 +61,20 @@ export function PeerDepartmentProvider({ children }: { children: React.ReactNode
     staleTime: 10 * 60 * 1000,
   })
 
-  // Restore saved active department from sessionStorage or fallback to first allocation
+  // Persist resolved active batch ID
   useEffect(() => {
     if (!user?.email || allocations.length === 0) return
 
     const storageKey = `active_peer_tutor_id_${user.email.toLowerCase()}`
-    const savedId = typeof window !== 'undefined' ? sessionStorage.getItem(storageKey) : null
+    const savedId = getSavedTutorId(user.email, allocations)
+    const targetId = savedId || allocations[0].id
 
-    if (savedId && allocations.some(a => a.id === savedId)) {
-      setSelectedTutorId(savedId)
-    } else {
-      setSelectedTutorId(allocations[0].id)
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem(storageKey, allocations[0].id)
-      }
+    setSelectedTutorId(targetId)
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(storageKey, targetId)
+      localStorage.setItem(storageKey, targetId)
+      localStorage.setItem('active_peer_tutor_id', targetId)
+      document.cookie = `active_peer_tutor_id=${targetId}; path=/; max-age=2592000; SameSite=Lax`
     }
   }, [user?.email, allocations])
 
@@ -60,13 +86,31 @@ export function PeerDepartmentProvider({ children }: { children: React.ReactNode
     if (user?.email && typeof window !== 'undefined') {
       const storageKey = `active_peer_tutor_id_${user.email.toLowerCase()}`
       sessionStorage.setItem(storageKey, tutorId)
+      localStorage.setItem(storageKey, tutorId)
+      localStorage.setItem('active_peer_tutor_id', tutorId)
+      document.cookie = `active_peer_tutor_id=${tutorId}; path=/; max-age=2592000; SameSite=Lax`
     }
-  }, [allocations, user?.email])
+
+    queryClient.invalidateQueries({
+      predicate: (q) =>
+        q.queryKey[0] !== 'peer-tutor-allocations' &&
+        q.queryKey[0] !== 'superadmin-college-name' &&
+        q.queryKey[0] !== 'peer-verification'
+    })
+  }, [allocations, user?.email, queryClient])
 
   const activePeerTutor = useMemo(() => {
-    if (!selectedTutorId) return allocations[0] || null
-    return allocations.find(a => a.id === selectedTutorId) || allocations[0] || null
-  }, [allocations, selectedTutorId])
+    if (selectedTutorId) {
+      const found = allocations.find(a => a.id === selectedTutorId)
+      if (found) return found
+    }
+    const savedId = getSavedTutorId(user?.email, allocations)
+    if (savedId) {
+      const found = allocations.find(a => a.id === savedId)
+      if (found) return found
+    }
+    return allocations[0] || null
+  }, [allocations, selectedTutorId, user?.email])
 
   const value = useMemo(() => ({
     activePeerTutor,

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { FacultyService } from '@/lib/services/facultyService'
 import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
+import { StudentService } from '@/lib/services/studentService'
 import RoleSelectionModal from '@/components/auth/RoleSelectionModal'
 import { CircleNotch } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
@@ -84,10 +85,21 @@ function SelectRoleContent() {
         }
       }
 
+      // If user selected student, check if they have multiple batch allocations
+      if (role === 'student' && user?.email) {
+        const allocations = await StudentService.getAllStudentAllocationsByEmail(user.email)
+        if (allocations.length > 1) {
+          const nextQuery = redirectTo && redirectTo !== '/' ? `&next=${encodeURIComponent(redirectTo)}` : ''
+          router.push(`/auth/select-department?role=student${nextQuery}`)
+          return
+        }
+      }
+
       // Redirect to the appropriate dashboard
       // Use redirectTo (original page user was on) if available, then dynamic path, then default
+      const safeRedirect = redirectTo && redirectTo !== '/' ? redirectTo : ''
       const dashboardPath = dynamicPaths[role] || DEFAULT_DASHBOARD_PATHS[role]
-      router.push(redirectTo || dashboardPath)
+      router.push(safeRedirect || dashboardPath)
     } catch (error) {
       logger.error('Error setting role:', error)
       setIsTransitioning(false)
@@ -101,7 +113,6 @@ function SelectRoleContent() {
       await signOut()
       // Redirect to login with a flag to force account selection
       // The signInWithMicrosoft function already has prompt: 'select_account'
-      router.push('/login')
       router.push('/login')
     } catch (error) {
       logger.error('Error switching account:', error)

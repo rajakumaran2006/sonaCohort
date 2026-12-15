@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
 import { ScheduledClassService } from './scheduledClassService'
-import { matchesDepartment } from '@/lib/utils/departmentFilter'
+import { buildDepartmentFilter, isValidUUID, matchesDepartment } from '@/lib/utils/departmentFilter'
 
 export interface Attendance {
   id: string
@@ -68,15 +68,33 @@ export class AttendanceService {
   /**
    * Get students assigned to a peer tutor for attendance
    */
-  static async getStudentsForAttendance(peertutorsId: string): Promise<Pick<Student, 'id' | 'name' | 'email'>[]> {
+  static async getStudentsForAttendance(peertutorsId: string, facultyId?: string): Promise<Pick<Student, 'id' | 'name' | 'email'>[]> {
     try {
       const supabase = createClient()
+
+      let resolvedFacultyId = isValidUUID(facultyId) ? facultyId.trim() : undefined
+      if (!resolvedFacultyId) {
+        const { data: tutorRow } = await supabase
+          .from('peer_tutors')
+          .select('faculty_id')
+          .eq('id', peertutorsId)
+          .maybeSingle()
+        if (isValidUUID(tutorRow?.faculty_id)) {
+          resolvedFacultyId = tutorRow.faculty_id
+        }
+      }
       
-      const { data, error } = await supabase
+      let query = supabase
         .from('peer_students')
         .select('id, name, email')
         .eq('assigned_peer_tutor_id', peertutorsId)
         .eq('peer_tutor', false)
+
+      if (resolvedFacultyId) {
+        query = query.eq('faculty_id', resolvedFacultyId)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         logger.error('Error getting students for attendance:', error)
@@ -639,12 +657,25 @@ export class AttendanceService {
     peertutorsId: string, 
     startDate?: string, 
     endDate?: string, 
-    scheduledClassId?: string
+    scheduledClassId?: string,
+    facultyId?: string
   ): Promise<AttendanceHistoryRecord[]> {
     try {
       const supabase = createClient()
+
+      let resolvedFacultyId = isValidUUID(facultyId) ? facultyId.trim() : undefined
+      if (!resolvedFacultyId) {
+        const { data: tutorRow } = await supabase
+          .from('peer_tutors')
+          .select('faculty_id')
+          .eq('id', peertutorsId)
+          .maybeSingle()
+        if (isValidUUID(tutorRow?.faculty_id)) {
+          resolvedFacultyId = tutorRow.faculty_id
+        }
+      }
       
-      // Include both classes and scheduled_classes so class details are available even when class_id is null
+      // Include both classes and scheduled_classes with faculty_id for strict batch isolation
       let query = supabase
         .from('attendance')
         .select(`
@@ -661,13 +692,16 @@ export class AttendanceService {
             subject_name,
             created_at,
             dept,
+            faculty_id,
             year,
             section
           ),
           scheduled_classes(
             id,
             scheduled_date,
-            class_id
+            class_id,
+            dept,
+            faculty_id
           ),
           peer_students(
             id,
@@ -726,6 +760,15 @@ export class AttendanceService {
           // Normalize nested objects
           const classRecord = Array.isArray(record.classes) ? record.classes[0] : record.classes
           const peerStudent = Array.isArray(record.peer_students) ? record.peer_students[0] : record.peer_students
+          const joinedScheduledClass = Array.isArray(record.scheduled_classes) ? record.scheduled_classes[0] : record.scheduled_classes
+
+          // Strictly isolate to the peer tutor's active batch UUID
+          if (resolvedFacultyId) {
+            const recordBatchId = joinedScheduledClass?.faculty_id || classRecord?.faculty_id
+            if (recordBatchId && recordBatchId !== resolvedFacultyId) {
+              return null
+            }
+          }
 
           // Check if classes data exists
           if (!record.classes || !classRecord) {
@@ -734,16 +777,30 @@ export class AttendanceService {
               ...record,
               classes: null,
               peer_students: peerStudent,
-              scheduled_classes: null
+              scheduled_classes: joinedScheduledClass || null
+            } as AttendanceHistoryRecord
+          }
+
+          if (joinedScheduledClass) {
+            return {
+              ...record,
+              classes: classRecord,
+              peer_students: peerStudent,
+              scheduled_classes: {
+                id: joinedScheduledClass.id,
+                scheduled_date: joinedScheduledClass.scheduled_date,
+                class_id: joinedScheduledClass.class_id
+              }
             } as AttendanceHistoryRecord
           }
 
           try {
-            // Try to find the scheduled class for this attendance record
+            // Fallback: find scheduled class strictly scoped to this peer tutor
             const scheduledClasses = await ScheduledClassService.getScheduledClassesByDate(
               classRecord.dept,
               classRecord.year,
-              classRecord.section
+              classRecord.section,
+              peertutorsId
             )
             
             const matchingScheduledClass = scheduledClasses.find(
@@ -796,10 +853,10 @@ export class AttendanceService {
       
       // logger.info('Getting attendance summary for peer tutor ID:', peertutorsId)
       
-      // First get peer tutor info to get dept, year, section
+      // First get peer tutor info including faculty_id (batch UUID)
       const { data: tutorData, error: tutorError } = await supabase
         .from('peer_tutors')
-        .select('dept, year, section')
+        .select('faculty_id, dept, year, section')
         .eq('id', peertutorsId)
         .single()
 
@@ -835,14 +892,22 @@ export class AttendanceService {
 
       // logger.info('Peer tutor data:', tutorData)
 
-      // Get total scheduled classes for this peer tutor's dept, year, section
-      const { data: scheduledClassesData, error: scheduledClassesError } = await supabase
+      // Get total scheduled classes strictly for this peer tutor's batch, year, section
+      let scQuery = supabase
         .from('scheduled_classes')
         .select('id')
-        .eq('dept', tutorData.dept)
         .eq('year', tutorData.year)
         .eq('section', tutorData.section)
         .eq('peer_tutor_id', peertutorsId)
+
+      const tutorFilter = buildDepartmentFilter(tutorData.dept, tutorData.faculty_id)
+      if (tutorFilter) {
+        scQuery = scQuery.or(tutorFilter)
+      } else {
+        scQuery = scQuery.eq('dept', tutorData.dept)
+      }
+
+      const { data: scheduledClassesData, error: scheduledClassesError } = await scQuery
 
       if (scheduledClassesError) {
         logger.error('Error getting scheduled classes count:', scheduledClassesError)
@@ -862,11 +927,19 @@ export class AttendanceService {
         }
       }
 
-      // Get total scheduled classes for this peer tutor (ALL classes, including extra ones)
-      const { data: allScheduledClasses, error: allScheduledError } = await supabase
+      // Get total scheduled classes for this peer tutor strictly within the same batch
+      let allScQuery = supabase
         .from('scheduled_classes')
         .select('id')
         .eq('peer_tutor_id', peertutorsId)
+
+      if (tutorFilter) {
+        allScQuery = allScQuery.or(tutorFilter)
+      } else {
+        allScQuery = allScQuery.eq('dept', tutorData.dept)
+      }
+
+      const { data: allScheduledClasses, error: allScheduledError } = await allScQuery
 
       if (allScheduledError) {
         logger.error('Error getting all scheduled classes count:', allScheduledError)
@@ -884,12 +957,18 @@ export class AttendanceService {
       const sectionScheduledCount = scheduledClassesData?.length || 0
       const additionalClasses = Math.max(0, totalScheduledCount - sectionScheduledCount)
 
-      // Get total students assigned to this peer tutor
-      const { data: studentsData, error: studentsError } = await supabase
+      // Get total students assigned to this peer tutor strictly within the same batch
+      let studentsQuery = supabase
         .from('peer_students')
         .select('id')
         .eq('assigned_peer_tutor_id', peertutorsId)
         .eq('peer_tutor', false)
+
+      if (isValidUUID(tutorData.faculty_id)) {
+        studentsQuery = studentsQuery.eq('faculty_id', tutorData.faculty_id)
+      }
+
+      const { data: studentsData, error: studentsError } = await studentsQuery
 
       if (studentsError) {
         logger.error('Error getting students count:', studentsError)
@@ -909,10 +988,14 @@ export class AttendanceService {
         }
       }
 
-      // Get attendance records
+      // Get attendance records strictly scoped to the tutor's active batch
       const { data: attendanceData, error: attendanceError } = await supabase
         .from('attendance')
-        .select('status')
+        .select(`
+          status,
+          classes(faculty_id),
+          scheduled_classes(faculty_id)
+        `)
         .eq('peer_tutor_id', peertutorsId)
 
       if (attendanceError) {
@@ -933,8 +1016,16 @@ export class AttendanceService {
         }
       }
 
-      const presentCount = attendanceData?.filter(record => record.status === 'present').length || 0
-      const absentCount = attendanceData?.filter(record => record.status === 'absent').length || 0
+      const batchAttendance = (attendanceData || []).filter(record => {
+        if (!isValidUUID(tutorData.faculty_id)) return true
+        const sc = Array.isArray(record.scheduled_classes) ? record.scheduled_classes[0] : record.scheduled_classes
+        const cls = Array.isArray(record.classes) ? record.classes[0] : record.classes
+        const recordBatchId = sc?.faculty_id || cls?.faculty_id
+        return !recordBatchId || recordBatchId === tutorData.faculty_id
+      })
+
+      const presentCount = batchAttendance.filter(record => record.status === 'present').length
+      const absentCount = batchAttendance.filter(record => record.status === 'absent').length
       const totalRecords = presentCount + absentCount
       const attendanceRate = totalRecords > 0 ? (presentCount / totalRecords) * 100 : 0
 
@@ -1007,29 +1098,33 @@ export class AttendanceService {
   static async getStudentAttendanceHistory(
     studentId: string, 
     peertutorsId?: string,
-    deptName?: string
+    deptName?: string,
+    facultyId?: string
   ): Promise<AttendanceHistoryRecord[]> {
     try {
       const supabase = createClient()
       
-      // Clean target department if provided
-      let targetDept = (deptName || '').trim().toLowerCase()
+      // Clean target department if provided and preserve UUID if deptName is a UUID
+      let rawDept = (deptName || '').trim()
       try {
-        targetDept = decodeURIComponent(targetDept).trim().toLowerCase()
+        rawDept = decodeURIComponent(rawDept).trim()
       } catch {
         // ignore
       }
 
-      // If targetDept is a UUID, lookup the department name
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetDept)
-      if (isUUID) {
+      const resolvedFacultyId = isValidUUID(facultyId)
+        ? facultyId.trim()
+        : (isValidUUID(rawDept) ? rawDept : undefined)
+
+      let targetDept = isValidUUID(rawDept) ? '' : rawDept
+      if (resolvedFacultyId && !targetDept) {
         const { data: deptRow } = await supabase
           .from('departments')
           .select('name')
-          .eq('id', targetDept)
+          .eq('id', resolvedFacultyId)
           .maybeSingle()
         if (deptRow?.name) {
-          targetDept = deptRow.name.trim().toLowerCase()
+          targetDept = deptRow.name.trim()
         }
       }
       
@@ -1050,6 +1145,7 @@ export class AttendanceService {
             subject_name,
             created_at,
             dept,
+            faculty_id,
             year,
             section
           ),
@@ -1059,6 +1155,7 @@ export class AttendanceService {
             class_id,
             topics,
             dept,
+            faculty_id,
             link,
             image_link
           )
@@ -1092,8 +1189,11 @@ export class AttendanceService {
             topic,
             class_date,
             link,
+            dept,
+            faculty_id,
             peer_tutors (
-              dept
+              dept,
+              faculty_id
             )
           )
         `)
@@ -1109,7 +1209,7 @@ export class AttendanceService {
         logger.error('Error getting student additional attendance history:', additionalError)
       }
 
-      // 3. Map and merge data, strictly filtering by targetDept if provided
+      // 3. Map and merge data, strictly filtering by batch UUID / exact name
       const mappedRegular = (regularData || [])
         .map(record => {
           const cls = Array.isArray(record.classes) ? record.classes[0] : record.classes
@@ -1118,13 +1218,13 @@ export class AttendanceService {
             ...record,
             classes: cls,
             scheduled_classes: sc,
-            _dept: cls?.dept || sc?.dept || null
+            _dept: cls?.dept || sc?.dept || null,
+            _faculty_id: cls?.faculty_id || sc?.faculty_id || null
           }
         })
         .filter(record => {
-          if (!targetDept) return true
-          const recordDept = (record._dept || '').trim().toLowerCase()
-          return recordDept === targetDept
+          if (!targetDept && !resolvedFacultyId) return true
+          return matchesDepartment(record._dept, record._faculty_id, targetDept, resolvedFacultyId)
         })
 
       const mappedAdditional = (additionalData || [])
@@ -1145,13 +1245,13 @@ export class AttendanceService {
               created_at: additionalClass?.class_date || record.created_at,
             },
             scheduled_classes: null,
-            _dept: tutor?.dept || null
+            _dept: additionalClass?.dept || tutor?.dept || null,
+            _faculty_id: additionalClass?.faculty_id || tutor?.faculty_id || null
           }
         })
         .filter(record => {
-          if (!targetDept) return true
-          const recordDept = (record._dept || '').trim().toLowerCase()
-          return recordDept === targetDept
+          if (!targetDept && !resolvedFacultyId) return true
+          return matchesDepartment(record._dept, record._faculty_id, targetDept, resolvedFacultyId)
         })
 
       // Combine and sort by date
@@ -1164,7 +1264,7 @@ export class AttendanceService {
   }
 
   /**
-   * Get class stats (total vs completed classes) for a specific student, optionally filtered by department
+   * Get class stats (total vs completed classes) for a specific student, optionally filtered by batch
    */
   static async getStudentClassStats(studentId: string, deptName?: string, facultyId?: string): Promise<{
     totalClasses: number
@@ -1173,23 +1273,26 @@ export class AttendanceService {
     try {
       const supabase = createClient()
       
-      let targetDept = (deptName || '').trim().toLowerCase()
+      let rawDept = (deptName || '').trim()
       try {
-        targetDept = decodeURIComponent(targetDept).trim().toLowerCase()
+        rawDept = decodeURIComponent(rawDept).trim()
       } catch {
         // ignore
       }
 
-      // If targetDept is a UUID, lookup the department name
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetDept)
-      if (isUUID) {
+      const resolvedFacultyId = isValidUUID(facultyId)
+        ? facultyId.trim()
+        : (isValidUUID(rawDept) ? rawDept : undefined)
+
+      let targetDept = isValidUUID(rawDept) ? '' : rawDept
+      if (resolvedFacultyId && !targetDept) {
         const { data: deptRow } = await supabase
           .from('departments')
           .select('name')
-          .eq('id', targetDept)
+          .eq('id', resolvedFacultyId)
           .maybeSingle()
         if (deptRow?.name) {
-          targetDept = deptRow.name.trim().toLowerCase()
+          targetDept = deptRow.name.trim()
         }
       }
       
@@ -1208,12 +1311,12 @@ export class AttendanceService {
       }
 
       const filtered = (data || []).filter(r => {
-        if (!targetDept && !facultyId) return true
+        if (!targetDept && !resolvedFacultyId) return true
         const cls = Array.isArray(r.classes) ? r.classes[0] : r.classes
         const sc = Array.isArray(r.scheduled_classes) ? r.scheduled_classes[0] : r.scheduled_classes
         const recDept = cls?.dept || sc?.dept
         const recFacultyId = cls?.faculty_id || sc?.faculty_id
-        return matchesDepartment(recDept, recFacultyId, targetDept, facultyId)
+        return matchesDepartment(recDept, recFacultyId, targetDept, resolvedFacultyId)
       })
 
       const totalClasses = filtered.length

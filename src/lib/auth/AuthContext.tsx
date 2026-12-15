@@ -148,7 +148,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
       
-      // Clear user state
+      // Clear user state and active batch/role cookies & storage
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('user_mode')
+        localStorage.removeItem('active_faculty_dept_id')
+        localStorage.removeItem('active_peer_tutor_id')
+        localStorage.removeItem('active_student_id')
+        document.cookie = 'active_faculty_dept_id=; path=/; max-age=0'
+        document.cookie = 'active_peer_tutor_id=; path=/; max-age=0'
+        document.cookie = 'active_student_id=; path=/; max-age=0'
+      }
       setUser(null)
       setSession(null)
     } catch (error: unknown) {
