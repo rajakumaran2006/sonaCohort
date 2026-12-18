@@ -6,6 +6,9 @@ import { peertutorservice, peertutorsAssignment } from '@/lib/services/peerTutor
 import { StudentService, StudentAssignment } from '@/lib/services/studentService'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
+import { MicrosoftConnectRequiredError } from '@/lib/auth/microsoftGraph'
+import MicrosoftSessionBanner from '@/components/auth/MicrosoftSessionBanner'
+import { useMicrosoftSession } from '@/lib/hooks/useMicrosoftSession'
 import { toast } from 'sonner'
 import { MagnifyingGlass, X, CircleNotch, User, Envelope, Check, WarningCircle, CaretDown } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
@@ -111,13 +114,25 @@ export default function UserSelectionModal({
                 results = await StudentService.searchAvailableStudents(searchQuery, dept, selectedYear, selectedSection, effectiveFacultyId)
             }
             setSearchResults(results)
-        } catch {
+        } catch (err) {
+            if (err instanceof MicrosoftConnectRequiredError) {
+                msSession.markNeedsConnect(err.message)
+                setSearchResults([])
+                return
+            }
             setError('Failed to search. Please try again.')
             setSearchResults([])
         } finally {
             setIsSearching(false)
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchQuery, mode, dept, selectedYear, selectedSection, effectiveFacultyId, isContextSelected])
+
+    const msSession = useMicrosoftSession(isOpen && entryMode === 'microsoft', 'directory', () => {
+        if (searchQuery.trim() && isContextSelected) {
+            void handleSearch()
+        }
+    })
 
     // Debounce search
     useEffect(() => {
@@ -520,6 +535,22 @@ export default function UserSelectionModal({
                         </div>
                     ) : (
                         <>
+                            <MicrosoftSessionBanner
+                                compact
+                                needsConnect={msSession.needsConnect}
+                                connected={msSession.connected}
+                                isChecking={msSession.isChecking}
+                                isConnecting={msSession.isConnecting}
+                                msEmail={msSession.msEmail}
+                                source={msSession.source}
+                                connectError={msSession.connectError}
+                                onConnect={msSession.connect}
+                                purposeLabel={
+                                    mode === 'peer-tutor'
+                                        ? 'search and add peer tutors from Microsoft'
+                                        : 'search and add students from Microsoft'
+                                }
+                            />
 
                             {/* MagnifyingGlass Bar - Only visible in 'all' mode */}
                             {viewMode === 'all' && (

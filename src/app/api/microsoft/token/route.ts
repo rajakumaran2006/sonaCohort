@@ -1,49 +1,80 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
 import { createClient } from '@/lib/supabase/server'
-import { MicrosoftTokenService } from '@/lib/auth/microsoftTokenService'
+import {
+  resolveMicrosoftAccessToken,
+  setMicrosoftSessionCookies,
+} from '@/lib/auth/microsoftServerToken'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient()
-    // Authenticate the user securely
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
 
     if (userError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json(
+        { error: 'Unauthorized', sessionExpired: true, requiresReauth: true },
+        { status: 401 }
+      )
     }
 
-    const userId = user.id
+    const { searchParams } = new URL(request.url)
+    const purpose = searchParams.get('purpose') || 'directory'
+    const allowAppOnly = purpose === 'directory'
 
-    // Get the session to access the provider_token if available
-    const { data: { session } } = await supabase.auth.getSession()
+    const resolved = await resolveMicrosoftAccessToken({
+      supabase,
+      user,
+      request,
+      allowAppOnly,
+    })
 
-    // First, check if we have a valid provider_token in the session
-    if (session?.provider_token) {
-      return NextResponse.json({ 
-        accessToken: session.provider_token,
-        source: 'session'
+    if (resolved.accessToken) {
+      const response = NextResponse.json({
+        accessToken: resolved.accessToken,
+        expiresAt: resolved.expiresAt,
+        source: resolved.source,
+        connected: true,
+        msEmail: resolved.msEmail,
+      })
+
+      if (
+        resolved.source === 'ms_connect_refreshed' ||
+        resolved.source === 'user_tokens_refreshed'
+      ) {
+        setMicrosoftSessionCookies(response, {
+          userId: user.id,
+          accessToken: resolved.accessToken,
+          refreshToken: resolved.updatedRefreshToken,
+          msEmail: resolved.msEmail,
+          expiresAt: resolved.expiresAt,
+        })
+      }
+
+      return response
+    }
+
+    if (resolved.needsMicrosoftConnect) {
+      return NextResponse.json({
+        accessToken: null,
+        connected: false,
+        needsMicrosoftConnect: true,
+        requiresReauth: false,
       })
     }
 
-    // If no provider_token, try to refresh using our stored refresh token
-    logger.info('No provider_token in session, attempting token refresh')
-    
-    const tokenData = await MicrosoftTokenService.refreshAccessToken(userId)
-    
-    if (!tokenData) {
-      logger.warn('No Microsoft token available - user may need to re-authenticate')
-      return NextResponse.json({ 
-        error: 'No Microsoft token available',
-        requiresReauth: true 
-      }, { status: 401 })
-    }
-
-    return NextResponse.json({ 
-      accessToken: tokenData.accessToken,
-      expiresAt: tokenData.expiresAt,
-      source: 'refreshed'
-    })
+    logger.warn('No Microsoft token available for Azure user - session expired')
+    return NextResponse.json(
+      {
+        error: 'Microsoft session expired. Please sign in again.',
+        requiresReauth: true,
+        sessionExpired: true,
+      },
+      { status: 401 }
+    )
   } catch (error) {
     logger.error('Error getting Microsoft token:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

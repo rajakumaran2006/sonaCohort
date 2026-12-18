@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger'
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import { SESSION_EXPIRED_STORAGE_KEY } from '@/lib/auth/sessionCleanup'
 
 interface SuperadminProtectedRouteProps {
   children: React.ReactNode
@@ -50,7 +51,11 @@ export default function SuperadminProtectedRoute({ children }: SuperadminProtect
   useEffect(() => {
     if (!loading && !isVerifying) {
       if (!user) {
-        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
+        const hasExpired =
+          typeof window !== 'undefined' &&
+          Boolean(sessionStorage.getItem(SESSION_EXPIRED_STORAGE_KEY))
+        const expiredParam = hasExpired ? '&session_expired=true' : ''
+        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}${expiredParam}`)
       } else if (error || !isSuperadmin) {
         logger.info('SuperadminProtectedRoute: No superadmin access found for user:', user.email)
         router.push(`/login?error=superadmin_access_denied&redirectTo=${encodeURIComponent(pathname)}`)

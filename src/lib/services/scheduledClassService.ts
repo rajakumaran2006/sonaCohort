@@ -31,6 +31,8 @@ export interface CreateScheduledClassData {
   year: string
   section: string
   faculty_id: string
+  peer_tutor_id?: string
+  allowPastDate?: boolean
   topics?: string
   image_link?: string
   start_time?: string
@@ -174,25 +176,36 @@ export class ScheduledClassService {
       const today = new Date()
       today.setHours(0, 0, 0, 0)
 
-      // Allow scheduling for today and future dates (reject only past dates)
-      if (scheduledDate < today) {
+      // Allow scheduling for today and future dates (unless allowPastDate is set for direct session logging)
+      if (!data.allowPastDate && scheduledDate < today) {
         logger.info('Scheduled date is in the past. Not creating scheduled classes.')
         return false
       }
 
+      const normalizedTopics = data.topics?.trim() || null
+      const normalizedStartTime = data.start_time?.trim() || null
+      const normalizedEndTime = data.end_time?.trim() || null
+      const normalizedLink = data.link?.trim() || null
+
       // Always create scheduled classes strictly for peer tutors in THIS batch & section
-      logger.info('Fetching peer tutors for:', { faculty_id: finalFacultyId, dept: normalizedDept, year: normalizedYear, section: normalizedSection })
+      let peerTutor: { id: string }[] | null = null
+      if (data.peer_tutor_id) {
+        peerTutor = [{ id: data.peer_tutor_id }]
+      } else {
+        logger.info('Fetching peer tutors for:', { faculty_id: finalFacultyId, dept: normalizedDept, year: normalizedYear, section: normalizedSection })
 
-      const { data: peerTutor, error: tutorsError } = await supabase
-        .from('peer_tutors')
-        .select('id')
-        .eq('faculty_id', finalFacultyId)
-        .eq('year', normalizedYear)
-        .eq('section', normalizedSection)
+        const { data: fetchedTutors, error: tutorsError } = await supabase
+          .from('peer_tutors')
+          .select('id')
+          .eq('faculty_id', finalFacultyId)
+          .eq('year', normalizedYear)
+          .eq('section', normalizedSection)
 
-      if (tutorsError) {
-        logger.error('Error fetching peer tutors:', tutorsError)
-        return false
+        if (tutorsError) {
+          logger.error('Error fetching peer tutors:', tutorsError)
+          return false
+        }
+        peerTutor = fetchedTutors
       }
 
       logger.info('Found peer tutors:', peerTutor?.length || 0)
@@ -228,10 +241,10 @@ export class ScheduledClassService {
             section: normalizedSection,
             faculty_id: finalFacultyId,
             peer_tutor_id: null,
-            topics: data.topics,
-            start_time: data.start_time,
-            end_time: data.end_time,
-            link: data.link
+            topics: normalizedTopics,
+            start_time: normalizedStartTime,
+            end_time: normalizedEndTime,
+            link: normalizedLink
           })
 
         if (placeholderError) {
@@ -291,10 +304,10 @@ export class ScheduledClassService {
         section: normalizedSection,
         faculty_id: finalFacultyId,
         peer_tutor_id: tutor.id,
-        topics: data.topics,
-        start_time: data.start_time,
-        end_time: data.end_time,
-        link: data.link
+        topics: normalizedTopics,
+        start_time: normalizedStartTime,
+        end_time: normalizedEndTime,
+        link: normalizedLink
       }))
 
       const { error: insertError } = await supabase
@@ -853,12 +866,12 @@ export class ScheduledClassService {
       }
 
       if (data.topics !== undefined) {
-        updateData.topics = data.topics
+        updateData.topics = data.topics.trim()
         updateData.topics_completed = data.topics.trim().length > 0
       }
-      if (data.start_time !== undefined) updateData.start_time = data.start_time
-      if (data.end_time !== undefined) updateData.end_time = data.end_time
-      if (data.link !== undefined) updateData.link = data.link
+      if (data.start_time !== undefined) updateData.start_time = data.start_time.trim() || null
+      if (data.end_time !== undefined) updateData.end_time = data.end_time.trim() || null
+      if (data.link !== undefined) updateData.link = data.link.trim() || null
       if (data.class_id !== undefined) updateData.class_id = data.class_id
 
       logger.info('Updating with data:', updateData)

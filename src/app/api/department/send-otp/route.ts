@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { OtpService } from '@/lib/services/otpService'
 import { logger } from '@/lib/logger'
-import { MicrosoftTokenService } from '@/lib/auth/microsoftTokenService'
+import { resolveMicrosoftAccessToken } from '@/lib/auth/microsoftServerToken'
 
 export async function POST(request: NextRequest) {
   try {
@@ -59,13 +59,13 @@ export async function POST(request: NextRequest) {
     const content = `Dear ${user.user_metadata?.name || 'Faculty Incharge'},\n\nYour security verification OTP to delete the batch "${dept.name}" (ID: ${dept.id}) and remove all associated records is:\n\n${otp}\n\nThis OTP is valid for 10 minutes. If you did not request this batch deletion, please ignore this email immediately.\n\nRegards,\nSona Cohort Security System`
 
     try {
-      const { data: { session } } = await supabase.auth.getSession()
-      let accessToken = session?.provider_token
-
-      if (!accessToken) {
-        const tokenData = await MicrosoftTokenService.refreshAccessToken(user.id)
-        accessToken = tokenData?.accessToken || undefined
-      }
+      const resolvedToken = await resolveMicrosoftAccessToken({
+        supabase,
+        user,
+        request,
+        allowAppOnly: false,
+      })
+      const accessToken = resolvedToken.accessToken || undefined
 
       if (accessToken) {
         const message = {

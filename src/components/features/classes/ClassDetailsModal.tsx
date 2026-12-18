@@ -84,7 +84,7 @@ export default function ClassDetailsModal({ isOpen, onClose, classItem, userEmai
          
          const { data: foundScheduledClass } = await supabase
             .from('scheduled_classes')
-            .select('id, topics, start_time, end_time, link, image_link, completion_status')
+            .select('id, topics, start_time, end_time, link, completion_status')
             .eq('class_id', selectedClassId || classItem.id)
             .eq('peer_tutor_id', tutorIdToUse)
             .eq('scheduled_date', targetDate)
@@ -373,7 +373,9 @@ export default function ClassDetailsModal({ isOpen, onClose, classItem, userEmai
                 year: classItem.year,
                 section: classItem.section,
                 faculty_id: classItem.faculty_id,
-                topics: topics,
+                peer_tutor_id: peertutorsId,
+                allowPastDate: true,
+                topics: topics.trim(),
                 start_time: startTime,
                 end_time: endTime,
                 link: meetingLink

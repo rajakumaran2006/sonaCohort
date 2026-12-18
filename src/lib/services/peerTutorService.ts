@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
-import { MicrosoftGraphService } from '../auth/microsoftGraph'
+import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '../auth/microsoftGraph'
 import { MicrosoftUser } from '@/lib/types'
 import { getEmailVariants } from '@/lib/utils/emailUtils'
 import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
@@ -246,12 +246,15 @@ export class peertutorservice {
   static async isAlreadypeertutors(email: string, facultyId?: string): Promise<boolean> {
     try {
       const supabase = createClient()
-      const variants = getEmailVariants(email)
+      const cleanEmail = (email || '').trim().toLowerCase()
+      if (!cleanEmail) return false
+      const variants = getEmailVariants(cleanEmail)
+      const orFilter = variants.map(v => `email.ilike.${v}`).join(',')
 
       let query = supabase
         .from('peer_tutors')
         .select('id')
-        .in('email', variants)
+        .or(orFilter)
 
       if (isValidUUID(facultyId)) {
         query = query.eq('faculty_id', facultyId)
@@ -633,6 +636,9 @@ export class peertutorservice {
       const searchResults = await MicrosoftGraphService.searchUsers(query)
       return searchResults
     } catch (error) {
+      if (error instanceof MicrosoftConnectRequiredError) {
+        throw error
+      }
       logger.error('Error searching available students:', error)
       return []
     }

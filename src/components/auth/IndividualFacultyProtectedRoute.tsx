@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FacultyService } from '@/lib/services/facultyService'
+import { SESSION_EXPIRED_STORAGE_KEY } from '@/lib/auth/sessionCleanup'
 
 interface IndividualFacultyProtectedRouteProps {
   children: React.ReactNode
@@ -32,7 +33,11 @@ export default function IndividualFacultyProtectedRoute({ children }: Individual
   useEffect(() => {
     if (!loading && !isVerifying) {
       if (!user) {
-        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
+        const hasExpired =
+          typeof window !== 'undefined' &&
+          Boolean(sessionStorage.getItem(SESSION_EXPIRED_STORAGE_KEY))
+        const expiredParam = hasExpired ? '&session_expired=true' : ''
+        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}${expiredParam}`)
       } else if (!isFaculty) {
         logger.info('User is not authorized as faculty:', user.email)
         router.push(`/login?error=no_access&redirectTo=${encodeURIComponent(pathname)}`)

@@ -46,19 +46,19 @@ function DetectRoleContent() {
           throw new Error('Failed to detect roles')
         }
 
-        const { roles, dashboardPaths } = await response.json()
+        const { roles, dashboardPaths, hasInactiveOnlyAccess } = await response.json()
 
         logger.info('Detected roles:', roles)
         logger.info('Dashboard paths:', dashboardPaths)
 
-        // If user has no roles, they don't have access
+        // If user has no active roles, show appropriate error message
         if (!roles || roles.length === 0) {
-          setStatus('No access found, redirecting...')
-          router.push('/login?error=no_access')
+          setStatus('No active batch access found, redirecting...')
+          router.push(`/login?error=${hasInactiveOnlyAccess ? 'inactive_batch' : 'no_access'}`)
           return
         }
 
-        // If user has exactly one role, check for multiple batches before redirecting
+        // If user has exactly one role, check for multiple active batches before redirecting
         if (roles.length === 1) {
           const role = roles[0]
           const dashboardPath = dashboardPaths[role]
@@ -81,18 +81,36 @@ function DetectRoleContent() {
               if (depts.length > 1) {
                 router.push('/auth/select-department')
                 return
+              } else if (depts.length === 1 && typeof window !== 'undefined') {
+                const storageKey = `active_faculty_dept_id_${user.email.toLowerCase()}`
+                sessionStorage.setItem(storageKey, depts[0].id)
+                localStorage.setItem(storageKey, depts[0].id)
+                localStorage.setItem('active_faculty_dept_id', depts[0].id)
+                document.cookie = `active_faculty_dept_id=${depts[0].id}; path=/; max-age=2592000; SameSite=Lax`
               }
             } else if (role === 'peer') {
               const allocs = await peertutorsAuthService.getAllpeertutorsByEmail(user.email)
               if (allocs.length > 1) {
                 router.push('/auth/select-department?role=peer')
                 return
+              } else if (allocs.length === 1 && typeof window !== 'undefined') {
+                const storageKey = `active_peer_tutor_id_${user.email.toLowerCase()}`
+                sessionStorage.setItem(storageKey, allocs[0].id)
+                localStorage.setItem(storageKey, allocs[0].id)
+                localStorage.setItem('active_peer_tutor_id', allocs[0].id)
+                document.cookie = `active_peer_tutor_id=${allocs[0].id}; path=/; max-age=2592000; SameSite=Lax`
               }
             } else if (role === 'student') {
               const allocs = await StudentService.getAllStudentAllocationsByEmail(user.email)
               if (allocs.length > 1) {
                 router.push('/auth/select-department?role=student')
                 return
+              } else if (allocs.length === 1 && typeof window !== 'undefined') {
+                const storageKey = `active_student_id_${user.email.toLowerCase()}`
+                sessionStorage.setItem(storageKey, allocs[0].id)
+                localStorage.setItem(storageKey, allocs[0].id)
+                localStorage.setItem('active_student_id', allocs[0].id)
+                document.cookie = `active_student_id=${allocs[0].id}; path=/; max-age=2592000; SameSite=Lax`
               }
             }
           }

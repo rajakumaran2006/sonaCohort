@@ -1156,8 +1156,7 @@ export class AttendanceService {
             topics,
             dept,
             faculty_id,
-            link,
-            image_link
+            link
           )
         `)
         .eq('student_id', studentId)

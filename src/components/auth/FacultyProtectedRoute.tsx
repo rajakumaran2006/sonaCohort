@@ -6,6 +6,8 @@ import { logger } from '@/lib/logger'
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FacultyService } from '@/lib/services/facultyService'
+import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
+import { getLoginMethodCookie, SESSION_EXPIRED_STORAGE_KEY } from '@/lib/auth/sessionCleanup'
 import FacultySidebar from '@/components/layout/FacultySidebar'
 import { FacultyDepartmentProvider } from '@/lib/contexts/FacultyDepartmentContext'
 
@@ -14,7 +16,7 @@ interface FacultyProtectedRouteProps {
 }
 
 export default function FacultyProtectedRoute({ children }: FacultyProtectedRouteProps) {
-  const { user, loading } = useAuth()
+  const { user, session, loading } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -34,11 +36,43 @@ export default function FacultyProtectedRoute({ children }: FacultyProtectedRout
     retry: false,
   })
 
+  // Validate Microsoft OAuth session periodically for Microsoft logins
+  useEffect(() => {
+    if (!department || !user) return
+
+    const loginMethod = getLoginMethodCookie()
+    const isMicrosoftLogin =
+      loginMethod === 'azure' ||
+      (loginMethod !== 'password' &&
+        (!!session?.provider_token || user?.app_metadata?.provider === 'azure'))
+
+    if (!isMicrosoftLogin) return
+
+    const validateSession = async () => {
+      try {
+        await MicrosoftGraphService.ensureSessionValid()
+      } catch (err) {
+        logger.error('FacultyProtectedRoute: Session validation error:', err)
+      }
+    }
+
+    void validateSession()
+    const intervalId = setInterval(() => {
+      void validateSession()
+    }, 14 * 60 * 1000)
+
+    return () => clearInterval(intervalId)
+  }, [department, user, session?.provider_token])
+
   // Handle redirects based on query state
   useEffect(() => {
     if (!loading && !isVerifying) {
       if (!user) {
-        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
+        const hasExpired =
+          typeof window !== 'undefined' &&
+          Boolean(sessionStorage.getItem(SESSION_EXPIRED_STORAGE_KEY))
+        const expiredParam = hasExpired ? '&session_expired=true' : ''
+        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}${expiredParam}`)
       } else if (error || !department) {
         logger.info('No faculty access found for user:', user.email)
         router.push(`/login?error=faculty_access_denied&redirectTo=${encodeURIComponent(pathname)}`)

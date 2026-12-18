@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
+import { SESSION_EXPIRED_STORAGE_KEY } from '@/lib/auth/sessionCleanup'
 import PeerSidebar from '@/components/layout/PeerSidebar'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
 
@@ -41,7 +42,11 @@ export default function PeerProtectedRoute({ children }: PeerProtectedRouteProps
   useEffect(() => {
     if (!loading && !isVerifying) {
       if (!user) {
-        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
+        const hasExpired =
+          typeof window !== 'undefined' &&
+          Boolean(sessionStorage.getItem(SESSION_EXPIRED_STORAGE_KEY))
+        const expiredParam = hasExpired ? '&session_expired=true' : ''
+        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}${expiredParam}`)
       } else if (error || !ispeertutors) {
         router.push(`/login?error=peer_access_denied&redirectTo=${encodeURIComponent(pathname)}`)
       }

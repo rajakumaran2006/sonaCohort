@@ -102,24 +102,26 @@ export class AdditionalClassService {
       // Resolve tutor metadata for batch isolation
       const { data: tutorMeta } = await supabase
         .from('peer_tutors')
-        .select('faculty_id, dept, year, section')
+        .select('faculty_id, dept')
         .eq('id', peertutorsId)
         .maybeSingle()
 
+      const normalizedStartTime = startTime?.trim() || null
+      const normalizedEndTime = endTime?.trim() || null
+      const normalizedLink = createLink(link?.trim() || '') || null
+
       const basePayload = {
         peer_tutor_id: peertutorsId,
-        subject_name: subjectName,
-        topic: topic,
+        subject_name: subjectName.trim(),
+        topic: topic.trim(),
         class_date: classDate,
-        start_time: startTime,
-        end_time: endTime,
-        link: link
+        start_time: normalizedStartTime,
+        end_time: normalizedEndTime,
+        link: normalizedLink
       }
 
       const extendedPayload = tutorMeta ? {
         ...basePayload,
-        year: tutorMeta.year,
-        section: tutorMeta.section,
         ...(tutorMeta.faculty_id ? { faculty_id: tutorMeta.faculty_id } : {}),
         ...(tutorMeta.dept ? { dept: tutorMeta.dept } : {}),
       } : basePayload
@@ -449,14 +451,14 @@ export class AdditionalClassService {
         updated_at: new Date().toISOString()
       }
 
-      if (data.subject_name !== undefined) updateData.subject_name = data.subject_name
-      if (data.topic !== undefined) updateData.topic = data.topic
+      if (data.subject_name !== undefined) updateData.subject_name = data.subject_name.trim()
+      if (data.topic !== undefined) updateData.topic = data.topic.trim()
       if (data.class_date !== undefined) updateData.class_date = data.class_date
       
-      // Handle optional fields: convert empty strings to null if needed, or update if provided
-      if (data.start_time !== undefined) updateData.start_time = data.start_time || null
-      if (data.end_time !== undefined) updateData.end_time = data.end_time || null
-      if (data.link !== undefined) updateData.link = createLink(data.link) || null
+      // Handle optional fields: convert empty strings to null for PostgreSQL time columns
+      if (data.start_time !== undefined) updateData.start_time = data.start_time.trim() || null
+      if (data.end_time !== undefined) updateData.end_time = data.end_time.trim() || null
+      if (data.link !== undefined) updateData.link = createLink(data.link.trim()) || null
 
 
       const { error } = await supabase

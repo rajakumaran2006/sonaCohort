@@ -95,7 +95,7 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
   const [isDeleting, setIsDeleting] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [initialClassState, setInitialClassState] = useState<typeof newClass | null>(null)
-  const [isLinkMandatory, setIsLinkMandatory] = useState(true)
+  const [isLinkMandatory, setIsLinkMandatory] = useState(false)
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState('')
@@ -167,6 +167,7 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
     const fetchSettings = async () => {
       if (!peertutorsInfo?.faculty_id && !peertutorsInfo?.dept) {
         logger.warn('No batch info found in peer tutor info, skipping settings fetch')
+        setIsLinkMandatory(false)
         return
       }
 
@@ -178,15 +179,17 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
           : null
 
         if (facultyDept) {
-          // Explicit check: only true if it is NOT false. (null/undefined => true)
-          const isMandatory = facultyDept.is_class_link_mandatory !== false
+          // Explicit opt-in: only true if faculty enabled mandatory links (null/undefined/false => false)
+          const isMandatory = facultyDept.is_class_link_mandatory === true
           logger.info(`Mandatory link setting retrieved: ${isMandatory}`)
           setIsLinkMandatory(isMandatory)
         } else {
           logger.warn(`Could not retrieve faculty settings for batch: ${peertutorsInfo.faculty_id || peertutorsInfo.dept}`)
+          setIsLinkMandatory(false)
         }
       } catch (error) {
         logger.error('Error fetching class settings:', error)
+        setIsLinkMandatory(false)
       }
     }
 
@@ -299,16 +302,16 @@ export default function AdditionalClassesTab({ peertutorsInfo, assignedStudents,
           })
           
           // Update attendance
-          await AdditionalClassService.updateAttendanceForAdditionalClass(editingId, peertutorsInfo.id, newClass.students)
+          const attSuccess = await AdditionalClassService.updateAttendanceForAdditionalClass(editingId, peertutorsInfo.id, newClass.students)
 
-          if (success) {
+          if (success && attSuccess) {
             await loadAdditionalClasses()
             setShowAddForm(false)
             setEditingId(null)
             resetForm()
             toast.success('Class updated successfully')
           } else {
-             toast.error('Failed to update class')
+             toast.error(success ? 'Updated class details, but failed to update attendance' : 'Failed to update class')
           }
 
       } else {

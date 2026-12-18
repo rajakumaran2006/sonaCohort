@@ -6,6 +6,9 @@ import { cn } from '@/lib/utils'
 import { MicrosoftUser } from '@/lib/types'
 import { FacultyService } from '@/lib/services/facultyService'
 import { ScheduledClassService } from '@/lib/services/scheduledClassService'
+import { MicrosoftConnectRequiredError } from '@/lib/auth/microsoftGraph'
+import MicrosoftSessionBanner from '@/components/auth/MicrosoftSessionBanner'
+import { useMicrosoftSession } from '@/lib/hooks/useMicrosoftSession'
 import { logger } from '@/lib/logger'
 
 interface AddFacultyModalProps {
@@ -70,13 +73,25 @@ export default function AddFacultyModal({
     try {
       const results = await FacultyService.searchAvailableUsers(searchQuery)
       setSearchResults(results)
-    } catch {
+    } catch (err) {
+      if (err instanceof MicrosoftConnectRequiredError) {
+        msSession.markNeedsConnect(err.message)
+        setSearchResults([])
+        return
+      }
       setError('Failed to search for users. Please try again.')
       setSearchResults([])
     } finally {
       setIsSearching(false)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery])
+
+  const msSession = useMicrosoftSession(isOpen, 'directory', () => {
+    if (searchQuery.trim()) {
+      void handleSearch()
+    }
+  })
 
   // Debounced search
   useEffect(() => {
@@ -231,6 +246,18 @@ export default function AddFacultyModal({
 
           {step === 'search' ? (
             <div className="space-y-6">
+              <MicrosoftSessionBanner
+                compact
+                needsConnect={msSession.needsConnect}
+                connected={msSession.connected}
+                isChecking={msSession.isChecking}
+                isConnecting={msSession.isConnecting}
+                msEmail={msSession.msEmail}
+                source={msSession.source}
+                connectError={msSession.connectError}
+                onConnect={msSession.connect}
+                purposeLabel="search and add faculty members from Microsoft"
+              />
               <div className="flex gap-2">
                 <div className="relative group flex-1">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">

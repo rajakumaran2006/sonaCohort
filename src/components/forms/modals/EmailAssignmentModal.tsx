@@ -3,8 +3,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { X, MagnifyingGlass, CircleNotch, Envelope, User, CheckCircle, WarningCircle } from '@phosphor-icons/react'
 import { StudentService, Student } from '@/lib/services/studentService'
-import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
+import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '@/lib/auth/microsoftGraph'
 import { MicrosoftUser } from '@/lib/types'
+import MicrosoftSessionBanner from '@/components/auth/MicrosoftSessionBanner'
+import { useMicrosoftSession } from '@/lib/hooks/useMicrosoftSession'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
@@ -39,13 +41,25 @@ export default function EmailAssignmentModal({
       const results = await MicrosoftGraphService.searchUsers(searchQuery)
       setSearchResults(results)
     } catch (error) {
+      if (error instanceof MicrosoftConnectRequiredError) {
+        msSession.markNeedsConnect(error.message)
+        setSearchResults([])
+        return
+      }
       logger.error('Error searching Microsoft Graph:', error)
       toast.error('Failed to search users')
       setSearchResults([])
     } finally {
       setIsSearching(false)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery])
+
+  const msSession = useMicrosoftSession(true, 'directory', () => {
+    if (searchQuery.trim()) {
+      void handleSearch()
+    }
+  })
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -115,6 +129,18 @@ export default function EmailAssignmentModal({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 min-h-0">
           {!showConfirmation ? (
             <>
+              <MicrosoftSessionBanner
+                compact
+                needsConnect={msSession.needsConnect}
+                connected={msSession.connected}
+                isChecking={msSession.isChecking}
+                isConnecting={msSession.isConnecting}
+                msEmail={msSession.msEmail}
+                source={msSession.source}
+                connectError={msSession.connectError}
+                onConnect={msSession.connect}
+                purposeLabel="search Microsoft users and assign their email"
+              />
               {/* MagnifyingGlass Bar */}
               <div className="relative mb-4 sm:mb-6">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">

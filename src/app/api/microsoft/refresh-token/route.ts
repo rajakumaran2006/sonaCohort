@@ -1,53 +1,96 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
 import { createClient } from '@/lib/supabase/server'
-import { MicrosoftTokenService } from '@/lib/auth/microsoftTokenService'
+import {
+  resolveMicrosoftAccessToken,
+  setMicrosoftSessionCookies,
+} from '@/lib/auth/microsoftServerToken'
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient()
-    
-    // Authenticate the user securely
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
 
     if (userError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json(
+        { error: 'Unauthorized', sessionExpired: true, requiresReauth: true },
+        { status: 401 }
+      )
     }
 
-    const userId = user.id
+    // First, try to refresh the Supabase session (for primary Azure OAuth logins)
+    const {
+      data: { session: refreshedSession },
+      error: refreshError,
+    } = await supabase.auth.refreshSession()
 
-    // Get the session for token operations
-    // const { data: { session } } = await supabase.auth.getSession()
-
-    // First, try to refresh the Supabase session (this might give us a new provider_token)
-    const { data: { session: refreshedSession }, error: refreshError } = await supabase.auth.refreshSession()
-    
     if (!refreshError && refreshedSession?.provider_token) {
-      // Supabase refresh worked, return the new token
-      return NextResponse.json({ 
+      return NextResponse.json({
         accessToken: refreshedSession.provider_token,
-        source: 'supabase_refresh'
+        source: 'supabase_refresh',
+        connected: true,
       })
     }
 
-    // If Supabase refresh didn't give us a token, use our stored refresh token
-    logger.info('Supabase refresh did not return provider_token, using stored refresh token')
-    
-    const tokenData = await MicrosoftTokenService.refreshAccessToken(userId)
-    
-    if (!tokenData) {
-      logger.warn('Failed to refresh Microsoft token - user needs to re-authenticate')
-      return NextResponse.json({ 
-        error: 'Token refresh failed. Please sign in again.',
-        requiresReauth: true 
-      }, { status: 401 })
+    // Otherwise resolve via connected Microsoft session, user_tokens, or app-only credentials
+    const { searchParams } = new URL(request.url)
+    const allowAppOnly = (searchParams.get('purpose') || 'directory') === 'directory'
+
+    const resolved = await resolveMicrosoftAccessToken({
+      supabase,
+      user,
+      request,
+      allowAppOnly,
+      forceRefresh: true,
+    })
+
+    if (resolved.accessToken) {
+      const response = NextResponse.json({
+        accessToken: resolved.accessToken,
+        expiresAt: resolved.expiresAt,
+        source: resolved.source,
+        connected: true,
+        msEmail: resolved.msEmail,
+      })
+
+      if (
+        resolved.source === 'ms_connect_refreshed' ||
+        resolved.source === 'user_tokens_refreshed'
+      ) {
+        setMicrosoftSessionCookies(response, {
+          userId: user.id,
+          accessToken: resolved.accessToken,
+          refreshToken: resolved.updatedRefreshToken,
+          msEmail: resolved.msEmail,
+          expiresAt: resolved.expiresAt,
+        })
+      }
+
+      return response
     }
 
-    return NextResponse.json({ 
-      accessToken: tokenData.accessToken,
-      expiresAt: tokenData.expiresAt,
-      source: 'azure_refresh'
-    })
+    if (resolved.needsMicrosoftConnect) {
+      return NextResponse.json({
+        accessToken: null,
+        connected: false,
+        needsMicrosoftConnect: true,
+        requiresReauth: false,
+      })
+    }
+
+    logger.warn('Failed to refresh Microsoft token - user needs to re-authenticate')
+    return NextResponse.json(
+      {
+        error: 'Token refresh failed. Please sign in again.',
+        requiresReauth: true,
+        sessionExpired: true,
+      },
+      { status: 401 }
+    )
   } catch (error) {
     logger.error('Error refreshing Microsoft token:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
