@@ -1,8 +1,10 @@
 import { createClient } from '@/lib/supabase/client'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { logger } from '@/lib/logger'
-import { MicrosoftGraphService } from '../auth/microsoftGraph'
+import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '../auth/microsoftGraph'
 import { peertutorservice } from './peerTutorService'
 import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
+import { getEmailVariants } from '@/lib/utils/emailUtils'
 
 import { MicrosoftUser } from '@/lib/types'
 
@@ -257,36 +259,27 @@ export class StudentService {
   }
 
   /**
-   * Check if an email belongs to a student (optionally scoped to a specific batch)
+   * Check if an email belongs to an active student (optionally scoped to a specific batch)
    */
-  static async isStudent(email: string, facultyId?: string): Promise<boolean> {
+  static async isStudent(email: string, facultyId?: string, supabaseClient?: SupabaseClient): Promise<boolean> {
     try {
-      const supabase = createClient()
-      
-      let query = supabase
-        .from('peer_students')
-        .select('id')
-        .ilike('email', email)
-        .eq('peer_tutor', false)
-
+      const activeAllocations = await this.getAllStudentAllocationsByEmail(email, supabaseClient, false)
       if (isValidUUID(facultyId)) {
-        query = query.eq('faculty_id', facultyId)
+        return activeAllocations.some(a => a.faculty_id === facultyId)
       }
-
-      const { data, error } = await query
-        .limit(1)
-        .maybeSingle()
-
-      if (error && error.code !== 'PGRST116') { // PGRST116 = no rows returned
-        logger.error('Error checking if email is student:', error)
-        return false
-      }
-
-      return !!data
+      return activeAllocations.length > 0
     } catch (error) {
       logger.error('Error in isStudent:', error)
       return false
     }
+  }
+
+  /**
+   * Check if an email exists in any student allocation (active or inactive batch)
+   */
+  static async hasAnyStudentAllocation(email: string, supabaseClient?: SupabaseClient): Promise<boolean> {
+    const allAllocations = await this.getAllStudentAllocationsByEmail(email, supabaseClient, true)
+    return allAllocations.length > 0
   }
 
   /**
@@ -330,37 +323,18 @@ export class StudentService {
    */
   static async getStudentWithPeerTutorByEmail(email: string, deptName?: string, facultyId?: string): Promise<StudentWithpeertutors | null> {
     try {
-      const supabase = createClient()
-      
-      let query = supabase
-        .from('peer_students')
-        .select(`
-          *,
-          assigned_peer_tutor:assigned_peer_tutor_id (
-            id,
-            name,
-            email
-          )
-        `)
-        .ilike('email', email)
-        .eq('peer_tutor', false)
+      const activeAllocations = await this.getAllStudentAllocationsByEmail(email, undefined, false)
+      if (activeAllocations.length === 0) return null
 
-      const filter = buildDepartmentFilter(deptName, facultyId)
-      if (filter) {
-        query = query.or(filter)
+      if (isValidUUID(facultyId)) {
+        return activeAllocations.find(a => a.faculty_id === facultyId) || null
+      }
+      if (deptName) {
+        const cleanDept = deptName.trim().toLowerCase()
+        return activeAllocations.find(a => (a.dept || '').trim().toLowerCase() === cleanDept) || null
       }
 
-      const { data, error } = await query
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-
-      if (error) {
-        logger.error('Error getting student with peer tutor by email:', error)
-        return null
-      }
-
-      return data as StudentWithpeertutors
+      return activeAllocations[0] || null
     } catch (error) {
       logger.error('Error in getStudentWithPeerTutorByEmail:', error)
       return null
@@ -368,38 +342,76 @@ export class StudentService {
   }
 
   /**
-   * Get all student allocations for a user by email
+   * Get student allocations for a user by email.
+   * By default returns ONLY active batches, ordered with the newly created active batch first.
    */
-  static async getAllStudentAllocationsByEmail(email: string): Promise<StudentWithpeertutors[]> {
+  static async getAllStudentAllocationsByEmail(
+    email: string,
+    supabaseClient?: SupabaseClient,
+    includeInactive: boolean = false
+  ): Promise<StudentWithpeertutors[]> {
     try {
-      const supabase = createClient()
-      
-      const { data, error } = await supabase
-        .from('peer_students')
-        .select(`
-          *,
-          assigned_peer_tutor:assigned_peer_tutor_id (
-            id,
-            name,
-            email
-          )
-        `)
-        .ilike('email', email.trim())
-        .eq('peer_tutor', false)
-        .order('created_at', { ascending: false })
+      const supabase = supabaseClient || createClient()
+      const cleanEmail = (email || '').trim().toLowerCase()
+      if (!cleanEmail) return []
+
+      const variants = getEmailVariants(cleanEmail)
+      const orFilter = variants.map(v => `email.ilike.${v}`).join(',')
+
+      const [{ data, error }, { data: deptRows }] = await Promise.all([
+        supabase
+          .from('peer_students')
+          .select(`
+            *,
+            assigned_peer_tutor:assigned_peer_tutor_id (
+              id,
+              name,
+              email
+            )
+          `)
+          .or(orFilter)
+          .eq('peer_tutor', false)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('departments')
+          .select('id, name, is_active, created_at')
+      ])
 
       if (error) {
         logger.error('Error getting all student allocations by email:', error)
         return []
       }
 
-      const sorted = (data || []).sort((a, b) => {
+      const deptById = new Map<string, { id: string; name: string; is_active?: boolean; created_at?: string }>()
+      const deptByName = new Map<string, { id: string; name: string; is_active?: boolean; created_at?: string }>()
+      for (const d of deptRows || []) {
+        deptById.set(d.id, d)
+        if (d.name) deptByName.set(d.name.trim().toLowerCase(), d)
+      }
+
+      const resolveDept = (s: StudentWithpeertutors) =>
+        (s.faculty_id ? deptById.get(s.faculty_id) : undefined) ||
+        (s.dept ? deptByName.get(s.dept.trim().toLowerCase()) : undefined)
+
+      const filtered = includeInactive
+        ? ((data || []) as StudentWithpeertutors[])
+        : ((data || []) as StudentWithpeertutors[]).filter((s) => {
+            const dept = resolveDept(s)
+            return dept ? dept.is_active !== false : true
+          })
+
+      // Always keep newly created active batch first
+      return filtered.sort((a, b) => {
+        const deptA = resolveDept(a)
+        const deptB = resolveDept(b)
+        const batchTimeA = deptA?.created_at ? new Date(deptA.created_at).getTime() : 0
+        const batchTimeB = deptB?.created_at ? new Date(deptB.created_at).getTime() : 0
+        if (batchTimeB !== batchTimeA) return batchTimeB - batchTimeA
+
         const timeA = a.created_at ? new Date(a.created_at).getTime() : 0
         const timeB = b.created_at ? new Date(b.created_at).getTime() : 0
         return timeB - timeA
       })
-
-      return sorted as StudentWithpeertutors[]
     } catch (error) {
       logger.error('Error in getAllStudentAllocationsByEmail:', error)
       return []
@@ -581,6 +593,9 @@ export class StudentService {
       const searchResults = await MicrosoftGraphService.searchUsers(query)
       return searchResults
     } catch (error) {
+      if (error instanceof MicrosoftConnectRequiredError) {
+        throw error
+      }
       logger.error('Error searching available students:', error)
       return []
     }

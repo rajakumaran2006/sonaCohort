@@ -20,6 +20,9 @@ import { toast } from 'sonner'
 import ChangePassword from '@/components/profile/ChangePassword'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import DeleteDepartmentModal from '@/components/forms/modals/DeleteDepartmentModal'
+import MicrosoftSessionBanner from '@/components/auth/MicrosoftSessionBanner'
+import { useMicrosoftSession } from '@/lib/hooks/useMicrosoftSession'
+import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
 
 // Types for recipients
 interface Recipient {
@@ -81,6 +84,7 @@ function SettingsContent() {
   const [emailTab, setEmailTab] = useState<'daily' | 'send_mail'>(
     tabParam === 'send_mail' ? 'send_mail' : 'daily'
   )
+  const msMailSession = useMicrosoftSession(emailTab === 'send_mail', 'mail')
 
   // Sync emailTab with URL query param when navigating from search bar
   useEffect(() => {
@@ -108,7 +112,7 @@ function SettingsContent() {
   const [superadmins, setSuperadmins] = useState<Superadmin[]>([])
 
   // Class Gear
-  const [isClassLinkMandatory, setIsClassLinkMandatory] = useState(true)
+  const [isClassLinkMandatory, setIsClassLinkMandatory] = useState(false)
 
   // Academic Year Gear
   const [academicYear, setAcademicYear] = useState<string>('')
@@ -169,7 +173,7 @@ function SettingsContent() {
       // Load settings
       if (facultyDept) {
         setFacultyId(facultyDept.id)
-        setIsClassLinkMandatory(facultyDept.is_class_link_mandatory !== false) // Default to true if null/undefined
+        setIsClassLinkMandatory(facultyDept.is_class_link_mandatory === true) // Default to false if null/undefined
         setEnableDailyReminders(facultyDept.enable_daily_reminders || false)
         setEnablePendingReminders(facultyDept.enable_pending_reminders || false)
         setPendingThreshold(facultyDept.pending_class_threshold || 3)
@@ -485,6 +489,13 @@ function SettingsContent() {
       const data = await response.json()
 
       if (!response.ok) {
+        if (data.sessionExpired || (response.status === 401 && data.requiresReauth)) {
+          await MicrosoftGraphService.handleTokenExpiration()
+          return
+        }
+        if (data.needsMicrosoftConnect) {
+          msMailSession.markNeedsConnect(data.error)
+        }
         throw new Error(data.error || 'Failed to send email')
       }
 
@@ -1124,6 +1135,18 @@ function SettingsContent() {
                       <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-200">
                         {/* PaperPlaneTilt Envelope Section Moved Here */}
                         <div className="bg-white rounded-[32px] p-8 border border-gray-100 shadow-sm">
+                          <MicrosoftSessionBanner
+                            compact
+                            needsConnect={msMailSession.needsConnect}
+                            connected={msMailSession.connected}
+                            isChecking={msMailSession.isChecking}
+                            isConnecting={msMailSession.isConnecting}
+                            msEmail={msMailSession.msEmail}
+                            source={msMailSession.source}
+                            connectError={msMailSession.connectError}
+                            onConnect={msMailSession.connect}
+                            purposeLabel="send emails via Microsoft Outlook"
+                          />
                           {/* Status Message */}
                           {sendStatus && (
                             <div className={`mb-6 p-4 rounded-xl flex items-center gap-3 ${sendStatus.type === 'success'

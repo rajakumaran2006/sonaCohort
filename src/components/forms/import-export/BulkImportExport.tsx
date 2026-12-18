@@ -4,9 +4,11 @@ import { useState, useRef } from 'react'
 import { AssignmentService } from '@/lib/services/assignmentService'
 import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { StudentService, Student } from '@/lib/services/studentService'
-import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
+import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '@/lib/auth/microsoftGraph'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
+import MicrosoftSessionBanner from '@/components/auth/MicrosoftSessionBanner'
+import { useMicrosoftSession } from '@/lib/hooks/useMicrosoftSession'
 import * as XLSX from 'xlsx'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
@@ -56,6 +58,7 @@ export default function BulkImportExport({ dept, year, section, facultyId, onImp
   const [showImportPreview, setShowImportPreview] = useState(false)
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const msSession = useMicrosoftSession(true, 'directory')
 
 
   const handleExportData = async () => {
@@ -134,6 +137,11 @@ export default function BulkImportExport({ dept, year, section, facultyId, onImp
       setShowImportPreview(true)
       
     } catch (error) {
+      if (error instanceof MicrosoftConnectRequiredError) {
+        msSession.markNeedsConnect(error.message)
+        toast.warning('Please connect your Microsoft session before importing.')
+        return
+      }
       logger.error('Error reading Excel file:', error)
       toast.error('Error reading Excel file. Please check the file format and try again.')
     } finally {
@@ -372,6 +380,18 @@ export default function BulkImportExport({ dept, year, section, facultyId, onImp
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-6">
       <h3 className="text-lg font-medium text-gray-900 mb-4">Import/Export Peer Tutor Assignments</h3>
+      <MicrosoftSessionBanner
+        compact
+        needsConnect={msSession.needsConnect}
+        connected={msSession.connected}
+        isChecking={msSession.isChecking}
+        isConnecting={msSession.isConnecting}
+        msEmail={msSession.msEmail}
+        source={msSession.source}
+        connectError={msSession.connectError}
+        onConnect={msSession.connect}
+        purposeLabel="verify peer tutors and students from Microsoft during import"
+      />
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Export Section */}

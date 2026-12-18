@@ -95,18 +95,18 @@ export class MicrosoftTokenService {
   }
 
   /**
-   * Refresh the Microsoft access token using the stored refresh token
+   * Refresh a Microsoft access token directly using a provided refresh token.
    */
-  static async refreshAccessToken(userId: string, supabaseClient?: SupabaseClient): Promise<TokenData | null> {
+  static async refreshWithRefreshToken(
+    refreshToken: string,
+    userId?: string,
+    supabaseClient?: SupabaseClient
+  ): Promise<TokenData | null> {
     try {
-      const refreshToken = await this.getRefreshToken(userId, supabaseClient)
-      
       if (!refreshToken) {
-        logger.warn('No refresh token available for user:', userId)
         return null
       }
 
-      // Get Azure OAuth config from environment
       const clientId = process.env.AZURE_CLIENT_ID
       const clientSecret = process.env.AZURE_CLIENT_SECRET
       const tenantId = process.env.AZURE_TENANT_ID || 'common'
@@ -116,9 +116,8 @@ export class MicrosoftTokenService {
         return null
       }
 
-      // Call Azure's token endpoint to refresh the access token
       const tokenEndpoint = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`
-      
+
       const params = new URLSearchParams({
         client_id: clientId,
         client_secret: clientSecret,
@@ -136,29 +135,46 @@ export class MicrosoftTokenService {
       })
 
       if (!response.ok) {
-        const errorData = await response.json()
+        const errorData = await response.json().catch(() => ({}))
         logger.error('Azure token refresh failed:', errorData)
-        
-        // If refresh token is invalid/expired, delete it
-        if (errorData.error === 'invalid_grant') {
+
+        if (errorData.error === 'invalid_grant' && userId) {
           await this.deleteRefreshToken(userId)
         }
-        
+
         return null
       }
 
       const tokenData = await response.json()
 
-      // If Azure returns a new refresh token (token rotation), store it
-      if (tokenData.refresh_token && tokenData.refresh_token !== refreshToken) {
+      if (userId && tokenData.refresh_token && tokenData.refresh_token !== refreshToken) {
         await this.storeRefreshToken(userId, tokenData.refresh_token, supabaseClient)
       }
 
       return {
         accessToken: tokenData.access_token,
-        refreshToken: tokenData.refresh_token,
+        refreshToken: tokenData.refresh_token || refreshToken,
         expiresAt: tokenData.expires_in ? Date.now() + (tokenData.expires_in * 1000) : undefined
       }
+    } catch (error) {
+      logger.error('Error refreshing access token:', error)
+      return null
+    }
+  }
+
+  /**
+   * Refresh the Microsoft access token using the stored refresh token
+   */
+  static async refreshAccessToken(userId: string, supabaseClient?: SupabaseClient): Promise<TokenData | null> {
+    try {
+      const refreshToken = await this.getRefreshToken(userId, supabaseClient)
+
+      if (!refreshToken) {
+        logger.warn('No refresh token available for user:', userId)
+        return null
+      }
+
+      return await this.refreshWithRefreshToken(refreshToken, userId, supabaseClient)
     } catch (error) {
       logger.error('Error refreshing access token:', error)
       return null

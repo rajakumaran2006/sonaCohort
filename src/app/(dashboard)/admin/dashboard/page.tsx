@@ -15,7 +15,7 @@ import { Department } from '@/lib/types'
 import { Button, EmptyState, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui'
 import { AdminDashboardSkeleton } from '@/components/skeletons/AdminDashboardSkeleton'
 import { useSidebarCollapsed } from '@/lib/hooks/useSidebarCollapsed'
-import { Plus, PencilSimple, Trash, Buildings, Users, GraduationCap, User } from '@phosphor-icons/react'
+import { Plus, PencilSimple, Trash, Buildings, Users, GraduationCap, User, CheckCircle, PauseCircle } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
@@ -43,6 +43,7 @@ function AdminDashboardContent() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [departmentToDelete, setDepartmentToDelete] = useState<DepartmentWithCounts | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
   const [totalPeerTutors, setTotalPeerTutors] = useState(0)
   const [totalStudents, setTotalStudents] = useState(0)
   const [isCollapsed, setIsCollapsed] = useSidebarCollapsed()
@@ -110,6 +111,25 @@ function AdminDashboardContent() {
     setDeleteModalOpen(true)
   }
 
+  const handleToggleActiveStatus = async (department: DepartmentWithCounts) => {
+    const nextActive = department.is_active === false
+    setTogglingId(department.id)
+    try {
+      const updated = await DepartmentService.setDepartmentActiveStatus(department.id, nextActive)
+      if (updated) {
+        toast.success(`"${department.name}" marked as ${nextActive ? 'Active' : 'Inactive'}`)
+        await loadDepartments()
+      } else {
+        toast.error('Failed to update batch status. Please try again.')
+      }
+    } catch (error) {
+      logger.error('Error toggling batch active status:', error)
+      toast.error('An error occurred while updating batch status.')
+    } finally {
+      setTogglingId(null)
+    }
+  }
+
   const handleConfirmDelete = async () => {
     if (!departmentToDelete) return
 
@@ -134,8 +154,9 @@ function AdminDashboardContent() {
   
   // Calculate totals
   const totalDepartments = departments.length
+  const activeDepartmentsCount = departments.filter(d => d.is_active !== false).length
   const totalFaculty = new Set(
-    departments.map(d => d.faculty_email?.trim().toLowerCase()).filter(Boolean)
+    departments.filter(d => d.is_active !== false).map(d => d.faculty_email?.trim().toLowerCase()).filter(Boolean)
   ).size
 
   return (
@@ -187,9 +208,9 @@ function AdminDashboardContent() {
                          <Buildings className="w-3.5 h-3.5 text-gray-400" />
                       </div>
                    </div>
-                   <div className="text-4xl font-black text-gray-900 mb-6 tracking-tight">{totalDepartments}</div>
+                   <div className="text-4xl font-black text-gray-900 mb-6 tracking-tight">{activeDepartmentsCount}</div>
                    <div className="flex items-center text-[10px] text-black font-black tracking-widest bg-gray-100 w-fit px-3 py-1.5 rounded-xl border border-gray-100/50">
-                      <span>ACTIVE BATCHES</span>
+                      <span>ACTIVE OF {totalDepartments} BATCHES</span>
                    </div>
                 </div>
 
@@ -264,6 +285,7 @@ function AdminDashboardContent() {
                         <TableHeader className="bg-gray-50/50">
                           <TableRow className="border-gray-100 hover:bg-transparent">
                             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4 pl-6">Batch Name</TableHead>
+                            <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4">Status</TableHead>
                             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4">Faculty Member</TableHead>
                             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4">Email</TableHead>
                             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider py-4 text-center">Tutors</TableHead>
@@ -273,10 +295,33 @@ function AdminDashboardContent() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {departments.map((department) => (
-                            <TableRow key={department.id} className="border-gray-50 hover:bg-gray-50/50 transition-colors">
+                          {departments.map((department) => {
+                            const isActive = department.is_active !== false
+                            const isToggling = togglingId === department.id
+                            return (
+                            <TableRow key={department.id} className={`border-gray-50 hover:bg-gray-50/50 transition-colors ${!isActive ? 'opacity-65' : ''}`}>
                               <TableCell className="pl-6 py-4">
                                 <div className="text-sm font-bold text-gray-900">{department.name}</div>
+                              </TableCell>
+                              <TableCell className="py-4">
+                                <button
+                                  type="button"
+                                  disabled={isToggling}
+                                  onClick={() => handleToggleActiveStatus(department)}
+                                  title={isActive ? 'Click to set batch Inactive' : 'Click to set batch Active'}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all border cursor-pointer ${
+                                    isActive
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                      : 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
+                                  } ${isToggling ? 'opacity-50 cursor-wait' : ''}`}
+                                >
+                                  {isActive ? (
+                                    <CheckCircle weight="fill" className="w-3.5 h-3.5 text-emerald-600" />
+                                  ) : (
+                                    <PauseCircle weight="fill" className="w-3.5 h-3.5 text-gray-500" />
+                                  )}
+                                  <span>{isToggling ? 'Updating...' : isActive ? 'Active' : 'Inactive'}</span>
+                                </button>
                               </TableCell>
                               <TableCell className="py-4">
                                 <div className="text-sm font-medium text-gray-900">{department.faculty_name}</div>
@@ -302,6 +347,19 @@ function AdminDashboardContent() {
                               <TableCell className="text-right py-4 pr-6">
                                 <div className="flex items-center justify-end gap-1">
                                   <button
+                                    type="button"
+                                    disabled={isToggling}
+                                    onClick={() => handleToggleActiveStatus(department)}
+                                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
+                                      isActive
+                                        ? 'text-amber-700 bg-amber-50 hover:bg-amber-100'
+                                        : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                                    }`}
+                                    title={isActive ? 'Set Batch Inactive' : 'Set Batch Active'}
+                                  >
+                                    {isActive ? 'Deactivate' : 'Set Active'}
+                                  </button>
+                                  <button
                                     onClick={() => handleEditClick(department)}
                                     className="p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all duration-200"
                                     title="Edit Batch / Incharge"
@@ -318,7 +376,8 @@ function AdminDashboardContent() {
                                 </div>
                               </TableCell>
                             </TableRow>
-                          ))}
+                            )
+                          })}
                         </TableBody>
                       </Table>
                     </div>

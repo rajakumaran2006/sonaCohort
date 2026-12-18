@@ -63,7 +63,11 @@ export function PeerDepartmentProvider({ children }: { children: React.ReactNode
 
   // Persist resolved active batch ID
   useEffect(() => {
-    if (!user?.email || allocations.length === 0) return
+    if (!user?.email) return
+    if (allocations.length === 0) {
+      setSelectedTutorId(null)
+      return
+    }
 
     const storageKey = `active_peer_tutor_id_${user.email.toLowerCase()}`
     const savedId = getSavedTutorId(user.email, allocations)

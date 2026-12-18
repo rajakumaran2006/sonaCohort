@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { MicrosoftGraphService } from '../auth/microsoftGraph'
+import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '../auth/microsoftGraph'
 import { getEmailVariants } from '@/lib/utils/emailUtils'
 import { buildDepartmentFilter, isMissingSchemaError, isValidUUID } from '@/lib/utils/departmentFilter'
 export interface FacultyDepartment {
@@ -9,6 +9,7 @@ export interface FacultyDepartment {
   name: string
   faculty_name: string
   faculty_email: string
+  is_active?: boolean
   created_at: string
   admin_email?: string
   is_class_link_mandatory?: boolean
@@ -77,43 +78,57 @@ export class FacultyService {
     }
   }
   /**
-   * Get all departments managed by an Incharge / Faculty email
+   * Get all active batches managed by an Incharge / Faculty email (newest created first)
    * @param email Faculty member's email
    * @param supabaseClient Optional Supabase client instance
+   * @param includeInactive Optional flag to include inactive batches
    * @returns Array of FacultyDepartment objects
    */
-  static async getAllFacultyDepartments(email: string, supabaseClient?: SupabaseClient): Promise<FacultyDepartment[]> {
+  static async getAllFacultyDepartments(
+    email: string,
+    supabaseClient?: SupabaseClient,
+    includeInactive: boolean = false
+  ): Promise<FacultyDepartment[]> {
     try {
       if (!email || email.trim() === '') return []
       const supabase = supabaseClient || createClient()
       const normalizedEmail = email.trim().toLowerCase()
       const variants = getEmailVariants(normalizedEmail)
+      const orFilter = variants.map(v => `faculty_email.ilike.${v}`).join(',')
 
       const { data, error } = await supabase
         .from('departments')
         .select('*')
-        .in('faculty_email', variants)
-        .order('name', { ascending: true })
+        .or(orFilter)
+        .order('created_at', { ascending: false })
 
+      let matched: FacultyDepartment[] = []
       if (!error && data && data.length > 0) {
-        return data as FacultyDepartment[]
+        matched = data as FacultyDepartment[]
+      } else {
+        // Fallback: search substring matches if whitespace variations exist
+        const { data: candidates, error: fallbackError } = await supabase
+          .from('departments')
+          .select('*')
+          .ilike('faculty_email', `%${normalizedEmail}%`)
+          .order('created_at', { ascending: false })
+
+        if (!fallbackError && candidates) {
+          matched = (candidates as FacultyDepartment[]).filter(c => {
+            const stored = (c.faculty_email || '').toLowerCase().replace(/\s+/g, '').trim()
+            const incoming = normalizedEmail.replace(/\s+/g, '').trim()
+            return stored === incoming || variants.some(v => v.replace(/\s+/g, '').toLowerCase() === stored)
+          })
+        }
       }
 
-      // Fallback: search substring matches if exact in didn't match (e.g. whitespace variations)
-      const { data: candidates, error: fallbackError } = await supabase
-        .from('departments')
-        .select('*')
-        .ilike('faculty_email', `%${normalizedEmail}%`)
+      const filtered = includeInactive
+        ? matched
+        : matched.filter(d => d.is_active !== false)
 
-      if (fallbackError || !candidates) return []
-
-      const matches = (candidates as FacultyDepartment[]).filter(c => {
-        const stored = (c.faculty_email || '').toLowerCase().replace(/\s+/g, '').trim()
-        const incoming = normalizedEmail.replace(/\s+/g, '').trim()
-        return stored === incoming || variants.some(v => v.replace(/\s+/g, '') === stored)
-      })
-
-      return matches
+      return filtered.sort((a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      )
     } catch (error) {
       logger.error('Error in getAllFacultyDepartments:', error)
       return []
@@ -121,11 +136,7 @@ export class FacultyService {
   }
 
   /**
-   * Verify if a faculty member's email matches a department record
-   * @param email Faculty member's email from Microsoft authentication
-   * @param supabaseClient Optional Supabase client instance (for server-side usage)
-   * @param preferredDeptId Optional preferred department ID to select if user has multiple
-   * @returns Department information if verified, null otherwise
+   * Verify if a faculty member's email matches an active batch record (newest active first)
    */
   static async verifyFacultyAccess(email: string, supabaseClient?: SupabaseClient, preferredDeptId?: string): Promise<FacultyDepartment | null> {
     try {
@@ -134,74 +145,18 @@ export class FacultyService {
         return null
       }
 
-      const supabase = supabaseClient || createClient()
-      const normalizedEmail = email.trim().toLowerCase()
-      const variants = getEmailVariants(normalizedEmail)
-
-      // First, check if the departments table exists and is accessible
-      try {
-        const { error } = await supabase
-          .from('departments')
-          .select('id')
-          .limit(1)
-
-        if (error) {
-          logger.info('Departments table not accessible:', error.message)
-          return null
-        }
-      } catch (tableError) {
-        logger.info('Departments table check failed:', tableError)
+      const activeDepts = await this.getAllFacultyDepartments(email, supabaseClient, false)
+      if (activeDepts.length === 0) {
         return null
       }
 
-      // Query matching departments ordered by created_at.
-      // Notice: Do NOT use maybeSingle() because faculty can be assigned to multiple departments!
-      const { data, error } = await supabase
-        .from('departments')
-        .select('*')
-        .in('faculty_email', variants)
-        .order('created_at', { ascending: true })
-
-      if (error) {
-        logger.error('Error verifying faculty access:', error)
-        return null
+      if (preferredDeptId) {
+        const matched = activeDepts.find(d => d.id === preferredDeptId)
+        if (matched) return matched
       }
 
-      if (data && data.length > 0) {
-        if (preferredDeptId) {
-          const matched = (data as FacultyDepartment[]).find(d => d.id === preferredDeptId)
-          if (matched) return matched
-        }
-        logger.info('Faculty access verified for department:', data[0].name, 'for email:', normalizedEmail)
-        return data[0] as FacultyDepartment
-      }
-
-      // Fallback: fetch potential matches and compare after trimming/lowercasing
-      const { data: candidates, error: fallbackError } = await supabase
-        .from('departments')
-        .select('*')
-        .ilike('faculty_email', `%${normalizedEmail}%`)
-
-      if (fallbackError || !candidates || candidates.length === 0) {
-        return null
-      }
-
-      const matches = (candidates as FacultyDepartment[]).filter(c => {
-        const stored = (c.faculty_email || '').toLowerCase().replace(/\s+/g, '').trim()
-        const incoming = normalizedEmail.replace(/\s+/g, '').trim()
-        return stored === incoming || variants.some(v => v.replace(/\s+/g, '') === stored)
-      })
-
-      if (matches && matches.length > 0) {
-        if (preferredDeptId) {
-          const matched = matches.find(d => d.id === preferredDeptId)
-          if (matched) return matched
-        }
-        logger.info('Faculty access verified via fallback for department:', matches[0].name)
-        return matches[0]
-      }
-
-      return null
+      logger.info('Faculty access verified for batch:', activeDepts[0].name, 'for email:', email.trim().toLowerCase())
+      return activeDepts[0]
     } catch (error) {
       logger.error('Error in verifyFacultyAccess:', error)
       return null
@@ -272,24 +227,24 @@ export class FacultyService {
   }
 
   /**
-   * Get all departments for overview purposes
-   * @returns List of all departments
+   * Get all batches for overview purposes (active only by default, newest first)
    */
-  static async getAllDepartments(): Promise<FacultyDepartment[]> {
+  static async getAllDepartments(includeInactive: boolean = false): Promise<FacultyDepartment[]> {
     try {
       const supabase = createClient()
 
       const { data, error } = await supabase
         .from('departments')
         .select('*')
-        .order('name')
+        .order('created_at', { ascending: false })
 
       if (error) {
         logger.error('Error getting all departments:', error)
         return []
       }
 
-      return data as FacultyDepartment[] || []
+      const list = (data as FacultyDepartment[]) || []
+      return includeInactive ? list : list.filter(d => d.is_active !== false)
     } catch (error) {
       logger.error('Error in getAllDepartments:', error)
       return []
@@ -321,20 +276,34 @@ export class FacultyService {
   static async isFacultyMember(email: string, supabaseClient?: SupabaseClient): Promise<boolean> {
     try {
       const supabase = supabaseClient || createClient()
+      const variants = getEmailVariants(email.trim().toLowerCase())
+      const orFilter = variants.map(v => `faculty_email.ilike.${v}`).join(',')
 
-      const { data, error } = await supabase
+      const { data: allocs, error } = await supabase
         .from('faculty_allocations')
-        .select('id')
-        .ilike('faculty_email', email.trim())
-        .limit(1)
-        .single()
+        .select('id, dept, department_id')
+        .or(orFilter)
 
-      if (error && error.code !== 'PGRST116') {
+      if (error) {
         logger.error('Error checking individual faculty status:', error)
         return false
       }
 
-      return !!data
+      if (!allocs || allocs.length === 0) return false
+
+      const { data: depts } = await supabase
+        .from('departments')
+        .select('id, name, is_active')
+
+      if (!depts || depts.length === 0) return true
+
+      return allocs.some(a => {
+        const matched = depts.find(d =>
+          (a.department_id && d.id === a.department_id) ||
+          (a.dept && d.name.trim().toLowerCase() === a.dept.trim().toLowerCase())
+        )
+        return matched ? matched.is_active !== false : true
+      })
     } catch (error) {
       logger.error('Error in isFacultyMember:', error)
       return false
@@ -468,6 +437,9 @@ export class FacultyService {
     try {
       return await MicrosoftGraphService.searchUsers(query)
     } catch (error) {
+      if (error instanceof MicrosoftConnectRequiredError) {
+        throw error
+      }
       logger.error('Error searching users:', error)
       return []
     }

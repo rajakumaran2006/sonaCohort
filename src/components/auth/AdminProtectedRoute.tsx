@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AdminService } from '@/lib/services/adminService'
 import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
+import { getLoginMethodCookie, SESSION_EXPIRED_STORAGE_KEY } from '@/lib/auth/sessionCleanup'
 import Sidebar from '@/components/layout/Sidebar'
 
 interface AdminProtectedRouteProps {
@@ -57,11 +58,13 @@ export default function AdminProtectedRoute({ children }: AdminProtectedRoutePro
   useEffect(() => {
     if (!isAdmin) return
 
-    // Check if user logged in via Microsoft by looking for provider_token in session
-    const isMicrosoftLogin = !!session?.provider_token || 
-      user?.app_metadata?.provider === 'azure' ||
-      user?.app_metadata?.providers?.includes('azure')
-    
+    // Check if user logged in via Microsoft OAuth (not username/password)
+    const loginMethod = getLoginMethodCookie()
+    const isMicrosoftLogin =
+      loginMethod === 'azure' ||
+      (loginMethod !== 'password' &&
+        (!!session?.provider_token || user?.app_metadata?.provider === 'azure'))
+
     if (!isMicrosoftLogin) {
       logger.info('AdminProtectedRoute: Skipping Microsoft session validation for non-Microsoft login')
       return
@@ -96,7 +99,11 @@ export default function AdminProtectedRoute({ children }: AdminProtectedRoutePro
   useEffect(() => {
     if (!loading && !isVerifying) {
       if (!user) {
-        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}`)
+        const hasExpired =
+          typeof window !== 'undefined' &&
+          Boolean(sessionStorage.getItem(SESSION_EXPIRED_STORAGE_KEY))
+        const expiredParam = hasExpired ? '&session_expired=true' : ''
+        router.push(`/login?redirectTo=${encodeURIComponent(pathname)}${expiredParam}`)
       } else if (error || !isAdmin) {
         logger.info('AdminProtectedRoute: No admin access found for user:', user.email)
         router.push(`/login?error=admin_access_denied&redirectTo=${encodeURIComponent(pathname)}`)

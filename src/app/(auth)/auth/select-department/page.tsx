@@ -22,85 +22,6 @@ function SelectDepartmentContent() {
   const rawNext = searchParams.get('next') || searchParams.get('redirectTo') || ''
   const next = rawNext && rawNext !== '/' ? rawNext : ''
 
-  useEffect(() => {
-    let isMounted = true
-
-    const fetchDepts = async () => {
-      if (!user?.email) {
-        if (!loading) router.push('/login')
-        return
-      }
-
-      setIsLoadingDepts(true)
-      try {
-        if (role === 'peer' || role === 'student') {
-          const allBatches = await FacultyService.getAllDepartments()
-          const batchById = new Map(allBatches.map(b => [b.id, b]))
-
-          if (role === 'peer') {
-            const allocs = await peertutorsAuthService.getAllpeertutorsByEmail(user.email)
-            if (isMounted) {
-              const mapped: SelectableDepartment[] = allocs.map(a => {
-                const batch = a.faculty_id ? batchById.get(a.faculty_id) : undefined
-                return {
-                  id: a.id,
-                  name: batch?.name || a.dept,
-                  year: a.year,
-                  section: a.section,
-                  faculty_name: a.name,
-                  academic_year: batch?.academic_year,
-                  semester_type: batch?.semester_type
-                }
-              })
-              setDepartments(mapped)
-            }
-          } else {
-            const allocs = await StudentService.getAllStudentAllocationsByEmail(user.email)
-            if (isMounted) {
-              const mapped: SelectableDepartment[] = allocs.map(a => {
-                const batch = a.faculty_id ? batchById.get(a.faculty_id) : undefined
-                return {
-                  id: a.id,
-                  name: batch?.name || a.dept,
-                  year: a.year,
-                  section: a.section,
-                  faculty_name: a.name,
-                  academic_year: batch?.academic_year,
-                  semester_type: batch?.semester_type
-                }
-              })
-              setDepartments(mapped)
-            }
-          }
-        } else {
-          const depts = await FacultyService.getAllFacultyDepartments(user.email)
-          if (isMounted) {
-            const mapped: SelectableDepartment[] = depts.map(d => ({
-              id: d.id,
-              name: d.name,
-              faculty_name: d.faculty_name,
-              academic_year: d.academic_year,
-              semester_type: d.semester_type
-            }))
-            setDepartments(mapped)
-          }
-        }
-      } catch (err) {
-        logger.error('Error fetching batches for selection:', err)
-      } finally {
-        if (isMounted) setIsLoadingDepts(false)
-      }
-    }
-
-    if (!loading) {
-      fetchDepts()
-    }
-
-    return () => {
-      isMounted = false
-    }
-  }, [user, loading, role, router])
-
   const handleDepartmentSelect = async (deptId: string) => {
     setIsTransitioning(true)
 
@@ -148,6 +69,92 @@ function SelectDepartmentContent() {
       setIsTransitioning(false)
     }
   }
+
+  useEffect(() => {
+    let isMounted = true
+
+    const fetchDepts = async () => {
+      if (!user?.email) {
+        if (!loading) router.push('/login')
+        return
+      }
+
+      setIsLoadingDepts(true)
+      try {
+        let mapped: SelectableDepartment[] = []
+        if (role === 'peer' || role === 'student') {
+          const allBatches = await FacultyService.getAllDepartments(true)
+          const batchById = new Map(allBatches.map(b => [b.id, b]))
+
+          if (role === 'peer') {
+            const allocs = await peertutorsAuthService.getAllpeertutorsByEmail(user.email)
+            mapped = allocs.map(a => {
+              const batch = a.faculty_id ? batchById.get(a.faculty_id) : undefined
+              return {
+                id: a.id,
+                name: batch?.name || a.dept,
+                year: a.year,
+                section: a.section,
+                faculty_name: a.name,
+                academic_year: batch?.academic_year,
+                semester_type: batch?.semester_type
+              }
+            })
+          } else {
+            const allocs = await StudentService.getAllStudentAllocationsByEmail(user.email)
+            mapped = allocs.map(a => {
+              const batch = a.faculty_id ? batchById.get(a.faculty_id) : undefined
+              return {
+                id: a.id,
+                name: batch?.name || a.dept,
+                year: a.year,
+                section: a.section,
+                faculty_name: a.name,
+                academic_year: batch?.academic_year,
+                semester_type: batch?.semester_type
+              }
+            })
+          }
+        } else {
+          const depts = await FacultyService.getAllFacultyDepartments(user.email)
+          mapped = depts.map(d => ({
+            id: d.id,
+            name: d.name,
+            faculty_name: d.faculty_name,
+            academic_year: d.academic_year,
+            semester_type: d.semester_type
+          }))
+        }
+
+        if (!isMounted) return
+
+        if (mapped.length === 0) {
+          router.push('/login?error=inactive_batch')
+          return
+        }
+
+        if (mapped.length === 1) {
+          await handleDepartmentSelect(mapped[0].id)
+          return
+        }
+
+        setDepartments(mapped)
+      } catch (err) {
+        logger.error('Error fetching batches for selection:', err)
+      } finally {
+        if (isMounted) setIsLoadingDepts(false)
+      }
+    }
+
+    if (!loading) {
+      fetchDepts()
+    }
+
+    return () => {
+      isMounted = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, loading, role, router])
 
   const handleSwitchAccount = async () => {
     setIsTransitioning(true)

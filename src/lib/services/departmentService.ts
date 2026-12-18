@@ -20,10 +20,51 @@ export class DepartmentService {
         return []
       }
 
-      return data || []
+      // Keep active batches first, ordered by newly created first
+      return (data || []).sort((a, b) => {
+        const activeA = a.is_active !== false ? 1 : 0
+        const activeB = b.is_active !== false ? 1 : 0
+        if (activeA !== activeB) return activeB - activeA
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      })
     } catch (error) {
       logger.error('Error fetching departments:', error)
       return []
+    }
+  }
+
+  static async getActiveDepartments(): Promise<Department[]> {
+    try {
+      const all = await this.getDepartments()
+      return all.filter(d => d.is_active !== false)
+    } catch (error) {
+      logger.error('Error fetching active departments:', error)
+      return []
+    }
+  }
+
+  static async setDepartmentActiveStatus(id: string, isActive: boolean): Promise<Department | null> {
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from('departments')
+        .update({
+          is_active: isActive,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', id)
+        .select()
+        .single()
+
+      if (error) {
+        logger.error('Error updating batch active status:', error)
+        return null
+      }
+
+      return data
+    } catch (error) {
+      logger.error('Error in setDepartmentActiveStatus:', error)
+      return null
     }
   }
 
@@ -60,6 +101,7 @@ export class DepartmentService {
           name: cleanName,
           faculty_name: cleanFacultyName,
           faculty_email: cleanEmail,
+          is_active: departmentData.is_active !== false,
         }])
         .select()
         .single()

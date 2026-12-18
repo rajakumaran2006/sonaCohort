@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { MicrosoftTokenService } from '@/lib/auth/microsoftTokenService'
+import { resolveMicrosoftAccessToken } from '@/lib/auth/microsoftServerToken'
 import { logger } from '@/lib/logger'
 import { FacultyService } from '@/lib/services/facultyService'
 
@@ -17,9 +18,6 @@ export async function POST(request: NextRequest) {
 
     const userId = user.id
     const userEmail = user.email.toLowerCase()
-
-    // Get the session to access the provider_token if available
-    const { data: { session } } = await supabase.auth.getSession()
 
     // Parse request body
     let body
@@ -93,26 +91,30 @@ export async function POST(request: NextRequest) {
     }
     // -----------------------------------
 
-    // Get the provider token - try session first, then refresh
-    let accessToken = session?.provider_token
+    // Get the Microsoft access token (supports session, connected Microsoft cookies, and user_tokens)
+    const resolvedToken = await resolveMicrosoftAccessToken({
+      supabase,
+      user,
+      request,
+      allowAppOnly: false,
+    })
 
-    // If no token in session, try to refresh using our stored refresh token
-    if (!accessToken) {
-      logger.info('[send-mail] No provider token in session, attempting Azure refresh...')
-      
-      const tokenData = await MicrosoftTokenService.refreshAccessToken(userId)
-      
-      if (!tokenData) {
-        logger.error('[send-mail] Failed to refresh token via Azure')
-        return NextResponse.json({ 
-          error: 'Session expired. Please sign out and sign in again.',
-          requiresReauth: true
+    if (!resolvedToken.accessToken) {
+      if (resolvedToken.needsMicrosoftConnect) {
+        return NextResponse.json({
+          error: 'Microsoft account is not connected. Please connect your Microsoft session to send emails.',
+          needsMicrosoftConnect: true,
         }, { status: 401 })
       }
-      
-      accessToken = tokenData.accessToken
-      logger.info('[send-mail] Token refreshed successfully')
+      logger.error('[send-mail] Failed to get Microsoft access token')
+      return NextResponse.json({
+        error: 'Session expired. Please sign out and sign in again.',
+        requiresReauth: true,
+        sessionExpired: true,
+      }, { status: 401 })
     }
+
+    const accessToken = resolvedToken.accessToken
 
     interface EmailAttachment {
       name: string;

@@ -1,11 +1,13 @@
 'use client'
 
-import { useState, Suspense } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import { useAuth } from '@/lib/auth/AuthContext'
-import { CaretRight, WarningCircle, CircleNotch, Key, User as UserIcon, Eye, EyeSlash } from '@phosphor-icons/react'
+import { CaretRight, WarningCircle, CircleNotch, Key, User as UserIcon, Eye, EyeSlash, ClockCountdown } from '@phosphor-icons/react'
 import { logger } from '@/lib/logger'
+import { consumeSessionExpiredNotice, SESSION_EXPIRED_MESSAGE } from '@/lib/auth/sessionCleanup'
+import { toast } from 'sonner'
 import PixelBlast from '@/components/ui/PixelBlast'
 
 function LoginPageContent() {
@@ -20,21 +22,42 @@ function LoginPageContent() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [localError, setLocalError] = useState('')
+  const [sessionExpiredBanner, setSessionExpiredBanner] = useState('')
 
   // Get redirectTo from URL params (set by protected routes when user refreshes on a page)
   const redirectTo = searchParams.get('redirectTo') || ''
+  const sessionExpiredParam = searchParams.get('session_expired') === 'true'
+
+  useEffect(() => {
+    const storedNotice = consumeSessionExpiredNotice()
+    const notice = storedNotice || (sessionExpiredParam ? SESSION_EXPIRED_MESSAGE : '')
+    if (notice) {
+      setSessionExpiredBanner(notice)
+      toast.warning(notice, { id: 'session-expired-toast', duration: 6000 })
+    }
+  }, [sessionExpiredParam])
 
   // Get error message from URL params
   const errorParam = searchParams.get('error')
-  const errorMessage = errorParam === 'no_access'
-    ? "You don't have access. Please contact admin."
-    : errorParam || localError
+  const errorMessage =
+    errorParam === 'no_access'
+      ? "Your account is not allocated to an active batch yet. Please contact your Faculty Incharge or Admin."
+      : errorParam === 'inactive_batch'
+      ? "Your assigned batch is currently inactive. Please contact your Faculty Incharge or Admin."
+      : errorParam === 'student_access_denied'
+      ? "No active student batch allocation found for your account."
+      : errorParam === 'peer_access_denied'
+      ? "No active peer tutor batch allocation found for your account."
+      : errorParam === 'faculty_access_denied'
+      ? "No active faculty batch allocation found for your account."
+      : errorParam || localError
 
   const handleManualLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLocalError('')
     
-    if (!username || !password) {
+    const cleanInput = username.trim().toLowerCase()
+    if (!cleanInput || !password) {
       setLocalError('Please enter both username and password')
       return
     }
@@ -48,14 +71,14 @@ function LoginPageContent() {
         : '/auth/detect-role'
 
       // If the user entered a full email, use it directly
-      if (username.includes('@')) {
-        await signInWithPassword(username, password)
+      if (cleanInput.includes('@')) {
+        await signInWithPassword(cleanInput, password)
         router.push(detectRoleUrl)
         return
       }
       
       // Try the primary domain first
-      const primaryEmail = `${username}@sonatech.ac.in`
+      const primaryEmail = `${cleanInput}@sonatech.ac.in`
       try {
         await signInWithPassword(primaryEmail, password)
         router.push(detectRoleUrl)
@@ -65,7 +88,7 @@ function LoginPageContent() {
         // If credentials are invalid, try alternate domain
         if (error?.code === 'invalid_credentials') {
           try {
-            const altEmail = `${username}@sonacas.edu.in`
+            const altEmail = `${cleanInput}@sonacas.edu.in`
             await signInWithPassword(altEmail, password)
             router.push(detectRoleUrl)
             return
@@ -175,6 +198,17 @@ function LoginPageContent() {
             </h2>
           </div>
 
+          {/* Session Expired Banner */}
+          {sessionExpiredBanner && !errorMessage && (
+            <div className="mb-6 p-4 bg-amber-500/15 backdrop-blur-md border border-amber-400/60 rounded-2xl flex items-start gap-3 animate-in slide-in-from-top-2 fade-in relative overflow-hidden">
+              <ClockCountdown className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" weight="bold" />
+              <div>
+                <p className="text-xs font-black text-amber-300 uppercase tracking-wider">Session Expired</p>
+                <p className="text-xs font-semibold text-white/90 mt-0.5">{sessionExpiredBanner}</p>
+              </div>
+            </div>
+          )}
+
           {/* Error Message */}
           {errorMessage && (
             <div className="mb-6 p-4 bg-black backdrop-blur-md border border-red-500/50 rounded-2xl flex items-center gap-3 animate-in slide-in-from-top-2 fade-in relative overflow-hidden">
@@ -184,7 +218,7 @@ function LoginPageContent() {
           )}
 
           {/* User Already Logged In */}
-          {user && !errorParam ? (
+          {user && !errorParam && !sessionExpiredParam ? (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-4 mb-6">
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-green-400 to-green-600 flex items-center justify-center text-sm font-bold text-white shadow-lg">

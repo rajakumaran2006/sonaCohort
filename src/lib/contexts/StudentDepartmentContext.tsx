@@ -62,7 +62,11 @@ export function StudentDepartmentProvider({ children }: { children: React.ReactN
 
   // Persist resolved active batch ID
   useEffect(() => {
-    if (!user?.email || allocations.length === 0) return
+    if (!user?.email) return
+    if (allocations.length === 0) {
+      setSelectedStudentId(null)
+      return
+    }
 
     const storageKey = `active_student_id_${user.email.toLowerCase()}`
     const savedId = getSavedStudentId(user.email, allocations)

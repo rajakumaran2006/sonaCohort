@@ -1,10 +1,12 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
+import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '@/lib/auth/microsoftGraph'
 import { DepartmentService } from '@/lib/services/departmentService'
 import { MicrosoftUser, Department } from '@/lib/types'
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, Input, Button } from '@/components/ui'
+import MicrosoftSessionBanner from '@/components/auth/MicrosoftSessionBanner'
+import { useMicrosoftSession } from '@/lib/hooks/useMicrosoftSession'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 import { UserCheck, MagnifyingGlass } from '@phosphor-icons/react'
@@ -20,6 +22,7 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
   const [departmentName, setDepartmentName] = useState('')
   const [facultyName, setFacultyName] = useState('')
   const [facultyEmail, setFacultyEmail] = useState('')
+  const [isActive, setIsActive] = useState(true)
   const [facultySearch, setFacultySearch] = useState('')
   const [searchResults, setSearchResults] = useState<MicrosoftUser[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -30,6 +33,7 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
       setDepartmentName(department.name || '')
       setFacultyName(department.faculty_name || '')
       setFacultyEmail(department.faculty_email || '')
+      setIsActive(department.is_active !== false)
       setFacultySearch('')
       setSearchResults([])
     }
@@ -43,12 +47,24 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
       const users = await MicrosoftGraphService.searchUsers(facultySearch)
       setSearchResults(users)
     } catch (error) {
+      if (error instanceof MicrosoftConnectRequiredError) {
+        msSession.markNeedsConnect(error.message)
+        setSearchResults([])
+        return
+      }
       logger.error('Error searching faculty:', error)
       setSearchResults([])
     } finally {
       setIsSearching(false)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [facultySearch])
+
+  const msSession = useMicrosoftSession(isOpen, 'directory', () => {
+    if (facultySearch.length >= 2) {
+      void searchFaculty()
+    }
+  })
 
   useEffect(() => {
     if (facultySearch.length >= 2) {
@@ -80,6 +96,7 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
           name: departmentName.trim(),
           faculty_name: facultyName.trim(),
           faculty_email: facultyEmail.trim().toLowerCase(),
+          is_active: isActive,
         },
         department.name
       )
@@ -122,6 +139,18 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
             <label className="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wide text-[11px]">
               Search Directory (Optional)
             </label>
+            <MicrosoftSessionBanner
+              compact
+              needsConnect={msSession.needsConnect}
+              connected={msSession.connected}
+              isChecking={msSession.isChecking}
+              isConnecting={msSession.isConnecting}
+              msEmail={msSession.msEmail}
+              source={msSession.source}
+              connectError={msSession.connectError}
+              onConnect={msSession.connect}
+              purposeLabel="search and select a faculty incharge from Microsoft"
+            />
             <div className="relative">
               <MagnifyingGlass className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
               <input
@@ -181,6 +210,19 @@ export default function EditDepartmentModal({ isOpen, onClose, onSuccess, depart
               className="bg-white rounded-xl border-gray-200 focus:border-[#0f291e] focus:ring-[#0f291e]/20"
             />
           </div>
+
+          <label className="flex items-center justify-between p-4 rounded-2xl border border-gray-200 bg-white cursor-pointer hover:border-[#0f291e]/40 transition-colors">
+            <div>
+              <div className="text-sm font-bold text-gray-900">Active Batch</div>
+              <div className="text-xs text-gray-500">Show this batch to allocated students, peer tutors, and faculty</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="w-5 h-5 accent-[#0f291e] rounded cursor-pointer"
+            />
+          </label>
         </form>
       </ModalBody>
 

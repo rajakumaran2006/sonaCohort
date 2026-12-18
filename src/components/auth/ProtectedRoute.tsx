@@ -4,6 +4,7 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { useRouter } from 'next/navigation'
 import { logger } from '@/lib/logger'
 import { useEffect } from 'react'
+import { SESSION_EXPIRED_STORAGE_KEY } from '@/lib/auth/sessionCleanup'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
@@ -17,7 +18,10 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     logger.info('ProtectedRoute useEffect:', { user: !!user, loading })
     if (!loading && !user) {
       logger.info('No user found, redirecting to login')
-      router.push('/login')
+      const hasExpired =
+        typeof window !== 'undefined' &&
+        Boolean(sessionStorage.getItem(SESSION_EXPIRED_STORAGE_KEY))
+      router.push(hasExpired ? '/login?session_expired=true' : '/login')
     }
   }, [user, loading, router])
 

@@ -26,27 +26,36 @@ export async function middleware(request: NextRequest) {
     }
   );
 
+  const allCookies = request.cookies.getAll();
+  const hadSessionCookies = allCookies.some(
+    (cookie) =>
+      (cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token")) ||
+      cookie.name === "user_role" ||
+      cookie.name === "auth_login_method" ||
+      cookie.name === "ms_graph_access" ||
+      cookie.name === "ms_graph_refresh"
+  );
+
   // This will refresh session if needed
   let user = null;
+  let authExpired = false;
   try {
     const { data, error } = await supabase.auth.getUser();
     if (error) {
-      // If refresh token is expired or invalid, clear stale auth cookies to prevent header bloat and 431 errors
-      if (error.code === 'refresh_token_not_found' || error.message?.includes('Refresh Token Not Found')) {
-        const allCookies = request.cookies.getAll();
-        allCookies.forEach((cookie) => {
-          if (cookie.name.startsWith('sb-') && cookie.name.includes('-auth-token')) {
-            response.cookies.delete(cookie.name);
-          }
-        });
-      }
+      authExpired = true;
+      // Clear stale auth cookies to prevent header bloat and 431 errors
+      allCookies.forEach((cookie) => {
+        if (cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token")) {
+          response.cookies.delete(cookie.name);
+        }
+      });
     } else {
       user = data.user;
     }
   } catch (err) {
     // eslint-disable-next-line no-console
-    console.error('Middleware auth check failed:', err);
-    // Continue as unauthenticated
+    console.error("Middleware auth check failed:", err);
+    authExpired = hadSessionCookies;
   }
 
   // Check if the request is for protected routes (exact segment match to prevent matching /peers.ico etc)
@@ -63,14 +72,43 @@ export async function middleware(request: NextRequest) {
     pathname === "/student" ||
     pathname.startsWith("/student/") ||
     pathname === "/superadmin" ||
-    pathname.startsWith("/superadmin/");
+    pathname.startsWith("/superadmin/") ||
+    pathname === "/incharge" ||
+    pathname.startsWith("/incharge/");
 
-  // If accessing protected route without authenticated user, redirect to login
-  // Preserve the originally requested URL so we can redirect back after login
+  // If accessing protected route without authenticated user, immediately log out stale state & redirect to login
   if (isProtectedRoute && !user) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("redirectTo", request.nextUrl.pathname + request.nextUrl.search);
-    return NextResponse.redirect(loginUrl);
+    loginUrl.searchParams.set(
+      "redirectTo",
+      request.nextUrl.pathname + request.nextUrl.search
+    );
+    if (hadSessionCookies || authExpired) {
+      loginUrl.searchParams.set("session_expired", "true");
+    }
+
+    const redirectRes = NextResponse.redirect(loginUrl);
+    const staleCookieNames = [
+      "user_role",
+      "auth_login_method",
+      "ms_graph_access",
+      "ms_graph_refresh",
+      "active_faculty_dept_id",
+      "active_peer_tutor_id",
+      "active_student_id",
+    ];
+    for (const name of staleCookieNames) {
+      redirectRes.cookies.delete(name);
+    }
+    allCookies.forEach((cookie) => {
+      if (
+        (cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token")) ||
+        cookie.name.startsWith("sb-ms-connect-auth")
+      ) {
+        redirectRes.cookies.delete(cookie.name);
+      }
+    });
+    return redirectRes;
   }
 
   return response;

@@ -54,7 +54,7 @@ export default function AdditionalClassModal({
 }: AdditionalClassModalProps) {
   const [saving, setSaving] = useState(false)
   const [availableSubjects, setAvailableSubjects] = useState<string[]>([])
-  const [isLinkMandatory, setIsLinkMandatory] = useState(true)
+  const [isLinkMandatory, setIsLinkMandatory] = useState(false)
   
   const [formData, setFormData] = useState({
     subject: '',
@@ -77,23 +77,27 @@ export default function AdditionalClassModal({
   }, [peertutorsInfo?.id])
 
   const fetchSettings = useCallback(async () => {
-    if (!peertutorsInfo?.faculty_id && !peertutorsInfo?.dept) return
+    if (!peertutorsInfo?.faculty_id && !peertutorsInfo?.dept) {
+      setIsLinkMandatory(false)
+      return
+    }
     try {
       const facultyDept = peertutorsInfo.faculty_id
         ? await FacultyService.getFacultyDepartment(peertutorsInfo.faculty_id)
         : peertutorsInfo.dept
         ? await FacultyService.getFacultyDepartmentByName(peertutorsInfo.dept)
         : null
-      if (facultyDept) {
-        setIsLinkMandatory(facultyDept.is_class_link_mandatory !== false)
-      }
+      setIsLinkMandatory(facultyDept?.is_class_link_mandatory === true)
     } catch (error) {
       logger.error('Error fetching class settings:', error)
+      setIsLinkMandatory(false)
     }
   }, [peertutorsInfo?.faculty_id, peertutorsInfo?.dept])
 
   useEffect(() => {
-    if (isOpen && assignedStudents.length > 0) {
+    if (!isOpen) return
+    fetchSettings()
+    if (assignedStudents.length > 0) {
       const attendanceRecords: AttendanceRecord[] = assignedStudents.map(student => ({
         student_id: student.id,
         student_name: student.name,
@@ -102,7 +106,6 @@ export default function AdditionalClassModal({
       }))
       setFormData(prev => ({ ...prev, students: attendanceRecords }))
       loadAvailableSubjects()
-      fetchSettings()
     }
   }, [isOpen, assignedStudents, loadAvailableSubjects, fetchSettings])
 

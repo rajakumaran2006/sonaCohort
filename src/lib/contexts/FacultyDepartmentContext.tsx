@@ -68,7 +68,11 @@ export function FacultyDepartmentProvider({ children }: { children: React.ReactN
 
   // Sync saved active batch ID to storage & cookie when departments load
   useEffect(() => {
-    if (!user?.email || departments.length === 0) return
+    if (!user?.email) return
+    if (departments.length === 0) {
+      setSelectedDeptId(null)
+      return
+    }
 
     const storageKey = `active_faculty_dept_id_${user.email.toLowerCase()}`
     const savedId = getSavedFacultyDeptId(user.email, departments)

@@ -6,10 +6,12 @@ import { peertutorservice, peertutors } from '@/lib/services/peerTutorService'
 import { StudentService, Student } from '@/lib/services/studentService'
 import { AssignmentService } from '@/lib/services/assignmentService'
 import { X, UploadSimple, WarningCircle, Users } from '@phosphor-icons/react'
-import { MicrosoftGraphService } from '@/lib/auth/microsoftGraph'
+import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '@/lib/auth/microsoftGraph'
 import { MicrosoftUser } from '@/lib/types'
 import { useAuth } from '@/lib/auth/AuthContext'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
+import MicrosoftSessionBanner from '@/components/auth/MicrosoftSessionBanner'
+import { useMicrosoftSession } from '@/lib/hooks/useMicrosoftSession'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
@@ -82,6 +84,7 @@ export default function AssignmentImportModal({
   const { user } = useAuth()
   const { activeDepartment } = useFacultyDepartment()
   const effectiveFacultyId = facultyId || activeDepartment?.id
+  const msSession = useMicrosoftSession(true, 'directory')
   const [isProcessing, setIsProcessing] = useState(false)
   const [processedData, setProcessedData] = useState<GroupedAssignment[]>([])
   const [showPreview, setShowPreview] = useState(false)
@@ -173,6 +176,11 @@ export default function AssignmentImportModal({
       await processImportData(rows, tutors, students.filter(s => !s.peer_tutor))
 
     } catch (error) {
+      if (error instanceof MicrosoftConnectRequiredError) {
+        msSession.markNeedsConnect(error.message)
+        toast.warning('Please connect your Microsoft session before importing.')
+        return
+      }
       logger.error('Error processing file:', error)
       toast.error('Error processing file. Please check the format and try again.')
     } finally {
@@ -638,6 +646,18 @@ export default function AssignmentImportModal({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto px-8 py-6">
+          <MicrosoftSessionBanner
+            compact
+            needsConnect={msSession.needsConnect}
+            connected={msSession.connected}
+            isChecking={msSession.isChecking}
+            isConnecting={msSession.isConnecting}
+            msEmail={msSession.msEmail}
+            source={msSession.source}
+            connectError={msSession.connectError}
+            onConnect={msSession.connect}
+            purposeLabel="verify peer tutors and students from Microsoft"
+          />
           {!showPreview ? (
             <div className="space-y-6">
               <div className="bg-gradient-to-br from-gray-50 to-gray-200 border-2 border-gray-200 rounded-xl p-6 shadow-sm">

@@ -2,9 +2,8 @@ import { SupabaseClient } from '@supabase/supabase-js'
 import { logger } from '@/lib/logger'
 import { AdminService } from './adminService'
 import { FacultyService } from './facultyService'
-import { peertutorservice} from './peerTutorService'
 import { StudentService } from './studentService'
-import { getEmailVariants } from '@/lib/utils/emailUtils'
+import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
 
 export type UserRole = 'admin' | 'faculty' | 'peer' | 'student'
 
@@ -72,56 +71,23 @@ export class RoleDetectionService {
         // console.log('Admin check failed:', error)
       }
 
-      // Check Peer Tutor (third priority)
+      // Check Peer Tutor (third priority - active batches only)
       try {
-        const client = supabaseClient
-        const variants = getEmailVariants(normalizedEmail)
-        if (client) {
-          const { data: peerTutor } = await client
-             .from('peer_tutors')
-             .select('faculty_id')
-             .in('email', variants)
-             .limit(1)
-          
-            if (peerTutor && peerTutor.length > 0) {
-              roles.push('peer')
-              dashboardPaths.peer = '/peer/dashboard'
-            }
-        } else {
-          // Fallback if no client provided (unlikely in auth flow)
-          const ispeertutors = await peertutorservice.isAlreadypeertutors(normalizedEmail)
-          if (ispeertutors) {
-            roles.push('peer')
-            dashboardPaths.peer = '/peer/dashboard'
-          }
+        const isPeerTutor = await peertutorsAuthService.ispeertutors(normalizedEmail, supabaseClient)
+        if (isPeerTutor) {
+          roles.push('peer')
+          dashboardPaths.peer = '/peer/dashboard'
         }
       } catch (err) {
         logger.error('Peer tutor check error:', err)
       }
 
-      // Check Student (fourth priority)
+      // Check Student (fourth priority - active batches only)
       try {
-        const client = supabaseClient
-        const variants = getEmailVariants(normalizedEmail)
-        if (client) {
-          const { data: student } = await client
-            .from('peer_students')
-            .select('id, email, name, assigned_peer_tutor_id')
-            .in('email', variants)
-            .eq('peer_tutor', false)
-            .limit(1)
-          
-          if (student && student.length > 0) {
-            roles.push('student')
-            dashboardPaths.student = '/student/dashboard'
-          }
-        } else {
-          // Fallback to client-side service
-          const student = await StudentService.getStudentByEmail(normalizedEmail)
-          if (student) {
-            roles.push('student')
-            dashboardPaths.student = '/student/dashboard'
-          }
+        const isStudent = await StudentService.isStudent(normalizedEmail, undefined, supabaseClient)
+        if (isStudent) {
+          roles.push('student')
+          dashboardPaths.student = '/student/dashboard'
         }
       } catch (err) {
         logger.error('Student check error:', err)
@@ -190,5 +156,28 @@ export class RoleDetectionService {
   ): Promise<boolean> {
     const { roles } = await this.detectUserRoles(email, supabaseClient)
     return roles.length > 1
+  }
+
+  /**
+   * Check whether a user has batch allocations that are currently inactive
+   */
+  static async hasInactiveOnlyAccess(
+    email: string,
+    supabaseClient?: SupabaseClient
+  ): Promise<boolean> {
+    const normalizedEmail = email?.trim()?.toLowerCase()
+    if (!normalizedEmail) return false
+
+    try {
+      const [allFacultyDepts, hasTutorAlloc, hasStudentAlloc] = await Promise.all([
+        FacultyService.getAllFacultyDepartments(normalizedEmail, supabaseClient, true),
+        peertutorsAuthService.hasAnyPeerTutorAllocation(normalizedEmail, supabaseClient),
+        StudentService.hasAnyStudentAllocation(normalizedEmail, supabaseClient),
+      ])
+
+      return allFacultyDepts.length > 0 || hasTutorAlloc || hasStudentAlloc
+    } catch {
+      return false
+    }
   }
 }

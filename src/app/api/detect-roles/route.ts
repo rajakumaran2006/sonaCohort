@@ -26,12 +26,15 @@ export async function POST(request: Request) {
       )
     }
 
-    // Detect all available roles for the user
+    // Detect all available roles for the user (active batches only for non-admin roles)
     const { roles, dashboardPaths } = await RoleDetectionService.detectUserRoles(email, supabase)
+    const hasInactiveOnlyAccess = roles.length === 0
+      ? await RoleDetectionService.hasInactiveOnlyAccess(email, supabase)
+      : false
 
     logger.info(`Detected roles for ${email}:`, roles)
 
-    return NextResponse.json({ roles, dashboardPaths })
+    return NextResponse.json({ roles, dashboardPaths, hasInactiveOnlyAccess })
 
   } catch (error) {
     logger.error('Error detecting roles:', error)
