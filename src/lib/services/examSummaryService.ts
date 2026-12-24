@@ -36,7 +36,7 @@ export class ExamSummaryService {
         .from('exams')
         .select('max_marks')
         .eq('id', examId)
-        .single()
+        .maybeSingle()
         
       const maxMarks = exam?.max_marks || 100
 

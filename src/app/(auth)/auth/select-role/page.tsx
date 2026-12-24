@@ -27,7 +27,7 @@ function SelectRoleContent() {
 
   const rolesParam = searchParams.get('roles')
   const pathsParam = searchParams.get('paths')
-  const redirectTo = searchParams.get('redirectTo') || ''
+  const redirectTo = searchParams.get('redirectTo') || searchParams.get('next') || ''
 
   const roles = useMemo(() => 
     rolesParam ? rolesParam.split(',') as UserRole[] : [], 
@@ -72,6 +72,12 @@ function SelectRoleContent() {
           const nextQuery = redirectTo ? `?next=${encodeURIComponent(redirectTo)}` : ''
           router.push(`/auth/select-department${nextQuery}`)
           return
+        } else if (departments.length === 1 && typeof window !== 'undefined') {
+          const storageKey = `active_faculty_dept_id_${user.email.toLowerCase()}`
+          sessionStorage.setItem(storageKey, departments[0].id)
+          localStorage.setItem(storageKey, departments[0].id)
+          localStorage.setItem('active_faculty_dept_id', departments[0].id)
+          document.cookie = `active_faculty_dept_id=${departments[0].id}; path=/; max-age=2592000; SameSite=Lax`
         }
       }
 
@@ -82,6 +88,12 @@ function SelectRoleContent() {
           const nextQuery = redirectTo ? `&next=${encodeURIComponent(redirectTo)}` : ''
           router.push(`/auth/select-department?role=peer${nextQuery}`)
           return
+        } else if (allocations.length === 1 && typeof window !== 'undefined') {
+          const storageKey = `active_peer_tutor_id_${user.email.toLowerCase()}`
+          sessionStorage.setItem(storageKey, allocations[0].id)
+          localStorage.setItem(storageKey, allocations[0].id)
+          localStorage.setItem('active_peer_tutor_id', allocations[0].id)
+          document.cookie = `active_peer_tutor_id=${allocations[0].id}; path=/; max-age=2592000; SameSite=Lax`
         }
       }
 
@@ -92,12 +104,29 @@ function SelectRoleContent() {
           const nextQuery = redirectTo && redirectTo !== '/' ? `&next=${encodeURIComponent(redirectTo)}` : ''
           router.push(`/auth/select-department?role=student${nextQuery}`)
           return
+        } else if (allocations.length === 1 && typeof window !== 'undefined') {
+          const storageKey = `active_student_id_${user.email.toLowerCase()}`
+          sessionStorage.setItem(storageKey, allocations[0].id)
+          localStorage.setItem(storageKey, allocations[0].id)
+          localStorage.setItem('active_student_id', allocations[0].id)
+          document.cookie = `active_student_id=${allocations[0].id}; path=/; max-age=2592000; SameSite=Lax`
         }
       }
 
-      // Redirect to the appropriate dashboard
-      // Use redirectTo (original page user was on) if available, then dynamic path, then default
-      const safeRedirect = redirectTo && redirectTo !== '/' ? redirectTo : ''
+      // Only honor redirectTo if it belongs to the chosen role prefix
+      const rolePrefixMap: Record<UserRole, string[]> = {
+        admin: ['/admin', '/superadmin'],
+        faculty: ['/faculty', '/faculty-portal', '/incharge'],
+        peer: ['/peer'],
+        student: ['/student'],
+      }
+      const isRoleSafeRedirect =
+        redirectTo &&
+        redirectTo !== '/' &&
+        redirectTo.startsWith('/') &&
+        !redirectTo.startsWith('//') &&
+        rolePrefixMap[role].some((p) => redirectTo === p || redirectTo.startsWith(`${p}/`))
+      const safeRedirect = isRoleSafeRedirect ? redirectTo : ''
       const dashboardPath = dynamicPaths[role] || DEFAULT_DASHBOARD_PATHS[role]
       router.push(safeRedirect || dashboardPath)
     } catch (error) {

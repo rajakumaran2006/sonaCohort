@@ -182,68 +182,60 @@ export default function BulkImportExport({ dept, year, section, facultyId, onImp
       let peerTutors: peertutors | undefined | null = existingpeerTutor.find(pt => pt.email.toLowerCase() === peerTutorsEmail.toLowerCase())
       let student: Student | undefined | null = existingStudents.find(s => s.email?.toLowerCase() === studentEmail.toLowerCase())
       
-      // If peer tutor not found locally, check Microsoft Graph and create if exists
+      // Preview validation is read-only — never write to DB during preview!
       if (!peerTutors) {
         const microsoftpeerTutors = await MicrosoftGraphService.getUserByEmail(peerTutorsEmail)
-        if (microsoftpeerTutors) {
-          peerTutors = await peertutorservice.createFromMicrosoftUser(
-            microsoftpeerTutors,
-            effectiveFacultyId,
-            dept,
-            year,
-            section
-          )
-          if (peerTutors) {
-            logger.info(`Auto-created peer tutor: ${peerTutors.name} (${peerTutors.email})`)
-          }
+        if (!microsoftpeerTutors) {
+          invalidAssignments.push({
+            peerTutorsEmail,
+            peerTutorsName: 'Unknown',
+            studentEmail,
+            studentName: 'Unknown',
+            status: 'invalid',
+            reason: 'Peer tutor not found in Microsoft Graph or this section'
+          })
+          continue
         }
+        peerTutors = {
+          id: '',
+          name: microsoftpeerTutors.displayName,
+          email: microsoftpeerTutors.mail || microsoftpeerTutors.userPrincipalName,
+          dept,
+          year,
+          section,
+          faculty_id: effectiveFacultyId,
+          created_at: ''
+        } as peertutors
       }
       
-      // If student not found locally, check Microsoft Graph and create if exists
       if (!student) {
         const microsoftStudent = await MicrosoftGraphService.getUserByEmail(studentEmail)
-        if (microsoftStudent) {
-          student = await StudentService.createFromMicrosoftUser(
-            microsoftStudent,
-            effectiveFacultyId,
-            dept,
-            year,
-            section
-          )
-          if (student) {
-            logger.info(`Auto-created student: ${student.name} (${student.email})`)
-          }
+        if (!microsoftStudent) {
+          invalidAssignments.push({
+            peerTutorsEmail,
+            peerTutorsName: peerTutors.name,
+            studentEmail,
+            studentName: 'Unknown',
+            status: 'invalid',
+            reason: 'Student not found in Microsoft Graph or this section'
+          })
+          continue
         }
+        student = {
+          id: '',
+          name: microsoftStudent.displayName,
+          email: microsoftStudent.mail || microsoftStudent.userPrincipalName,
+          dept,
+          year,
+          section,
+          faculty_id: effectiveFacultyId,
+          peer_tutor: false,
+          created_at: ''
+        } as Student
       }
       
-      // Check if peer tutor was found or created
-      if (!peerTutors) {
-        invalidAssignments.push({
-          peerTutorsEmail,
-          peerTutorsName: 'Unknown',
-          studentEmail,
-          studentName: 'Unknown',
-          status: 'invalid',
-          reason: 'Peer tutor not found in Microsoft Graph or this section'
-        })
-        continue
-      }
-      
-      // Check if student was found or created
-      if (!student) {
-        invalidAssignments.push({
-          peerTutorsEmail,
-          peerTutorsName: peerTutors.name,
-          studentEmail,
-          studentName: 'Unknown',
-          status: 'invalid',
-          reason: 'Student not found in Microsoft Graph or this section'
-        })
-        continue
-      }
-      
-      // Check if peer tutor is also a student (conflict)
-      const ispeerTutorsAlsoStudent = await StudentService.isStudent(peerTutorsEmail)
+      // Check role conflicts strictly within this batch (effectiveFacultyId)
+      const ispeerTutorsAlsoStudent = await StudentService.isStudent(peerTutorsEmail, effectiveFacultyId)
       if (ispeerTutorsAlsoStudent) {
         invalidAssignments.push({
           peerTutorsEmail,
@@ -251,13 +243,12 @@ export default function BulkImportExport({ dept, year, section, facultyId, onImp
           studentEmail,
           studentName: student.name,
           status: 'invalid',
-          reason: 'Peer tutor is also a student in another class - cannot be assigned as peer tutor'
+          reason: 'Peer tutor is also a student in this batch - cannot be assigned as peer tutor'
         })
         continue
       }
       
-      // Check if student is already a peer tutor (conflict)
-      const isStudentAlsopeerTutors = await peertutorservice.isAlreadypeertutors(studentEmail)
+      const isStudentAlsopeerTutors = await peertutorservice.isAlreadypeertutors(studentEmail, effectiveFacultyId)
       if (isStudentAlsopeerTutors) {
         invalidAssignments.push({
           peerTutorsEmail,
@@ -270,18 +261,20 @@ export default function BulkImportExport({ dept, year, section, facultyId, onImp
         continue
       }
       
-      // Check if already assigned
-      const existingAssignment = await AssignmentService.getAssignmentByStudentAndTutor(student.id, peerTutors.id)
-      if (existingAssignment) {
-        invalidAssignments.push({
-          peerTutorsEmail,
-          peerTutorsName: peerTutors.name,
-          studentEmail,
-          studentName: student.name,
-          status: 'invalid',
-          reason: 'Student already assigned to a peer tutor'
-        })
-        continue
+      // Check if already assigned (skip for not-yet-created Microsoft users during read-only preview)
+      if (student.id && peerTutors.id) {
+        const existingAssignment = await AssignmentService.getAssignmentByStudentAndTutor(student.id, peerTutors.id)
+        if (existingAssignment) {
+          invalidAssignments.push({
+            peerTutorsEmail,
+            peerTutorsName: peerTutors.name,
+            studentEmail,
+            studentName: student.name,
+            status: 'invalid',
+            reason: 'Student already assigned to a peer tutor'
+          })
+          continue
+        }
       }
       
       validAssignments.push({
@@ -313,16 +306,35 @@ export default function BulkImportExport({ dept, year, section, facultyId, onImp
         errors: []
       }
       
-      // Process valid assignments
+      // Process valid assignments (create missing Microsoft users now on explicit confirm)
+      const [currentTutors, currentStudents] = await Promise.all([
+        peertutorservice.getpeerTutorBySection(dept, year, section, effectiveFacultyId),
+        StudentService.getStudentsBySection(dept, year, section, effectiveFacultyId)
+      ])
+      const tutorsByEmail = new Map(currentTutors.map(pt => [pt.email.toLowerCase(), pt]))
+      const studentsByEmail = new Map(currentStudents.filter(s => s.email).map(s => [s.email!.toLowerCase(), s]))
+
       for (const assignment of importPreview.validAssignments) {
         try {
-          // Get peer tutor and student IDs (they should exist since validation passed)
-          const peerTutor = await peertutorservice.getpeerTutorBySection(dept, year, section, effectiveFacultyId)
-          const students = await StudentService.getStudentsBySection(dept, year, section, effectiveFacultyId)
-          
-          const peerTutors = peerTutor.find(pt => pt.email.toLowerCase() === assignment.peerTutorsEmail.toLowerCase())
-          const student = students.find(s => s.email?.toLowerCase() === assignment.studentEmail.toLowerCase())
-          
+          let peerTutors: peertutors | null | undefined = tutorsByEmail.get(assignment.peerTutorsEmail.toLowerCase())
+          let student: Student | null | undefined = studentsByEmail.get(assignment.studentEmail.toLowerCase())
+
+          if (!peerTutors && effectiveFacultyId) {
+            const msTutor = await MicrosoftGraphService.getUserByEmail(assignment.peerTutorsEmail)
+            if (msTutor) {
+              peerTutors = await peertutorservice.createFromMicrosoftUser(msTutor, effectiveFacultyId, dept, year, section)
+              if (peerTutors) tutorsByEmail.set(peerTutors.email.toLowerCase(), peerTutors)
+            }
+          }
+
+          if (!student && effectiveFacultyId) {
+            const msStudent = await MicrosoftGraphService.getUserByEmail(assignment.studentEmail)
+            if (msStudent) {
+              student = await StudentService.createFromMicrosoftUser(msStudent, effectiveFacultyId, dept, year, section)
+              if (student && student.email) studentsByEmail.set(student.email.toLowerCase(), student)
+            }
+          }
+
           if (peerTutors && student) {
             const success = await AssignmentService.createAssignment({
               peer_tutor_id: peerTutors.id,

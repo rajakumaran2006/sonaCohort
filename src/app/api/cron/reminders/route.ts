@@ -6,12 +6,11 @@ import { logger } from '@/lib/logger'
 
 export async function GET(request: NextRequest) {
   try {
-    // Check for a secret key to prevent unauthorized access
-    // For now, we'll allow it (or check a header if you configure Cron securely)
+    // Fail closed unless CRON_SECRET is configured and matches Bearer token
+    const cronSecret = process.env.CRON_SECRET
     const authHeader = request.headers.get('authorization')
-    if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-      // return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      // Commented out to allow easier testing for user, but ideally should be protected
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { searchParams } = new URL(request.url)

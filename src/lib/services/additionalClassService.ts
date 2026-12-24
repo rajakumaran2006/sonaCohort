@@ -46,7 +46,7 @@ export class AdditionalClassService {
         .from('peer_tutors')
         .select('faculty_id, dept, year, section')
         .eq('id', peertutorsId)
-        .single()
+        .maybeSingle()
 
       if (tutorError || !peertutors) {
         logger.error('Error getting peer tutor info:', tutorError)
@@ -245,16 +245,50 @@ export class AdditionalClassService {
         return []
       }
 
-      // Get attendance records for each additional class
-      const classesWithAttendance = await Promise.all(
-        (additionalClasses || []).map(async (classItem) => {
-          const attendanceRecords = await this.getAttendanceForAdditionalClass(classItem.id)
-          return {
-            ...classItem,
-            attendance_records: attendanceRecords
+      // Batch-fetch all attendance records in a single query (eliminates N+1)
+      const classIds = (additionalClasses || []).map(c => c.id)
+      const attendanceByClass = new Map<string, AdditionalClassAttendanceRecord[]>()
+
+      if (classIds.length > 0) {
+        const { data: rawAttendance, error: attError } = await supabase
+          .from('additional_class_attendance')
+          .select(`
+            *,
+            student:peer_students!fk_additional_class_attendance_student(
+              id,
+              name,
+              email
+            )
+          `)
+          .in('additional_class_id', classIds)
+
+        if (attError) {
+          logger.error('Error batch-fetching attendance for additional classes:', attError)
+        } else {
+          for (const record of (rawAttendance || [])) {
+            if (!record.student) continue
+            const mapped: AdditionalClassAttendanceRecord = {
+              id: record.id,
+              additional_class_id: record.additional_class_id,
+              student_id: record.student_id,
+              peer_tutor_id: record.peer_tutor_id,
+              status: record.status,
+              student_name: record.student?.name || 'Unknown',
+              student_email: record.student?.email || '',
+              created_at: record.created_at,
+              updated_at: record.updated_at
+            }
+            const list = attendanceByClass.get(record.additional_class_id) || []
+            list.push(mapped)
+            attendanceByClass.set(record.additional_class_id, list)
           }
-        })
-      )
+        }
+      }
+
+      const classesWithAttendance = (additionalClasses || []).map(classItem => ({
+        ...classItem,
+        attendance_records: attendanceByClass.get(classItem.id) || []
+      }))
 
       return classesWithAttendance
     } catch (error) {
@@ -404,7 +438,23 @@ export class AdditionalClassService {
     try {
       const supabase = createClient()
       
-      // We need to join with peer_tutors to filter by department
+      if (isValidUUID(facultyId)) {
+        const directRes = await supabase
+          .from('additional_classes')
+          .select('*')
+          .eq('faculty_id', facultyId.trim())
+          .order('class_date', { ascending: false })
+
+        if (!directRes.error) {
+          return (directRes.data as AdditionalClass[]) || []
+        }
+        if (!isMissingSchemaError(directRes.error)) {
+          logger.error('Error getting all additional classes for department:', directRes.error)
+          return []
+        }
+      }
+
+      // Fallback join when faculty_id UUID is absent or column missing
       let query = supabase
         .from('additional_classes')
         .select(`
@@ -486,6 +536,26 @@ export class AdditionalClassService {
     try {
       const supabase = createClient()
       
+      if (isValidUUID(facultyId)) {
+        const directRes = await supabase
+          .from('additional_class_attendance')
+          .select(`
+            id,
+            additional_classes!inner ( faculty_id )
+          `)
+          .eq('student_id', studentId)
+          .eq('status', 'present')
+          .eq('additional_classes.faculty_id', facultyId.trim())
+
+        if (!directRes.error) {
+          return directRes.data?.length || 0
+        }
+        if (!isMissingSchemaError(directRes.error)) {
+          logger.error('Error getting student additional classes count:', directRes.error)
+          return 0
+        }
+      }
+
       let query = supabase
         .from('additional_class_attendance')
         .select(`

@@ -9,6 +9,13 @@ import { logger } from '@/lib/logger'
  */
 export async function POST(request: NextRequest) {
   try {
+    // Fail closed unless CRON_SECRET is configured and matches Bearer token
+    const cronSecret = process.env.CRON_SECRET
+    const authHeader = request.headers.get('authorization')
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     // Parse request body
     let body
     try {

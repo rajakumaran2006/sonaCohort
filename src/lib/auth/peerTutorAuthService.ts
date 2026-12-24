@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { peertutors } from '../services/peerTutorService'
-import { getEmailVariants } from '@/lib/utils/emailUtils'
+import { getEmailVariants, buildEmailIlikeOrFilter } from '@/lib/utils/emailUtils'
 
 export class peertutorsAuthService {
   /**
@@ -43,8 +43,7 @@ export class peertutorsAuthService {
       const cleanEmail = (email || '').trim().toLowerCase()
       if (!cleanEmail) return []
 
-      const variants = getEmailVariants(cleanEmail)
-      const orFilter = variants.map(v => `email.ilike.${v}`).join(',')
+      const orFilter = buildEmailIlikeOrFilter('email', cleanEmail)
 
       const [{ data, error }, { data: deptRows }] = await Promise.all([
         supabase

@@ -120,9 +120,9 @@ export class AttendanceService {
       // First, get the scheduled class details to find the peer tutor and class_id
       const { data: scheduledClass, error: classError } = await supabase
         .from('scheduled_classes')
-        .select('peer_tutor_id, class_id')
+        .select('peer_tutor_id, class_id, faculty_id')
         .eq('id', scheduledClassId)
-        .single()
+        .maybeSingle()
 
       if (classError || !scheduledClass) {
         logger.error('Error getting scheduled class:', classError)
@@ -134,12 +134,18 @@ export class AttendanceService {
       //   classId: scheduledClass.class_id
       // })
 
-      // Get all students assigned to this peer tutor
-      const { data: assignedStudents, error: studentsError } = await supabase
+      // Get all students assigned to this peer tutor strictly within the same batch
+      let studentsQuery = supabase
         .from('peer_students')
         .select('id, name, email')
         .eq('assigned_peer_tutor_id', scheduledClass.peer_tutor_id)
         .eq('peer_tutor', false)
+
+      if (isValidUUID(scheduledClass.faculty_id)) {
+        studentsQuery = studentsQuery.eq('faculty_id', scheduledClass.faculty_id)
+      }
+
+      const { data: assignedStudents, error: studentsError } = await studentsQuery
 
       if (studentsError) {
         logger.error('Error getting assigned students:', studentsError)
@@ -574,80 +580,24 @@ export class AttendanceService {
   }
 
   /**
-   * Get topics for a class
+   * Get topics for a class (class_topics table does not exist; topics are stored on scheduled_classes.topics)
    */
-  static async getClassTopics(classId: string): Promise<ClassTopic[]> {
-    try {
-      const supabase = createClient()
-      
-      const { data, error } = await supabase
-        .from('class_topics')
-        .select('*')
-        .eq('class_id', classId)
-        .order('created_at', { ascending: true })
-
-      if (error) {
-        logger.error('Error getting class topics:', error)
-        return []
-      }
-
-      return data as ClassTopic[] || []
-    } catch (error) {
-      logger.error('Error in getClassTopics:', error)
-      return []
-    }
+  static async getClassTopics(_classId: string): Promise<ClassTopic[]> {
+    return []
   }
 
   /**
-   * Add a topic to a class
+   * Add a topic to a class (no-op; class_topics table does not exist)
    */
-  static async addClassTopic(classId: string, peertutorsId: string, topicName: string, description?: string): Promise<boolean> {
-    try {
-      const supabase = createClient()
-      
-      const { error } = await supabase
-        .from('class_topics')
-        .insert([{
-          class_id: classId,
-          peer_tutor_id: peertutorsId,
-          topic_name: topicName,
-          description: description
-        }])
-
-      if (error) {
-        logger.error('Error adding class topic:', error)
-        return false
-      }
-
-      return true
-    } catch (error) {
-      logger.error('Error in addClassTopic:', error)
-      return false
-    }
+  static async addClassTopic(_classId: string, _peertutorsId: string, _topicName: string, _description?: string): Promise<boolean> {
+    return false
   }
 
   /**
-   * Delete a topic
+   * Delete a topic (no-op; class_topics table does not exist)
    */
-  static async deleteClassTopic(topicId: string): Promise<boolean> {
-    try {
-      const supabase = createClient()
-      
-      const { error } = await supabase
-        .from('class_topics')
-        .delete()
-        .eq('id', topicId)
-
-      if (error) {
-        logger.error('Error deleting class topic:', error)
-        return false
-      }
-
-      return true
-    } catch (error) {
-      logger.error('Error in deleteClassTopic:', error)
-      return false
-    }
+  static async deleteClassTopic(_topicId: string): Promise<boolean> {
+    return false
   }
 
   /**
@@ -795,12 +745,13 @@ export class AttendanceService {
           }
 
           try {
-            // Fallback: find scheduled class strictly scoped to this peer tutor
+            // Fallback: find scheduled class strictly scoped to this peer tutor and batch
             const scheduledClasses = await ScheduledClassService.getScheduledClassesByDate(
               classRecord.dept,
               classRecord.year,
               classRecord.section,
-              peertutorsId
+              peertutorsId,
+              resolvedFacultyId
             )
             
             const matchingScheduledClass = scheduledClasses.find(
@@ -840,7 +791,7 @@ export class AttendanceService {
   /**
    * Get attendance summary for a peer tutor
    */
-  static async getAttendanceSummary(peertutorsId: string): Promise<{
+  static async getAttendanceSummary(peertutorsId: string, facultyId?: string): Promise<{
     totalClasses: number
     additionalClasses: number
     totalStudents: number
@@ -851,14 +802,12 @@ export class AttendanceService {
     try {
       const supabase = createClient()
       
-      // logger.info('Getting attendance summary for peer tutor ID:', peertutorsId)
-      
       // First get peer tutor info including faculty_id (batch UUID)
       const { data: tutorData, error: tutorError } = await supabase
         .from('peer_tutors')
         .select('faculty_id, dept, year, section')
         .eq('id', peertutorsId)
-        .single()
+        .maybeSingle()
 
       if (tutorError) {
         logger.error('Error getting peer tutor info:', tutorError)
@@ -892,6 +841,10 @@ export class AttendanceService {
 
       // logger.info('Peer tutor data:', tutorData)
 
+      const resolvedFacultyId = isValidUUID(facultyId)
+        ? facultyId.trim()
+        : (isValidUUID(tutorData.faculty_id) ? tutorData.faculty_id : undefined)
+
       // Get total scheduled classes strictly for this peer tutor's batch, year, section
       let scQuery = supabase
         .from('scheduled_classes')
@@ -900,8 +853,10 @@ export class AttendanceService {
         .eq('section', tutorData.section)
         .eq('peer_tutor_id', peertutorsId)
 
-      const tutorFilter = buildDepartmentFilter(tutorData.dept, tutorData.faculty_id)
-      if (tutorFilter) {
+      const tutorFilter = buildDepartmentFilter(tutorData.dept, resolvedFacultyId)
+      if (resolvedFacultyId) {
+        scQuery = scQuery.eq('faculty_id', resolvedFacultyId)
+      } else if (tutorFilter) {
         scQuery = scQuery.or(tutorFilter)
       } else {
         scQuery = scQuery.eq('dept', tutorData.dept)
@@ -953,9 +908,21 @@ export class AttendanceService {
         }
       }
 
+      // Also count additional classes strictly within the same batch
+      let addCountQuery = supabase
+        .from('additional_classes')
+        .select('id', { count: 'exact', head: true })
+        .eq('peer_tutor_id', peertutorsId)
+
+      if (resolvedFacultyId) {
+        addCountQuery = addCountQuery.eq('faculty_id', resolvedFacultyId)
+      }
+
+      const { count: extraAdditionalCount } = await addCountQuery
+
       const totalScheduledCount = allScheduledClasses?.length || 0
       const sectionScheduledCount = scheduledClassesData?.length || 0
-      const additionalClasses = Math.max(0, totalScheduledCount - sectionScheduledCount)
+      const additionalClasses = (extraAdditionalCount || 0) + Math.max(0, totalScheduledCount - sectionScheduledCount)
 
       // Get total students assigned to this peer tutor strictly within the same batch
       let studentsQuery = supabase
@@ -964,8 +931,8 @@ export class AttendanceService {
         .eq('assigned_peer_tutor_id', peertutorsId)
         .eq('peer_tutor', false)
 
-      if (isValidUUID(tutorData.faculty_id)) {
-        studentsQuery = studentsQuery.eq('faculty_id', tutorData.faculty_id)
+      if (resolvedFacultyId) {
+        studentsQuery = studentsQuery.eq('faculty_id', resolvedFacultyId)
       }
 
       const { data: studentsData, error: studentsError } = await studentsQuery
@@ -1017,11 +984,11 @@ export class AttendanceService {
       }
 
       const batchAttendance = (attendanceData || []).filter(record => {
-        if (!isValidUUID(tutorData.faculty_id)) return true
+        if (!resolvedFacultyId) return true
         const sc = Array.isArray(record.scheduled_classes) ? record.scheduled_classes[0] : record.scheduled_classes
         const cls = Array.isArray(record.classes) ? record.classes[0] : record.classes
         const recordBatchId = sc?.faculty_id || cls?.faculty_id
-        return !recordBatchId || recordBatchId === tutorData.faculty_id
+        return !recordBatchId || recordBatchId === resolvedFacultyId
       })
 
       const presentCount = batchAttendance.filter(record => record.status === 'present').length

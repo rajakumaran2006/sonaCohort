@@ -155,9 +155,13 @@ export class EmailAutomationService {
                  }
               } else {
                   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+                  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+                  if (process.env.CRON_SECRET) {
+                    headers['Authorization'] = `Bearer ${process.env.CRON_SECRET}`
+                  }
                   const emailResponse = await fetch(`${appUrl}/api/cron/send-email`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers,
                     body: JSON.stringify({
                       from: dept.faculty_email,
                       to: [tutorData.email],
@@ -307,11 +311,12 @@ export class EmailAutomationService {
             
             const todayStr = new Date().toISOString().split('T')[0]
 
-            // Fetch scheduled classes
+            // Fetch scheduled classes strictly for this batch
             const { data: scheduledData, error: schedError } = await supabase
               .from('scheduled_classes')
               .select('*')
               .eq('peer_tutor_id', tutor.id)
+              .eq('faculty_id', dept.id)
               .lt('scheduled_date', todayStr) // Past dates only
               .order('scheduled_date', { ascending: false }) // Newest past class first
 
@@ -329,6 +334,7 @@ export class EmailAutomationService {
                 .from('additional_classes')
                 .select('*')
                 .eq('peer_tutor_id', tutor.id)
+                .eq('faculty_id', dept.id)
                 .lt('class_date', todayStr)
                 .order('class_date', { ascending: false })
               
@@ -384,9 +390,13 @@ export class EmailAutomationService {
 
                 // Send email via internal API
                 const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+                const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+                if (process.env.CRON_SECRET) {
+                  headers['Authorization'] = `Bearer ${process.env.CRON_SECRET}`
+                }
                 const emailResponse = await fetch(`${appUrl}/api/cron/send-email`, {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
+                  headers,
                   body: JSON.stringify({
                     from: dept.faculty_email,
                     to: [tutor.email],

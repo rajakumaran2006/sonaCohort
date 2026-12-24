@@ -13,11 +13,16 @@ import { logger } from '@/lib/logger'
 interface ExcelExportModalProps {
   isOpen: boolean
   onClose: () => void
-  peertutorsInfo: { id: string; name: string } | null
+  peertutorsInfo: { id: string; name: string; faculty_id?: string; dept?: string } | null
   reportData: peertutorsReportData | null
+  headerInfo?: {
+    collegeName?: string
+    academicYear?: string
+    semesterType?: string
+  }
 }
 
-export default function ExcelExportModal({ isOpen, onClose, peertutorsInfo, reportData }: ExcelExportModalProps) {
+export default function ExcelExportModal({ isOpen, onClose, peertutorsInfo, reportData, headerInfo }: ExcelExportModalProps) {
   const [numHeaders, setNumHeaders] = useState<number>(1)
   const [extraHeaders, setExtraHeaders] = useState<string[]>([''])
   const [exporting, setExporting] = useState(false)
@@ -51,19 +56,22 @@ export default function ExcelExportModal({ isOpen, onClose, peertutorsInfo, repo
       // Prepare data array
       const data: string[][] = []
 
-      // Add header rows based on user input
+      // Add header rows dynamically based on batch info
+      const batchLabel = peertutorsInfo.dept || reportData.dept || ''
+      const semesterLabel = [
+        headerInfo?.academicYear,
+        headerInfo?.semesterType ? `(${headerInfo.semesterType.toUpperCase()} Semester)` : ''
+      ].filter(Boolean).join(' ')
+      const defaultHeaders = [
+        headerInfo?.collegeName || 'SONA COLLEGE OF TECHNOLOGY (AUTONOMOUS), SALEM - 5',
+        batchLabel ? `BATCH: ${batchLabel.toUpperCase()}` : 'PEER TUTORING REPORT',
+        'PEER TEACHING ATTENDANCE SHEET',
+        semesterLabel || `ACADEMIC YEAR ${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
+      ]
       for (let i = 0; i < numHeaders; i++) {
-        const headerRow = new Array(5).fill('') // 5 columns: Subject, Topic, Date, Present Students, Notes
-        if (i === 0) {
-          headerRow[0] = 'SONA COLLEGE OF TECHNOLOGY (AUTONOMOUS), SALEM -5'
-        } else if (i === 1) {
-          headerRow[0] = 'DEPARTMENT OF INFORMATION TECHNOLOGY'
-        } else if (i === 2) {
-          headerRow[0] = 'B.Tech - AI&DS'
-        } else if (i === 3) {
-          headerRow[0] = 'PEER TEACHING ATTENDANCE SHEET'
-        } else if (i === 4) {
-          headerRow[0] = '2025-2026 (ODD Semester)'
+        const headerRow = new Array(5).fill('')
+        if (i < defaultHeaders.length) {
+          headerRow[0] = defaultHeaders[i]
         }
         data.push(headerRow)
       }
@@ -89,8 +97,12 @@ export default function ExcelExportModal({ isOpen, onClose, peertutorsInfo, repo
       // Add another empty row for spacing
       data.push(new Array(5).fill(''))
 
-      // Get all additional classes first
-      const additionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(peertutorsInfo.id)
+      // Get all additional classes strictly scoped to batch (already includes attendance_records)
+      const additionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(
+        peertutorsInfo.id,
+        peertutorsInfo.dept || reportData.dept,
+        peertutorsInfo.faculty_id
+      )
       
       // Group additional classes by subject
       const additionalClassesBySubject = additionalClasses.reduce((acc, additionalClass) => {
@@ -109,8 +121,13 @@ export default function ExcelExportModal({ isOpen, onClose, peertutorsInfo, repo
 
       // Process each subject
       for (const subject of reportData.subjects) {
-        // Get scheduled classes for this subject
-        const scheduledClasses = await ReportService.getSubjectScheduledClasses(peertutorsInfo.id, subject.subject_name)
+        // Get scheduled classes strictly scoped to batch
+        const scheduledClasses = await ReportService.getSubjectScheduledClasses(
+          peertutorsInfo.id,
+          subject.subject_name,
+          peertutorsInfo.dept || reportData.dept,
+          peertutorsInfo.faculty_id
+        )
         
         // Get additional classes for this subject
         const subjectAdditionalClasses = additionalClassesBySubject[subject.subject_name] || []
@@ -125,16 +142,15 @@ export default function ExcelExportModal({ isOpen, onClose, peertutorsInfo, repo
 
         let topicSerialNumber = 1
         let totalPresentCount = 0
+        let totalRecordedCount = 0
         let totalClassesCount = 0
         const subjectClassRows: string[][] = [] // Collect classes for this subject
 
         // Process each class (scheduled or additional) - ONLY if attendance was taken
         for (const classItem of allClasses) {
           if (classItem.type === 'scheduled') {
-            // Handle scheduled class - only include if attendance was taken
-            const classReport = await ReportService.getClassAttendanceReport(classItem.id)
+            const classReport = await ReportService.getClassAttendanceReport(classItem.id, peertutorsInfo.id)
             
-            // Only include classes that have attendance records (classes that were actually taken)
             if (classReport && classReport.attendance_records && classReport.attendance_records.length > 0) {
               const topic = classReport.topics || 'No topic recorded'
               const date = new Date(classItem.scheduled_date).toLocaleDateString()
@@ -144,75 +160,69 @@ export default function ExcelExportModal({ isOpen, onClose, peertutorsInfo, repo
               
               const presentCount = presentStudents.length
               totalPresentCount += presentCount
+              totalRecordedCount += classReport.attendance_records.length
               totalClassesCount += 1
-              totalAllocatedClassesTaken += 1 // Track allocated classes taken
+              totalAllocatedClassesTaken += 1
               
               subjectClassRows.push([
-                '', // Empty for subject column
-                `${topicSerialNumber}. ${topic}`, // Serial number + topic
+                '',
+                `${topicSerialNumber}. ${topic}`,
                 date,
                 presentStudents.join(', ') || 'No students present',
-                `Present: ${presentCount}` // Present count in notes column
+                `Present: ${presentCount}/${classReport.attendance_records.length}`
               ])
               
               topicSerialNumber++
             }
-            // Skip scheduled classes without attendance records
           } else {
-            // Handle additional class - only include if attendance was taken
-            const additionalClassAttendance = await AdditionalClassService.getAttendanceForAdditionalClass(classItem.id)
+            // Reuse attendance records already loaded with getAdditionalClassesBypeertutors
+            const additionalClassAttendance = classItem.attendance_records || []
             
-            // Only include additional classes that have attendance records
-            if (additionalClassAttendance && additionalClassAttendance.length > 0) {
+            if (additionalClassAttendance.length > 0) {
               const presentStudents = additionalClassAttendance
                 .filter(record => record.status === 'present')
                 .map(record => record.student_name)
               
               const presentCount = presentStudents.length
               totalPresentCount += presentCount
+              totalRecordedCount += additionalClassAttendance.length
               totalClassesCount += 1
-              totalAdditionalClassesTaken += 1 // Track additional classes taken
+              totalAdditionalClassesTaken += 1
               
               subjectClassRows.push([
-                '', // Empty for subject column
-                `${topicSerialNumber}. ${classItem.topic} (Additional Class)`, // Serial number + topic + label
+                '',
+                `${topicSerialNumber}. ${classItem.topic} (Additional Class)`,
                 new Date(classItem.class_date).toLocaleDateString(),
                 presentStudents.join(', ') || 'No students present',
-                `Present: ${presentCount}` // Present count in notes column
+                `Present: ${presentCount}/${additionalClassAttendance.length}`
               ])
               
               topicSerialNumber++
             }
-            // Skip additional classes without attendance records
           }
         }
 
         // Only add subject header, classes, and summary if classes were actually taken
         if (totalClassesCount > 0) {
-          // Track scheduled classes for this subject
           totalAllocatedClassesScheduled += subject.total_classes
           totalClassesTaken += totalClassesCount
           
-          // Add subject header
           data.push([`SUBJECT: ${subject.subject_name}`, '', '', '', ''])
-          
-          // Add all classes for this subject
           data.push(...subjectClassRows)
 
-          // Add subject summary row
-          const attendancePercentage = totalClassesCount > 0 ? Math.round((totalPresentCount / totalClassesCount) * 100) : 0
+          const attendancePercentage = totalRecordedCount > 0
+            ? Math.min(100, Math.round((totalPresentCount / totalRecordedCount) * 100))
+            : 0
           data.push([
-            '', // Empty for subject column
+            '',
             `TOTAL FOR ${subject.subject_name.toUpperCase()}`,
             '',
             '',
-            `Total Present: ${totalPresentCount} | Percentage: ${attendancePercentage}%`
+            `Total Present: ${totalPresentCount}/${totalRecordedCount} | Percentage: ${attendancePercentage}%`
           ])
 
-          // Add empty row between subjects
           data.push(new Array(5).fill(''))
         }
-        // Skip subjects with no classes taken (don't add anything)
       }
 
       // Add final summary row after all subjects

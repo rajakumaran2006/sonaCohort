@@ -72,6 +72,7 @@ export default function RoleSwitcher({
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [availableRoles, setAvailableRoles] = useState<UserRole[]>([])
+  const [rolePaths, setRolePaths] = useState<Partial<Record<UserRole, string>>>({})
   const [loadingRoles, setLoadingRoles] = useState(true)
   const [switchingRole, setSwitchingRole] = useState<UserRole | null>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
@@ -87,10 +88,11 @@ export default function RoleSwitcher({
       }
 
       try {
-        const { roles } = await RoleDetectionService.detectUserRoles(user.email)
+        const { roles, dashboardPaths } = await RoleDetectionService.detectUserRoles(user.email)
         if (isMounted) {
           if (roles && roles.length > 0) {
             setAvailableRoles(roles)
+            setRolePaths(dashboardPaths || {})
           } else {
             setAvailableRoles([currentRole])
           }
@@ -141,7 +143,7 @@ export default function RoleSwitcher({
         body: JSON.stringify({ role }),
       })
 
-      const targetPath = ROLE_CONFIG[role]?.path || '/admin/dashboard'
+      const targetPath = rolePaths[role] || ROLE_CONFIG[role]?.path || '/admin/dashboard'
       setIsOpen(false)
       router.push(targetPath)
     } catch (error) {

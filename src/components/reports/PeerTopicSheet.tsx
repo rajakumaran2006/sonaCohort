@@ -19,14 +19,15 @@ export interface SheetHeaderInfo {
 
 interface PeerTopicSheetProps {
   peertutorId: string
+  facultyId?: string
   headerInfo?: SheetHeaderInfo
 }
 
-export default function PeerTopicSheet({ peertutorId, headerInfo }: PeerTopicSheetProps) {
+export default function PeerTopicSheet({ peertutorId, facultyId, headerInfo }: PeerTopicSheetProps) {
   const { data: topicData, isLoading } = useCachedData({
-    queryKey: ['peer-topic-sheet', peertutorId],
+    queryKey: ['peer-topic-sheet', peertutorId, facultyId],
     queryFn: async () => {
-      return await ReportService.getTopicSheetData(peertutorId)
+      return await ReportService.getTopicSheetData(peertutorId, facultyId)
     },
     enabled: !!peertutorId
   })

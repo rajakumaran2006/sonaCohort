@@ -11,6 +11,7 @@ import { StudentService } from '@/lib/services/studentService'
 import { FacultyService } from '@/lib/services/facultyService'
 import MicrosoftSessionBanner from '@/components/auth/MicrosoftSessionBanner'
 import { useMicrosoftSession } from '@/lib/hooks/useMicrosoftSession'
+import { normalizeYearValue, normalizeSectionValue } from '@/lib/utils/departmentFilter'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
@@ -124,6 +125,7 @@ export default function PeerTutorImportModal({
       const existingpeerTutor = await peertutorservice.getpeerTutorByDepartment(dept, effectiveFacultyId)
       
       const processed: Processedpeertutors[] = []
+      const seenEmails = new Set<string>()
 
       // Helper for case-insensitive column lookup
       const getValue = (row: Record<string, unknown>, targetKey: string) => {
@@ -140,10 +142,17 @@ export default function PeerTutorImportModal({
 
         const cleanName = name?.toString().trim() || ''
         const cleanEmail = email?.toString().trim() || ''
-        const cleanYear = rowYear?.toString().trim() || ''
-        const cleanSection = rowSection?.toString().trim() || ''
+        const cleanYear = normalizeYearValue(rowYear)
+        const cleanSection = normalizeSectionValue(rowSection)
         
         if (!cleanName && !cleanEmail) continue
+
+        // Deduplicate rows by normalized email within the uploaded file
+        if (cleanEmail) {
+          const emailKey = cleanEmail.toLowerCase()
+          if (seenEmails.has(emailKey)) continue
+          seenEmails.add(emailKey)
+        }
         
         // Use the year and section from the row, or fallback to props
         const targetYear = cleanYear
@@ -309,33 +318,52 @@ export default function PeerTutorImportModal({
       
       let createdCount = 0
       let existingCount = 0
+      let failedCount = 0
+      const failedItems: string[] = []
       
       // Now actually create the peer tutors from Microsoft users
       for (const item of validTutors) {
         if (item.peertutors) {
-          // Already exists in local database
           existingCount++
         } else if (item.microsoftUser) {
-          // Create from Microsoft user
-          const newTutor = await peertutorservice.createFromMicrosoftUser(
-            {
-              displayName: item.microsoftUser.displayName,
-              mail: item.microsoftUser.mail,
-              userPrincipalName: item.microsoftUser.userPrincipalName,
-              id: ''
-            },
-            effectiveFacultyId,
-            dept,
-            item.year || year || '',
-            item.section || section || ''
-          )
-          
-          if (newTutor) {
-            createdCount++
+          try {
+            const newTutor = await peertutorservice.createFromMicrosoftUser(
+              {
+                displayName: item.microsoftUser.displayName,
+                mail: item.microsoftUser.mail,
+                userPrincipalName: item.microsoftUser.userPrincipalName,
+                id: ''
+              },
+              effectiveFacultyId,
+              dept,
+              normalizeYearValue(item.year || year || ''),
+              normalizeSectionValue(item.section || section || '')
+            )
+            
+            if (newTutor) {
+              createdCount++
+            } else {
+              failedCount++
+              failedItems.push(item.email || item.name)
+            }
+          } catch (createErr) {
+            logger.error('Failed to create peer tutor during import:', item.email || item.name, createErr)
+            failedCount++
+            failedItems.push(item.email || item.name)
           }
         }
       }
       
+      if (failedCount > 0) {
+        const preview = failedItems.slice(0, 3).join(', ')
+        const more = failedItems.length > 3 ? ` (+${failedItems.length - 3} more)` : ''
+        toast.error(`Failed to import ${failedCount} peer tutor(s): ${preview}${more}. Created ${createdCount}, existing ${existingCount}.`)
+        if (createdCount > 0) {
+          onSuccess()
+        }
+        return
+      }
+
       if (createdCount > 0) {
         toast.success(`Successfully imported ${createdCount} new peer tutor(s)!${existingCount > 0 ? ` (${existingCount} already existed)` : ''}`)
       } else if (existingCount > 0) {

@@ -3,7 +3,8 @@ import { logger } from '@/lib/logger'
 import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '../auth/microsoftGraph'
 import { MicrosoftUser } from '@/lib/types'
 import { getEmailVariants } from '@/lib/utils/emailUtils'
-import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
+import { buildDepartmentFilter, isValidUUID, normalizeYearValue, normalizeSectionValue } from '@/lib/utils/departmentFilter'
+import { buildEmailIlikeOrFilter } from '@/lib/utils/emailUtils'
 
 export interface peertutors {
   id: string
@@ -118,10 +119,9 @@ export class peertutorservice {
         }
       }
 
-      // Sanitize inputs to ensure better matching
-      // e.g. "Year 2" -> "2", "Sec B" -> "B", "Section A" -> "A"
-      const cleanYear = year?.toString().replace(/year/gi, '').trim() || ''
-      const cleanSection = section?.toString().replace(/sec(tion)?\.?/gi, '').trim() || ''
+      // Sanitize inputs to canonical DB format ("2nd Year" -> "2", "Section A" -> "A")
+      const cleanYear = normalizeYearValue(year)
+      const cleanSection = normalizeSectionValue(section)
 
       let query = supabase
         .from('peer_tutors')
@@ -248,8 +248,7 @@ export class peertutorservice {
       const supabase = createClient()
       const cleanEmail = (email || '').trim().toLowerCase()
       if (!cleanEmail) return false
-      const variants = getEmailVariants(cleanEmail)
-      const orFilter = variants.map(v => `email.ilike.${v}`).join(',')
+      const orFilter = buildEmailIlikeOrFilter('email', cleanEmail)
 
       let query = supabase
         .from('peer_tutors')
@@ -687,7 +686,7 @@ export class peertutorservice {
         .from('peer_tutors')
         .select('*')
         .eq('id', id)
-        .single()
+        .maybeSingle()
 
       if (error) {
         logger.error('Error getting peer tutor by ID:', error)
@@ -736,7 +735,7 @@ export class peertutorservice {
         const { data: fetchedpeertutors, error: tutorError } = await tutorQuery
           .order('created_at', { ascending: false })
           .limit(1)
-          .single()
+          .maybeSingle()
 
         if (tutorError || !fetchedpeertutors) {
           logger.error('Error getting new peer tutor:', tutorError)
@@ -971,16 +970,52 @@ export class peertutorservice {
 
   static async transferpeerTutor(ids: string[], newSection: string): Promise<boolean> {
     const supabase = createClient()
+    const cleanNewSection = normalizeSectionValue(newSection) || newSection.trim()
 
     try {
+      // Fetch tutors before updating so we can clean up old future scheduled classes and reassign
+      const { data: tutorsBefore, error: fetchError } = await supabase
+        .from('peer_tutors')
+        .select('id, dept, year, section, faculty_id')
+        .in('id', ids)
+
+      if (fetchError || !tutorsBefore) {
+        logger.error('Error fetching peer tutors before transfer:', fetchError)
+        return false
+      }
+
       const { error } = await supabase
         .from('peer_tutors')
-        .update({ section: newSection })
+        .update({ section: cleanNewSection })
         .in('id', ids)
 
       if (error) {
         logger.error('Error transferring peer tutors:', error)
         return false
+      }
+
+      // Clean up future uncompleted scheduled classes in old section and assign new section's future classes
+      const todayStr = new Date().toISOString().split('T')[0]
+      for (const tutor of tutorsBefore) {
+        if (tutor.section === cleanNewSection) continue
+
+        await supabase
+          .from('scheduled_classes')
+          .delete()
+          .eq('peer_tutor_id', tutor.id)
+          .eq('section', tutor.section)
+          .eq('faculty_id', tutor.faculty_id)
+          .gte('scheduled_date', todayStr)
+          .neq('completion_status', 'completed')
+
+        await this.assignNewTutorToFutureClasses(
+          tutor.dept,
+          tutor.year,
+          cleanNewSection,
+          tutor.id,
+          undefined,
+          tutor.faculty_id
+        )
       }
 
       return true

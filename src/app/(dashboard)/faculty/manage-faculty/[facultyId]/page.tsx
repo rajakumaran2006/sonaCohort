@@ -229,12 +229,20 @@ export default function FacultyDetailsPage() {
         }
       })
 
-      // Fetch additional classes count for this peer tutor and subject
-      const { data: additionalClassesData } = await supabase
+      // Fetch additional classes count strictly scoped to this batch
+      let addCountQuery = supabase
         .from('additional_classes')
         .select('id')
         .eq('peer_tutor_id', peerTutor.id)
         .eq('subject_name', subjectName)
+
+      if (departmentId) {
+        addCountQuery = addCountQuery.eq('faculty_id', departmentId)
+      } else if (peerTutor.faculty_id) {
+        addCountQuery = addCountQuery.eq('faculty_id', peerTutor.faculty_id)
+      }
+
+      const { data: additionalClassesData } = await addCountQuery
 
       return {
         id: peerTutor.id,

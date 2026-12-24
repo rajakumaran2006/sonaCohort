@@ -103,7 +103,10 @@ export function connectMicrosoftSession(returnTo?: string): Promise<MicrosoftCon
       }
     }
 
+    let verifying = false
     const verifyViaServer = async () => {
+      if (verifying || settled) return
+      verifying = true
       try {
         const res = await fetch('/api/microsoft/token?purpose=directory&check=1')
         const data = await res.json()
@@ -113,6 +116,8 @@ export function connectMicrosoftSession(returnTo?: string): Promise<MicrosoftCon
         }
       } catch {
         // Ignore verification error
+      } finally {
+        verifying = false
       }
       finish({ connected: false, error: 'Microsoft sign-in window was closed.' })
     }

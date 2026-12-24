@@ -579,11 +579,15 @@ function FacultypeertutorsContent() {
     }
   }, [])
 
-  // Get unique years and sections for filters
+  // Get unique years and sections for filters (merge defaults for modals so empty batches can add users)
+  const DEFAULT_YEARS = ['1', '2', '3', '4']
+  const DEFAULT_SECTIONS = ['A', 'B', 'C', 'D']
   const availableYears = [...new Set(peerTutor.map(tutor => tutor.year))].sort()
   const availableSections = [...new Set(peerTutor.map(tutor => tutor.section))].sort()
   const availableStudentYears = [...new Set(students.map(student => student.year))].sort()
   const availableStudentSections = [...new Set(students.map(student => student.section))].sort()
+  const modalYears = [...new Set([...DEFAULT_YEARS, ...availableYears, ...availableStudentYears])].sort()
+  const modalSections = [...new Set([...DEFAULT_SECTIONS, ...availableSections, ...availableStudentSections])].sort()
 
   // Check if any filters are active
   const hasActiveFilters = selectedYear !== 'all' || selectedSection !== 'all'
@@ -712,14 +716,11 @@ function FacultypeertutorsContent() {
         setpeerTutor(tutors)
         setFilteredpeerTutor(tutors)
 
-        // Recalculate counts
-        // ... (can use a separate refresh function if cleaner, but inline is fine)
-        const assignedTutors = tutors.filter(() => true)
-        setAssignedCount(assignedTutors.length)
-        setUnassignedStudentCount(tutors.length - assignedTutors.length)
-
-        // Update student counts map
+        // Update student counts map & assigned/unassigned student counts
         const allStudents = await StudentService.getStudentsWithpeerTutorByDepartment(department?.name || '', department?.id)
+        const assignedStudentsList = allStudents.filter(s => Boolean(s.assigned_peer_tutor_id))
+        setAssignedCount(assignedStudentsList.length)
+        setUnassignedStudentCount(allStudents.length - assignedStudentsList.length)
         const studentCounts: { [key: string]: number } = {}
         tutors.forEach(tutor => {
           const count = allStudents.filter(student => student.assigned_peer_tutor_id === tutor.id).length
@@ -4595,8 +4596,8 @@ function FacultypeertutorsContent() {
             facultyId={department?.id}
             year={selectedStudentYear !== 'all' ? selectedStudentYear : ''}
             section={selectedStudentSection !== 'all' ? selectedStudentSection : ''}
-            availableYears={availableStudentYears}
-            availableSections={availableStudentSections}
+            availableYears={modalYears}
+            availableSections={modalSections}
           />
         )
       }
@@ -4616,8 +4617,8 @@ function FacultypeertutorsContent() {
             facultyId={department?.id}
             year={selectedYear !== 'all' ? selectedYear : ''}
             section={selectedSection !== 'all' ? selectedSection : ''}
-            availableYears={availableYears}
-            availableSections={availableSections}
+            availableYears={modalYears}
+            availableSections={modalSections}
           />
         )
       }

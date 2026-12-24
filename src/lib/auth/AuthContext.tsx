@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { User, Session } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { NotificationService } from '@/lib/utils/notificationService'
@@ -56,6 +57,7 @@ function isAuthFailureError(err: unknown): boolean {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<User | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
@@ -103,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null)
     setSession(null)
     setLoading(false)
+    queryClient.clear()
     clearClientAuthStorage()
     setSessionExpiredNotice(message)
     NotificationService.showSessionExpired()
@@ -154,11 +157,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ) {
             const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession()
             if (refreshErr || !refreshed.session?.user) {
-              logger.warn('Initial session expired and refresh failed, logging out immediately')
-              await handleSessionExpired()
-              return
+              if (!refreshErr || isAuthFailureError(refreshErr)) {
+                logger.warn('Initial session expired and refresh failed, logging out immediately')
+                await handleSessionExpired()
+                return
+              }
+              logger.warn('Transient error refreshing initial session; keeping cached session:', refreshErr)
+            } else {
+              activeSession = refreshed.session
             }
-            activeSession = refreshed.session
           }
 
           // Verify token validity with Auth server
@@ -284,9 +291,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ) {
           const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession()
           if (refreshError || !refreshed.session) {
-            logger.warn('Session expired and auto-refresh failed, logging out immediately')
-            await handleSessionExpired()
-            return
+            if (!refreshError || isAuthFailureError(refreshError)) {
+              logger.warn('Session expired and auto-refresh failed, logging out immediately')
+              await handleSessionExpired()
+              return
+            }
+            logger.warn('Transient error refreshing active session:', refreshError)
           }
         }
 
@@ -349,11 +359,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isHandlingExpiryRef.current = false
       const supabase = createClient()
 
+      if (typeof document !== 'undefined') {
+        document.cookie = 'ms_connect_pending=; path=/; max-age=0; SameSite=Lax'
+        document.cookie = 'ms_connect_popup=; path=/; max-age=0; SameSite=Lax'
+        document.cookie = 'ms_connect_return_to=; path=/; max-age=0; SameSite=Lax'
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'azure',
         options: {
           redirectTo: `${window.location.origin}/auth/callback`,
-          scopes: 'email openid profile User.Read offline_access',
+          scopes: 'email openid profile User.Read User.ReadBasic.All Mail.Send offline_access',
           queryParams: {
             prompt: 'select_account',
             access_type: 'offline',
@@ -407,6 +423,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
+      queryClient.clear()
       clearClientAuthStorage()
       setUser(null)
       setSession(null)
@@ -417,6 +434,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         err?.message === 'Auth session missing!'
 
       await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
+      queryClient.clear()
       clearClientAuthStorage()
 
       if (isSessionMissing) {

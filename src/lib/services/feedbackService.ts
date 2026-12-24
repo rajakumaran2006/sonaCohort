@@ -149,84 +149,7 @@ export class FeedbackService {
         return []
       }
       
-      // First try the new versioning schema
-      try {
-        // Test if feedback_forms table exists by doing a simple count query
-        const { count, error: countError } = await supabase
-          .from('feedback_forms')
-          .select('*', { count: 'exact', head: true })
-          .eq('faculty_id', facultyId.trim())
-        
-        if (countError) {
-          logger.info('feedback_forms table test failed, falling back to legacy schema. Error:', countError)
-          logger.info('Count error details:', {
-            message: countError.message || 'Unknown error',
-            details: countError.details || 'No details available',
-            hint: countError.hint || 'No hint available',
-            code: countError.code || 'No code available'
-          })
-          throw countError
-        }
-        
-        logger.info('feedback_forms table accessible, count:', count)
-        
-        const { data, error } = await supabase
-          .from('feedback_forms')
-          .select(`
-            *,
-            current_version:feedback_form_versions!inner (
-              *,
-              questions:feedback_question_versions (
-                *
-              )
-            )
-          `)
-          .eq('faculty_id', facultyId.trim())
-          .eq('current_version.is_active', true)
-          .order('created_at', { ascending: false })
-
-        if (!error && data) {
-          // Transform data to include versioning information
-          const formsWithVersioning = await Promise.all(
-            data.map(async (form) => {
-              try {
-                const stats = await FeedbackVersioningService.getFormStats(form.id)
-                return {
-                  ...form,
-                  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-                  questions: (form.current_version?.questions || []).map((q: any) => ({
-                    ...q,
-                    id: q.original_question_id || q.id
-                  })),
-                  current_version: form.current_version,
-                  total_versions: stats.totalVersions
-                } as FeedbackForm
-              } catch (statsError) {
-                logger.info('Error getting form stats, using defaults:', statsError)
-                return {
-                  ...form,
-                  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-                  questions: (form.current_version?.questions || []).map((q: any) => ({
-                    ...q,
-                    id: q.original_question_id || q.id
-                  })),
-                  current_version: form.current_version,
-                  total_versions: 1
-                } as FeedbackForm
-              }
-            })
-          )
-          return formsWithVersioning
-        } else if (error) {
-          logger.info('Versioning query failed, falling back to legacy schema. Error:', error)
-          throw error // This will trigger the catch block below
-        }
-      } catch (versioningError) {
-        logger.info('Versioning tables not available, falling back to legacy schema. Error:', versioningError)
-      }
-
-      // Fallback to legacy schema
-      logger.info('Using legacy schema fallback')
+      // Query feedback_forms directly with feedback_questions (versioning tables do not exist)
       const { data, error } = await supabase
         .from('feedback_forms')
         .select(`
@@ -239,17 +162,10 @@ export class FeedbackService {
         .order('created_at', { ascending: false })
 
       if (error) {
-        logger.error('Error getting feedback forms (legacy schema):', error)
-        logger.error('Error details:', {
-          message: error.message || 'Unknown error',
-          details: error.details || 'No details available',
-          hint: error.hint || 'No hint available',
-          code: error.code || 'No code available'
-        })
+        logger.error('Error getting feedback forms:', error)
         return []
       }
 
-      // Transform legacy data to match new interface
       return (data || []).map(form => ({
         ...form,
         questions: form.questions || [],
@@ -278,38 +194,7 @@ export class FeedbackService {
       const supabase = createClient()
       const cleanFacultyId = facultyId.trim()
 
-      // Try versioning schema first
-      try {
-        const { data, error } = await supabase
-          .from('feedback_forms')
-          .select(`
-            *,
-            current_version:feedback_form_versions!inner (
-              *,
-              questions:feedback_question_versions (
-                *
-              )
-            )
-          `)
-          .eq('faculty_id', cleanFacultyId)
-          .eq('current_version.is_active', true)
-          .order('created_at', { ascending: false })
-
-        if (!error && data) {
-          return data.map(form => ({
-            ...form,
-            /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-            questions: (form.current_version?.questions || []).map((q: any) => ({
-              ...q,
-              id: q.original_question_id || q.id
-            }))
-          })) as FeedbackForm[]
-        }
-      } catch {
-        logger.info('Versioning tables not available, falling back to legacy schema')
-      }
-
-      // Fallback to legacy schema — strictly scoped to facultyId
+      // Query feedback_forms directly — strictly scoped to facultyId
       const { data, error } = await supabase
         .from('feedback_forms')
         .select(`
@@ -347,39 +232,7 @@ export class FeedbackService {
       const supabase = createClient()
       const cleanFacultyId = facultyId.trim()
       
-      // First try the new versioning schema
-      try {
-        const { data, error } = await supabase
-          .from('feedback_forms')
-          .select(`
-            *,
-            current_version:feedback_form_versions!inner (
-              *,
-              questions:feedback_question_versions (
-                *
-              )
-            )
-          `)
-          .eq('is_active', true)
-          .eq('current_version.is_active', true)
-          .eq('faculty_id', cleanFacultyId)
-          .order('created_at', { ascending: false })
-
-        if (!error && data) {
-          return data.map(form => ({
-            ...form,
-            /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-            questions: (form.current_version?.questions || []).map((q: any) => ({
-              ...q,
-              id: q.original_question_id || q.id
-            }))
-          })) as FeedbackForm[]
-        }
-      } catch {
-        logger.info('Versioning tables not available, falling back to legacy schema')
-      }
-
-      // Fallback to legacy schema
+      // Query feedback_forms directly with feedback_questions (versioning tables do not exist)
       const { data, error } = await supabase
         .from('feedback_forms')
         .select(`
@@ -602,107 +455,7 @@ export class FeedbackService {
     try {
       const supabase = createClient()
       
-      // Try versioning approach first
-      try {
-        // Get current active version
-        const currentVersion = await FeedbackVersioningService.getCurrentFormVersion(formId)
-        if (currentVersion) {
-          // Create the response with version reference
-          const { data: responseData, error: responseError } = await supabase
-            .from('feedback_responses')
-            .insert({
-              feedback_form_id: formId,
-              feedback_form_version_id: currentVersion.id,
-              student_id: studentId,
-              submitted_at: new Date().toISOString()
-            })
-            .select()
-            .single()
-
-          if (responseError) {
-            // If error is about missing column, fall back to legacy method
-            const errorCode = responseError.code || ''
-            if (errorCode === 'PGRST204' || errorCode === '42P01' || 
-                responseError.message?.includes('does not exist') ||
-                responseError.message?.includes('column') && responseError.message?.includes('not found')) {
-              logger.info('Versioning column not found, falling back to legacy method')
-              throw new Error('Versioning not available')
-            }
-            logger.error('Error creating feedback response:', responseError)
-            return false
-          }
-
-          // Create the answers with version reference
-          const answersWithResponseId = answers.map(answer => {
-            // Find the corresponding question version
-            const questionVersion = currentVersion.questions.find(q => q.original_question_id === answer.question_id || q.id === answer.question_id)
-            
-            // Base answer object
-            const baseAnswer = {
-              feedback_response_id: responseData.id,
-              question_id: questionVersion?.original_question_id || answer.question_id,
-              question_version_id: questionVersion?.id || answer.question_id
-            }
-
-            // Add appropriate fields based on answer type
-            if (answer.star_rating !== undefined && answer.star_rating !== null) {
-              return {
-                ...baseAnswer,
-                star_rating: answer.star_rating,
-                answer_text: null,
-                selected_option: null
-              }
-            } else if (answer.selected_option !== undefined && answer.selected_option !== null && answer.selected_option !== '') {
-              return {
-                ...baseAnswer,
-                selected_option: answer.selected_option,
-                answer_text: null,
-                star_rating: null
-              }
-            } else if (answer.answer_text !== undefined && answer.answer_text !== null && answer.answer_text !== '') {
-              return {
-                ...baseAnswer,
-                answer_text: answer.answer_text,
-                selected_option: null,
-                star_rating: null
-              }
-            } else {
-              return {
-                ...baseAnswer,
-                answer_text: '',
-                selected_option: null,
-                star_rating: null
-              }
-            }
-          })
-
-          const { error: answersError } = await supabase
-            .from('feedback_answers')
-            .insert(answersWithResponseId)
-            .select()
-
-          if (answersError) {
-            // If error is about missing column, fall back to legacy method
-            const errorCode = answersError.code || ''
-            if (errorCode === 'PGRST204' || errorCode === '42P01' || 
-                answersError.message?.includes('does not exist') ||
-                answersError.message?.includes('column') && answersError.message?.includes('not found')) {
-              logger.info('Versioning column not found in answers, falling back to legacy method')
-              await supabase.from('feedback_responses').delete().eq('id', responseData.id)
-              throw new Error('Versioning not available')
-            }
-            logger.error('Error creating feedback answers:', answersError)
-            await supabase.from('feedback_responses').delete().eq('id', responseData.id)
-            return false
-          }
-
-          return true
-        }
-      } catch {
-        logger.info('Versioning not available, using legacy response method')
-      }
-
-      // Fallback to legacy method
+      // Submit directly to feedback_responses / feedback_answers (versioning tables do not exist)
       const { data: responseData, error: responseError } = await supabase
         .from('feedback_responses')
         .insert({
@@ -836,9 +589,9 @@ export class FeedbackService {
         .select('id')
         .eq('feedback_form_id', formId)
         .eq('student_id', studentId)
-        .single()
+        .maybeSingle()
 
-      if (error && error.code !== 'PGRST116') { // PGRST116 = no rows returned
+      if (error) {
         logger.error('Error checking feedback submission:', error)
         return false
       }
@@ -865,45 +618,7 @@ export class FeedbackService {
         return null
       }
       
-      // Try versioning schema first
-      try {
-        const { data, error } = await supabase
-          .from('feedback_forms')
-          .select(`
-            *,
-            current_version:feedback_form_versions!inner (
-              *,
-              questions:feedback_question_versions (
-                *
-              )
-            )
-          `)
-          .eq('id', formId.trim())
-          .eq('current_version.is_active', true)
-          .single()
-
-        if (!error && data) {
-          logger.info('Found form with versioning schema:', data)
-          return {
-            ...data,
-            /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-            questions: (data.current_version?.questions || []).map((q: any) => ({
-              ...q,
-              id: q.original_question_id || q.id
-            })),
-            current_version: data.current_version,
-            total_versions: 1 // Default for now
-          } as FeedbackForm
-        } else if (error) {
-          logger.info('Versioning query failed, falling back to legacy schema. Error:', error)
-          throw error
-        }
-      } catch (versioningError) {
-        logger.info('Versioning tables not available, falling back to legacy schema. Error:', versioningError)
-      }
-
-      // Fallback to legacy schema
-      logger.info('Using legacy schema fallback for getFeedbackFormById')
+      // Query feedback_forms directly with feedback_questions (versioning tables do not exist)
       const { data, error } = await supabase
         .from('feedback_forms')
         .select(`
@@ -913,7 +628,7 @@ export class FeedbackService {
           )
         `)
         .eq('id', formId.trim())
-        .single()
+        .maybeSingle()
 
       if (error) {
         logger.error('Error getting feedback form by ID (legacy schema):', error)

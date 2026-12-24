@@ -31,8 +31,8 @@ export default function StudentProtectedRoute({ children }: StudentProtectedRout
       return await StudentService.isStudent(user.email)
     },
     enabled: !!user && !loading,
-    staleTime: 15 * 60 * 1000, // Cache for 15 minutes
-    retry: false,
+    staleTime: 2 * 60 * 1000, // Cache for 2 minutes
+    retry: 1,
   })
 
   // Handle redirects based on query state inside useEffect

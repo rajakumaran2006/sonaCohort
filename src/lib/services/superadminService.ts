@@ -51,7 +51,7 @@ export class SuperadminService {
         .from('superadmin')
         .select('*')
         .eq('email', email.toLowerCase())
-        .single()
+        .maybeSingle()
 
       if (error) {
         logger.info('User not found in superadmin table:', email)
@@ -77,7 +77,7 @@ export class SuperadminService {
         .from('superadmin')
         .select('*')
         .eq('id', id)
-        .single()
+        .maybeSingle()
 
       if (error) {
         logger.error('Error fetching superadmin by ID:', error)

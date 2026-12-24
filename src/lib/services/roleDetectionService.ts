@@ -169,13 +169,14 @@ export class RoleDetectionService {
     if (!normalizedEmail) return false
 
     try {
-      const [allFacultyDepts, hasTutorAlloc, hasStudentAlloc] = await Promise.all([
+      const [allFacultyDepts, hasTutorAlloc, hasStudentAlloc, isAllocFaculty] = await Promise.all([
         FacultyService.getAllFacultyDepartments(normalizedEmail, supabaseClient, true),
         peertutorsAuthService.hasAnyPeerTutorAllocation(normalizedEmail, supabaseClient),
         StudentService.hasAnyStudentAllocation(normalizedEmail, supabaseClient),
+        FacultyService.isFacultyMember(normalizedEmail, supabaseClient),
       ])
 
-      return allFacultyDepts.length > 0 || hasTutorAlloc || hasStudentAlloc
+      return allFacultyDepts.length > 0 || hasTutorAlloc || hasStudentAlloc || isAllocFaculty
     } catch {
       return false
     }

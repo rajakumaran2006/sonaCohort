@@ -63,7 +63,7 @@ function PeerAttendanceContent(): ReactNode {
 
   // Fetch attendance summary with caching
   const { data: summaryData, isLoading: summaryLoading, refresh: refreshSummary } = useCachedData({
-    queryKey: ['attendance-summary', tutorInfoData?.id],
+    queryKey: ['attendance-summary', tutorInfoData?.id, tutorInfoData?.faculty_id],
     queryFn: async () => {
       if (!tutorInfoData?.id) return {
         totalClasses: 0,
@@ -73,7 +73,7 @@ function PeerAttendanceContent(): ReactNode {
         absentCount: 0,
         attendanceRate: 0
       }
-      return await AttendanceService.getAttendanceSummary(tutorInfoData.id)
+      return await AttendanceService.getAttendanceSummary(tutorInfoData.id, tutorInfoData.faculty_id)
     },
     enabled: !!tutorInfoData?.id,
     initialData: {

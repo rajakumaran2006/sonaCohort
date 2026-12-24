@@ -112,8 +112,8 @@ export default function ViewFacultyDetailsModal({
       today.setHours(0, 0, 0, 0)
       const todayStr = today.toISOString().split('T')[0]
 
-      // Fetch all scheduled classes for this peer tutor and subject
-      const { data: classes, error } = await supabase
+      // Fetch all scheduled classes for this peer tutor and subject strictly within the batch
+      let classesQuery = supabase
         .from('scheduled_classes')
         .select(`
           *,
@@ -122,6 +122,14 @@ export default function ViewFacultyDetailsModal({
           )
         `)
         .eq('peer_tutor_id', peerTutor.id)
+
+      if (departmentId) {
+        classesQuery = classesQuery.eq('faculty_id', departmentId)
+      } else if (peerTutor.faculty_id) {
+        classesQuery = classesQuery.eq('faculty_id', peerTutor.faculty_id)
+      }
+
+      const { data: classes, error } = await classesQuery
 
       if (error) {
         logger.error('Error fetching classes for peer tutor:', error)

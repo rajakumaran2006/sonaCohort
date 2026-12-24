@@ -73,8 +73,6 @@ function AnalyticsContent() {
   const loadData = async () => {
     setIsLoading(true)
     try {
-      const supabase = createClient()
-
       // Load batches
       const depts = await DepartmentService.getDepartments()
       setDepartments(depts)
@@ -85,24 +83,27 @@ function AnalyticsContent() {
         StudentService.getAllStudents()
       ])
       
+      // Compute assigned student counts in memory (eliminates N+1 count queries)
+      const studentCountsByTutor = new Map<string, number>()
+      for (const s of allStudents) {
+        if (s.assigned_peer_tutor_id) {
+          studentCountsByTutor.set(
+            s.assigned_peer_tutor_id,
+            (studentCountsByTutor.get(s.assigned_peer_tutor_id) || 0) + 1
+          )
+        }
+      }
+
       // Enrich peer tutors matching batch strictly by faculty_id UUID
-      const enrichedpeerTutor: peertutorsWithDetails[] = await Promise.all(
-        basepeerTutor.map(async (pt) => {
-          const dept = depts.find(d => d.id === pt.faculty_id)
-          
-          const { count } = await supabase
-            .from('peer_students')
-            .select('*', { count: 'exact', head: true })
-            .eq('assigned_peer_tutor_id', pt.id)
-          
-          return {
-            ...pt,
-            faculty_name: dept?.faculty_name || 'Unknown',
-            department_name: dept?.name || pt.dept,
-            student_count: count || 0
-          }
-        })
-      )
+      const enrichedpeerTutor: peertutorsWithDetails[] = basepeerTutor.map((pt) => {
+        const dept = depts.find(d => d.id === pt.faculty_id)
+        return {
+          ...pt,
+          faculty_name: dept?.faculty_name || 'Unknown',
+          department_name: dept?.name || pt.dept,
+          student_count: studentCountsByTutor.get(pt.id) || 0
+        }
+      })
 
       setpeerTutor(enrichedpeerTutor)
       setFilteredpeerTutor(enrichedpeerTutor)

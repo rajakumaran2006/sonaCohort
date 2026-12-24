@@ -86,7 +86,7 @@ function StudentAttendanceContent() {
         .from('peer_students')
         .select('id, name, email, dept, year, section, assigned_peer_tutor_id, faculty_id')
         .eq('id', studentId)
-        .single()
+        .maybeSingle()
 
       if (error) {
         logger.error('Error getting student info:', error)
@@ -108,7 +108,8 @@ function StudentAttendanceContent() {
       const tutorInfo = activeTutor
       if (tutorInfo) {
         const studentData = await getStudentInfo(studentId)
-        if (studentData && (!studentData.assigned_peer_tutor_id || studentData.assigned_peer_tutor_id === tutorInfo.id)) {
+        const sameBatch = !tutorInfo.faculty_id || !studentData?.faculty_id || studentData.faculty_id === tutorInfo.faculty_id
+        if (studentData && sameBatch && (!studentData.assigned_peer_tutor_id || studentData.assigned_peer_tutor_id === tutorInfo.id)) {
           setStudentInfo(studentData)
 
           const records = await AttendanceService.getStudentAttendanceHistory(

@@ -1,13 +1,28 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { AdminService } from '@/lib/services/adminService'
 import { logger } from '@/lib/logger'
 
 /**
- * Diagnostic endpoint to check email automation configuration
+ * Diagnostic endpoint to check email automation configuration (admin or CRON_SECRET required)
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient()
+    const cronSecret = process.env.CRON_SECRET
+    const authHeader = request.headers.get('authorization')
+    const hasValidCronSecret = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`)
+
+    if (!hasValidCronSecret) {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user?.email) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+      const isAdmin = await AdminService.isAdmin(user.email, supabase)
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
+    }
     /* eslint-disable @typescript-eslint/no-explicit-any */
     const diagnostics: any = {
       timestamp: new Date().toISOString(),

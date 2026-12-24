@@ -185,12 +185,23 @@ export async function GET(request: NextRequest) {
         }
 
         // If user has exactly one role, check whether they have multiple batches/allocations
-        const safeNext = next && next !== '/' ? next : ''
+        const safeNext = next && next !== '/' && next.startsWith('/') && !next.startsWith('//') ? next : ''
         const nextQuery = safeNext ? `?next=${encodeURIComponent(safeNext)}` : ''
         const nextAmpQuery = safeNext ? `&next=${encodeURIComponent(safeNext)}` : ''
+        const isSafeNextForRole = (r: string) => {
+          if (!safeNext) return false
+          const map: Record<string, string[]> = {
+            admin: ['/admin', '/superadmin'],
+            faculty: ['/faculty', '/faculty-portal', '/incharge'],
+            peer: ['/peer'],
+            student: ['/student'],
+          }
+          return (map[r] || []).some(p => safeNext === p || safeNext.startsWith(`${p}/`))
+        }
 
         if (roles.length === 1) {
           const role = roles[0]
+          const roleTarget = isSafeNextForRole(role) ? safeNext : ''
 
           // Check if single-role faculty has multiple active batches
           if (role === 'faculty') {
@@ -206,7 +217,7 @@ export async function GET(request: NextRequest) {
               })
               return setAzureAuthMethodCookie(response)
             } else if (departments.length === 1) {
-              const dashboardPath = dashboardPaths[role] || '/faculty/dashboard'
+              const dashboardPath = roleTarget || dashboardPaths[role] || '/faculty/dashboard'
               const response = NextResponse.redirect(`${origin}${dashboardPath}`)
               response.cookies.set('user_role', 'faculty', {
                 path: '/',
@@ -239,7 +250,7 @@ export async function GET(request: NextRequest) {
               })
               return setAzureAuthMethodCookie(response)
             } else if (allocations.length === 1) {
-              const dashboardPath = dashboardPaths[role] || '/peer/dashboard'
+              const dashboardPath = roleTarget || dashboardPaths[role] || '/peer/dashboard'
               const response = NextResponse.redirect(`${origin}${dashboardPath}`)
               response.cookies.set('user_role', 'peer', {
                 path: '/',
@@ -273,7 +284,7 @@ export async function GET(request: NextRequest) {
               })
               return setAzureAuthMethodCookie(response)
             } else if (studentAllocs.length === 1) {
-              const dashboardPath = dashboardPaths[role] || '/student/dashboard'
+              const dashboardPath = roleTarget || dashboardPaths[role] || '/student/dashboard'
               const response = NextResponse.redirect(`${origin}${dashboardPath}`)
               response.cookies.set('user_role', 'student', {
                 path: '/',
@@ -292,7 +303,7 @@ export async function GET(request: NextRequest) {
             }
           }
 
-          const dashboardPath = dashboardPaths[role]
+          const dashboardPath = roleTarget || dashboardPaths[role]
           logger.info(`User has single role: ${role}, redirecting to ${dashboardPath}`)
           
           // Store the selected role

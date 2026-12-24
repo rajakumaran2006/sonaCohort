@@ -9,10 +9,23 @@ import { FacultyService } from '@/lib/services/facultyService'
 import { peertutorsAuthService } from '@/lib/auth/peerTutorAuthService'
 import { StudentService } from '@/lib/services/studentService'
 
+const ROLE_ALLOWED_PREFIXES: Record<string, string[]> = {
+  admin: ['/admin', '/superadmin'],
+  faculty: ['/faculty', '/faculty-portal', '/incharge'],
+  peer: ['/peer'],
+  student: ['/student'],
+}
+
+function isRedirectAllowedForRole(path: string, role: string): boolean {
+  if (!path || path === '/' || !path.startsWith('/') || path.startsWith('//')) return false
+  const prefixes = ROLE_ALLOWED_PREFIXES[role] || []
+  return prefixes.some((p) => path === p || path.startsWith(`${p}/`))
+}
+
 function DetectRoleContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user, loading } = useAuth()
+  const { user, loading, signOut } = useAuth()
   const [status, setStatus] = useState('Checking authentication...')
 
   // redirectTo is set by protected routes when a user refreshes on a specific page
@@ -51,9 +64,10 @@ function DetectRoleContent() {
         logger.info('Detected roles:', roles)
         logger.info('Dashboard paths:', dashboardPaths)
 
-        // If user has no active roles, show appropriate error message
+        // If user has no active roles, sign out so stale session cannot linger
         if (!roles || roles.length === 0) {
           setStatus('No active batch access found, redirecting...')
+          await signOut().catch(() => {})
           router.push(`/login?error=${hasInactiveOnlyAccess ? 'inactive_batch' : 'no_access'}`)
           return
         }
@@ -74,7 +88,7 @@ function DetectRoleContent() {
             body: JSON.stringify({ role })
           })
 
-          const safeRedirect = redirectTo && redirectTo !== '/' ? redirectTo : ''
+          const safeRedirect = isRedirectAllowedForRole(redirectTo, role) ? redirectTo : ''
           if (!safeRedirect) {
             if (role === 'faculty' && dashboardPath === '/faculty/dashboard') {
               const depts = await FacultyService.getAllFacultyDepartments(user.email)
@@ -134,7 +148,7 @@ function DetectRoleContent() {
     }
 
     detectRoles()
-  }, [user, loading, router, redirectTo])
+  }, [user, loading, router, redirectTo, signOut])
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen p-6 text-center bg-white">

@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       .from('departments')
       .select('id, name, faculty_email')
       .eq('id', deptId)
-      .single()
+      .maybeSingle()
 
     if (deptError || !dept) {
       return NextResponse.json({ error: 'Batch not found' }, { status: 404 })

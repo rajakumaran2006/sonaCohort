@@ -69,22 +69,16 @@ export function getEmailVariants(email: string): string[] {
     if (parts.length === 2) {
       const [local, domain] = parts
 
-      // Department suffix variations: .25ads, .25aids, .25
+      // Department suffix variations: .YYads, .YYaids, .YY (for years 20-39)
       const localVariants = new Set<string>()
       localVariants.add(local)
 
-      if (local.endsWith('.25ads')) {
-        const base = local.slice(0, -6)
-        localVariants.add(`${base}.25aids`)
-        localVariants.add(`${base}.25`)
-      } else if (local.endsWith('.25aids')) {
-        const base = local.slice(0, -7)
-        localVariants.add(`${base}.25ads`)
-        localVariants.add(`${base}.25`)
-      } else if (local.endsWith('.25')) {
-        const base = local.slice(0, -3)
-        localVariants.add(`${base}.25ads`)
-        localVariants.add(`${base}.25aids`)
+      const adsMatch = local.match(/^(.*)\.(2[0-9]|3[0-9])(ads|aids)?$/)
+      if (adsMatch) {
+        const [, base, yr] = adsMatch
+        localVariants.add(`${base}.${yr}ads`)
+        localVariants.add(`${base}.${yr}aids`)
+        localVariants.add(`${base}.${yr}`)
       }
 
       // Add domain variants for all local variants
@@ -100,4 +94,20 @@ export function getEmailVariants(email: string): string[] {
   }
 
   return Array.from(variants)
+}
+
+/**
+ * Escapes PostgREST filter values and LIKE wildcards so special characters
+ * (e.g. commas, parentheses, underscores, percent signs) never break `.or(...)`.
+ */
+export function buildEmailIlikeOrFilter(column: string, email: string): string {
+  const variants = getEmailVariants(email)
+  if (variants.length === 0) return ''
+  return variants
+    .map((v) => {
+      const escapedLike = v.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
+      const quoted = escapedLike.replace(/"/g, '\\"')
+      return `${column}.ilike."${quoted}"`
+    })
+    .join(',')
 }

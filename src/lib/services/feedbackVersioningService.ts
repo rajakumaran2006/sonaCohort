@@ -56,28 +56,10 @@ export interface FormEditStrategy {
 export class FeedbackVersioningService {
   /**
    * Check if versioning tables exist and are available
+   * (feedback_form_versions / feedback_question_versions do not exist in schema)
    */
   static async isVersioningAvailable(): Promise<boolean> {
-    try {
-      const supabase = createClient()
-      // Try to query versioning table to see if it exists
-      const { error } = await supabase
-        .from('feedback_form_versions')
-        .select('id')
-        .limit(1)
-      
-      // If error code is about missing table/column, versioning is not available
-      if (error) {
-        const errorCode = error.code || ''
-        // PGRST204 = column not found, 42P01 = relation does not exist
-        if (errorCode === 'PGRST204' || errorCode === '42P01' || error.message?.includes('does not exist')) {
-          return false
-        }
-      }
-      return !error
-    } catch {
-      return false
-    }
+    return false
   }
 
   /**
@@ -175,167 +157,32 @@ export class FeedbackVersioningService {
   }
 
   /**
-   * Get the current active version of a form
+   * Get the current active version of a form (no-op; versioning tables do not exist)
    */
-  static async getCurrentFormVersion(formId: string): Promise<FeedbackFormVersion | null> {
-    try {
-      const supabase = createClient()
-      
-      logger.info('getCurrentFormVersion called with formId:', formId)
-      
-      // Validate form ID parameter
-      if (!formId || typeof formId !== 'string' || formId.trim() === '') {
-        logger.error('Invalid form ID parameter:', formId)
-        return null
-      }
-      
-      // Check if versioning is available first
-      const versioningAvailable = await this.isVersioningAvailable()
-      if (!versioningAvailable) {
-        logger.info('Versioning tables not available, returning null')
-        return null
-      }
-      
-      // Try to get versioning data
-      const { data, error } = await supabase
-        .from('feedback_form_versions')
-        .select(`
-          *,
-          questions:feedback_question_versions (
-            *
-          )
-        `)
-        .eq('feedback_form_id', formId.trim())
-        .eq('is_active', true)
-        .order('version_number', { ascending: false })
-        .limit(1)
-        .single()
-
-      if (!error && data) {
-        logger.info('Found versioning data for form:', formId)
-        return data as FeedbackFormVersion
-      } else if (error) {
-        logger.info('No active version found for form:', formId, 'Error:', error)
-        return null
-      }
-
-      return null
-    } catch (error) {
-      logger.error('Error in getCurrentFormVersion:', error)
-      logger.error('Error type:', typeof error)
-      logger.error('Error message:', error instanceof Error ? error.message : 'Unknown error')
-      logger.error('Form ID parameter:', formId)
-      return null
-    }
+  static async getCurrentFormVersion(_formId: string): Promise<FeedbackFormVersion | null> {
+    return null
   }
 
   /**
-   * Create a new version of a feedback form
+   * Create a new version of a feedback form (no-op; versioning tables do not exist)
    */
   static async createNewFormVersion(
-    formId: string,
-    name: string,
-    description: string,
-    questions: Omit<FeedbackQuestionVersion, 'id' | 'feedback_form_version_id' | 'created_at'>[]
+    _formId: string,
+    _name: string,
+    _description: string,
+    _questions: Omit<FeedbackQuestionVersion, 'id' | 'feedback_form_version_id' | 'created_at'>[]
   ): Promise<FeedbackFormVersion | null> {
-    try {
-      const supabase = createClient()
-      
-      // Get next version number
-      const { data: versionData } = await supabase
-        .from('feedback_form_versions')
-        .select('version_number')
-        .eq('feedback_form_id', formId)
-        .order('version_number', { ascending: false })
-        .limit(1)
-        .single()
-
-      const nextVersion = versionData ? versionData.version_number + 1 : 1
-
-      // Deactivate current version
-      await supabase
-        .from('feedback_form_versions')
-        .update({ is_active: false })
-        .eq('feedback_form_id', formId)
-        .eq('is_active', true)
-
-      // Create new version
-      const { data: newVersionData, error: newVersionError } = await supabase
-        .from('feedback_form_versions')
-        .insert({
-          feedback_form_id: formId,
-          version_number: nextVersion,
-          name,
-          description,
-          is_active: true
-        })
-        .select()
-        .single()
-
-      if (newVersionError) {
-        logger.error('Error creating new form version:', newVersionError)
-        return null
-      }
-
-      // Create question versions
-      const questionsWithVersionId = questions.map((question, index) => ({
-        ...question,
-        feedback_form_version_id: newVersionData.id,
-        order_index: index + 1
-      }))
-
-      const { data: questionsData, error: questionsError } = await supabase
-        .from('feedback_question_versions')
-        .insert(questionsWithVersionId)
-        .select()
-
-      if (questionsError) {
-        logger.error('Error creating question versions:', questionsError)
-        // Clean up the version if questions creation failed
-        await supabase.from('feedback_form_versions').delete().eq('id', newVersionData.id)
-        return null
-      }
-
-      return {
-        ...newVersionData,
-        questions: questionsData
-      } as FeedbackFormVersion
-
-    } catch (error) {
-      logger.error('Error in createNewFormVersion:', error)
-      return null
-    }
+    return null
   }
 
   /**
-   * Update current form version (metadata only)
+   * Update current form version (no-op; versioning tables do not exist)
    */
   static async updateCurrentFormVersion(
-    formId: string,
-    updates: Partial<Pick<FeedbackFormVersion, 'name' | 'description'>>
+    _formId: string,
+    _updates: Partial<Pick<FeedbackFormVersion, 'name' | 'description'>>
   ): Promise<boolean> {
-    try {
-      const supabase = createClient()
-      
-      const { error } = await supabase
-        .from('feedback_form_versions')
-        .update({
-          ...updates,
-          updated_at: new Date().toISOString()
-        })
-        .eq('feedback_form_id', formId)
-        .eq('is_active', true)
-
-      if (error) {
-        logger.error('Error updating form version:', error)
-        return false
-      }
-
-      return true
-    } catch (error) {
-      logger.error('Error in updateCurrentFormVersion:', error)
-      return false
-    }
+    return false
   }
 
   /**
@@ -374,31 +221,7 @@ export class FeedbackVersioningService {
       
       logger.info('getFormVersions called with formId:', formId)
       
-      // Try versioning approach first
-      try {
-        const { data, error } = await supabase
-          .from('feedback_form_versions')
-          .select(`
-            *,
-            questions:feedback_question_versions (
-              *
-            )
-          `)
-          .eq('feedback_form_id', formId.trim())
-          .order('version_number', { ascending: false })
-
-        if (!error && data) {
-          logger.info('Found versioning data for form:', formId)
-          return data as FeedbackFormVersion[]
-        } else if (error) {
-          logger.info('Versioning query failed, versioning tables may not exist. Error:', error)
-          throw error
-        }
-      } catch {
-        logger.info('Versioning tables not available, creating fallback version data')
-      }
-
-      // Fallback: Create a mock version from the legacy form data
+      // Versioning tables do not exist; build single mock version directly from feedback_forms
       try {
         const { data: formData, error: formError } = await supabase
           .from('feedback_forms')
@@ -409,7 +232,7 @@ export class FeedbackVersioningService {
             )
           `)
           .eq('id', formId.trim())
-          .single()
+          .maybeSingle()
 
         if (formError) {
           logger.error('Error getting legacy form data:', formError)
@@ -475,73 +298,21 @@ export class FeedbackVersioningService {
       
       logger.info('getFormStats called with formId:', formId)
       
-      // Try versioning approach first
-      try {
-        // Get versions
-        const versions = await this.getFormVersions(formId)
-        const currentVersion = versions.find(v => v.is_active)?.version_number || 0
+      // Get total responses for the form directly (versioning columns do not exist)
+      const { count: totalResponses, error: responseError } = await supabase
+        .from('feedback_responses')
+        .select('*', { count: 'exact', head: true })
+        .eq('feedback_form_id', formId)
 
-        // Get response counts by version
-        const { data: responseData, error: responseError } = await supabase
-          .from('feedback_responses')
-          .select('feedback_form_version_id, version_number')
-          .eq('feedback_form_id', formId)
-
-        if (responseError) {
-          logger.error('Error getting response stats:', responseError)
-          return {
-            totalVersions: versions.length,
-            currentVersion,
-            totalResponses: 0,
-            responsesByVersion: {}
-          }
-        }
-
-        const responsesByVersion: { [version: number]: number } = {}
-        let totalResponses = 0
-
-        responseData?.forEach(response => {
-          const version = response.version_number || 1
-          responsesByVersion[version] = (responsesByVersion[version] || 0) + 1
-          totalResponses++
-        })
-
-        return {
-          totalVersions: versions.length,
-          currentVersion,
-          totalResponses,
-          responsesByVersion
-        }
-      } catch {
-        logger.info('Versioning not available, using legacy stats calculation')
+      if (responseError) {
+        logger.error('Error getting response count:', responseError)
       }
 
-      // Fallback to legacy approach
-      try {
-        // Get total responses for the form (legacy)
-        const { count: totalResponses, error: responseError } = await supabase
-          .from('feedback_responses')
-          .select('*', { count: 'exact', head: true })
-          .eq('feedback_form_id', formId)
-
-        if (responseError) {
-          logger.error('Error getting legacy response count:', responseError)
-        }
-
-        return {
-          totalVersions: 1,
-          currentVersion: 1,
-          totalResponses: totalResponses || 0,
-          responsesByVersion: { 1: totalResponses || 0 }
-        }
-      } catch (legacyError) {
-        logger.error('Error in legacy stats calculation:', legacyError)
-        return {
-          totalVersions: 1,
-          currentVersion: 1,
-          totalResponses: 0,
-          responsesByVersion: {}
-        }
+      return {
+        totalVersions: 1,
+        currentVersion: 1,
+        totalResponses: totalResponses || 0,
+        responsesByVersion: { 1: totalResponses || 0 }
       }
 
     } catch (error) {

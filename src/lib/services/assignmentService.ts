@@ -210,7 +210,7 @@ export class AssignmentService {
         .eq('id', studentId)
         .eq('assigned_peer_tutor_id', peertutorsId)
         .eq('peer_tutor', false)
-        .single()
+        .maybeSingle()
 
       if (error || !data) {
         return null

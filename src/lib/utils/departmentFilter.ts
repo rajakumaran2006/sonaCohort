@@ -106,3 +106,30 @@ export function matchesDepartment(
   const normRecordDept = (recordDept || '').trim().toLowerCase()
   return normRecordDept === cleanDept.toLowerCase()
 }
+
+/**
+ * Normalizes year labels to canonical DB format ('1' | '2' | '3' | '4').
+ * Examples: "2nd Year" -> "2", "Year 2" -> "2", "II" -> "2", "3rd" -> "3".
+ */
+export function normalizeYearValue(raw?: string | number | null): string {
+  const s = (raw ?? '').toString().trim()
+  if (!s) return ''
+  const upper = s.toUpperCase().replace(/\bYEAR\b/g, '').replace(/\bYR\.?\b/g, '').trim()
+  if (upper === 'I' || upper === '1ST' || upper === 'FIRST' || upper === '1') return '1'
+  if (upper === 'II' || upper === '2ND' || upper === 'SECOND' || upper === '2') return '2'
+  if (upper === 'III' || upper === '3RD' || upper === 'THIRD' || upper === '3') return '3'
+  if (upper === 'IV' || upper === '4TH' || upper === 'FOURTH' || upper === '4') return '4'
+  const digitMatch = upper.match(/\b([1-4])(?:ST|ND|RD|TH)?\b/)
+  return digitMatch ? digitMatch[1] : s
+}
+
+/**
+ * Normalizes section labels to canonical DB format ('A' | 'B' | 'C' | ...).
+ * Examples: "Section A" -> "A", "sec. b" -> "B", "c" -> "C".
+ */
+export function normalizeSectionValue(raw?: string | null): string {
+  const s = (raw ?? '').toString().trim()
+  if (!s) return ''
+  const cleaned = s.replace(/\bsec(?:tion)?\.?\b/gi, '').trim()
+  return cleaned ? cleaned.toUpperCase() : s.toUpperCase()
+}

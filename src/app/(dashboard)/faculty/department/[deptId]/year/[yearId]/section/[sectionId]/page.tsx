@@ -149,12 +149,14 @@ function PeerTutorTab({ peerTutor, students, setIsModalOpen, handleRemovepeertut
     try {
       const success = await peertutorservice.transferpeerTutor(ids, newSection)
       if (success) {
-        // Refresh page or update local state
         await onRefresh()
         toast.success('Peer tutors transferred successfully')
+      } else {
+        toast.error('Failed to transfer peer tutors. Please try again.')
       }
     } catch (error) {
       logger.error('Failed to transfer peer tutors:', error)
+      toast.error('Failed to transfer peer tutors. Please try again.')
     }
   }
 
@@ -1721,14 +1723,14 @@ function PeertutorsDetailView({ peertutorsId, peertutorsName, onBack, dept, facu
       setLoading(true)
       const supabase = createClient()
 
-      // Get students assigned to this peer tutor
-      const students = await AttendanceService.getStudentsForAttendance(peertutorsId)
+      // Get students assigned to this peer tutor strictly scoped to batch
+      const students = await AttendanceService.getStudentsForAttendance(peertutorsId, facultyId)
 
-      // Get all subjects assigned to this peer tutor
-      const subjects = await ReportService.getPeerTutorSubjects(peertutorsId)
+      // Get all subjects assigned to this peer tutor strictly scoped to batch
+      const subjects = await ReportService.getPeerTutorSubjects(peertutorsId, facultyId)
 
-      // Get all scheduled classes for this peer tutor
-      const { data: scheduledClasses } = await supabase
+      // Get all scheduled classes for this peer tutor strictly scoped to batch
+      let schedQuery = supabase
         .from('scheduled_classes')
         .select(`
           *,
@@ -1738,17 +1740,24 @@ function PeertutorsDetailView({ peertutorsId, peertutorsName, onBack, dept, facu
           )
         `)
         .eq('peer_tutor_id', peertutorsId)
-        .order('scheduled_date', { ascending: true })
 
-      // Get all additional classes strictly scoped to batch
+      if (facultyId) {
+        schedQuery = schedQuery.eq('faculty_id', facultyId)
+      }
+
+      const { data: scheduledClasses } = await schedQuery.order('scheduled_date', { ascending: true })
+
+      // Get all additional classes strictly scoped to batch (already includes attendance_records)
       const additionalClasses = await AdditionalClassService.getAdditionalClassesBypeertutors(peertutorsId, dept, facultyId)
 
       // Get all attendance records for scheduled classes
       const scheduledClassIds = (scheduledClasses || []).map(sc => sc.id)
-      const { data: attendanceRecords } = await supabase
-        .from('attendance')
-        .select('scheduled_class_id, student_id, status')
-        .in('scheduled_class_id', scheduledClassIds)
+      const { data: attendanceRecords } = scheduledClassIds.length > 0
+        ? await supabase
+          .from('attendance')
+          .select('scheduled_class_id, student_id, status')
+          .in('scheduled_class_id', scheduledClassIds)
+        : { data: [] }
 
       // Create attendance map: scheduled_class_id -> student_id -> status
       const attendanceMap = new Map<string, Map<string, 'P' | 'A'>>()
@@ -1759,22 +1768,14 @@ function PeertutorsDetailView({ peertutorsId, peertutorsName, onBack, dept, facu
         attendanceMap.get(record.scheduled_class_id)!.set(record.student_id, record.status as 'P' | 'A')
       })
 
-      // Get all attendance records for additional classes
-      const additionalClassIds = additionalClasses.map(ac => ac.id)
-      const { data: additionalAttendanceRecords } = additionalClassIds.length > 0
-        ? await supabase
-          .from('additional_class_attendance')
-          .select('additional_class_id, student_id, status')
-          .in('additional_class_id', additionalClassIds)
-        : { data: [] }
-
-      // Create additional attendance map: additional_class_id -> student_id -> status
+      // Reuse attendance records already loaded with getAdditionalClassesBypeertutors (eliminates duplicate fetch)
       const additionalAttendanceMap = new Map<string, Map<string, 'P' | 'A'>>()
-      additionalAttendanceRecords?.forEach(record => {
-        if (!additionalAttendanceMap.has(record.additional_class_id)) {
-          additionalAttendanceMap.set(record.additional_class_id, new Map())
-        }
-        additionalAttendanceMap.get(record.additional_class_id)!.set(record.student_id, record.status as 'P' | 'A')
+      additionalClasses.forEach(ac => {
+        const map = new Map<string, 'P' | 'A'>()
+        ;(ac.attendance_records || []).forEach(record => {
+          map.set(record.student_id, (record.status === 'present' ? 'P' : 'A'))
+        })
+        additionalAttendanceMap.set(ac.id, map)
       })
 
       // Process each subject
@@ -1869,7 +1870,7 @@ function PeertutorsDetailView({ peertutorsId, peertutorsName, onBack, dept, facu
     } finally {
       setLoading(false)
     }
-  }, [peertutorsId])
+  }, [peertutorsId, dept, facultyId])
 
   useEffect(() => {
     loadDetailData()
@@ -6186,13 +6187,13 @@ function SectionContent() {
 
       if (!resolvedName && user?.email) {
         const facultyDept = await FacultyService.verifyFacultyAccess(user.email, undefined, activeDepartment?.id)
-        resolvedName = facultyDept?.name || 'Computer Science'
+        resolvedName = facultyDept?.name || ''
         resolvedId = facultyDept?.id || deptIdStr
       }
 
       return {
         id: resolvedId,
-        name: resolvedName || 'Computer Science',
+        name: resolvedName || '',
         faculty_name: user?.user_metadata?.full_name || user?.user_metadata?.name || 'Faculty Member'
       }
     },
@@ -6506,7 +6507,7 @@ function SectionContent() {
                       setIsModalOpen={setIsModalOpen}
                       handleRemovepeertutors={handleRemovepeertutors}
                       onpeertutorsClick={handlepeertutorsClick}
-                      dept={department?.name || 'Computer Science'}
+                      dept={department?.name || ''}
                       year={yearIdStr}
                       section={sectionIdStr}
                       facultyId={department?.id || deptIdStr}
@@ -6518,7 +6519,7 @@ function SectionContent() {
                       peerTutor={peerTutor}
                       setIsStudentModalOpen={setIsStudentModalOpen}
                       handleRemoveStudent={handleRemoveStudent}
-                      dept={department?.name || 'Computer Science'}
+                      dept={department?.name || ''}
                       facultyId={department?.id || deptIdStr}
                       year={yearIdStr}
                       section={sectionIdStr}
@@ -6526,28 +6527,28 @@ function SectionContent() {
                     />
                   ) : activeTab === 'assign' ? (
                     <AssignTab
-                      dept={department?.name || 'Computer Science'}
+                      dept={department?.name || ''}
                       facultyId={department?.id || deptIdStr}
                       year={yearIdStr}
                       section={sectionIdStr}
                     />
                   ) : activeTab === 'classes' ? (
                     <ClassesTab
-                      dept={department?.name || 'Computer Science'}
+                      dept={department?.name || ''}
                       year={yearIdStr}
                       section={sectionIdStr}
                       departmentId={department?.id || deptIdStr}
                     />
                   ) : activeTab === 'attendance' ? (
                     <AttendanceTab
-                      dept={department?.name || 'Computer Science'}
+                      dept={department?.name || ''}
                       year={yearIdStr}
                       section={sectionIdStr}
                       facultyId={department?.id || deptIdStr}
                     />
                   ) : activeTab === 'import-export' ? (
                     <ImportExportTab
-                      dept={department?.name || 'Computer Science'}
+                      dept={department?.name || ''}
                       year={yearIdStr}
                       section={sectionIdStr}
                       facultyId={department?.id || deptIdStr}

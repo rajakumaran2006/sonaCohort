@@ -32,7 +32,7 @@ export default function SuperadminProtectedRoute({ children }: SuperadminProtect
         .from('superadmin')
         .select('*')
         .eq('email', user.email.toLowerCase())
-        .single()
+        .maybeSingle()
 
       if (error || !data) {
         logger.info('SuperadminProtectedRoute: No superadmin access found for:', user.email)
@@ -43,8 +43,8 @@ export default function SuperadminProtectedRoute({ children }: SuperadminProtect
       return true
     },
     enabled: !!user && !loading,
-    staleTime: 15 * 60 * 1000, // Cache for 15 minutes
-    retry: false,
+    staleTime: 2 * 60 * 1000, // Cache for 2 minutes
+    retry: 1,
   })
 
   // Handle redirects based on query state inside useEffect

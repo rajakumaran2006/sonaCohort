@@ -359,16 +359,16 @@ export class ReportService {
       const supabase = createClient()
       const resolvedFacultyId = await this.resolveTutorFacultyId(supabase, peerTutorId, facultyId)
 
-      let query = supabase
+      if (!resolvedFacultyId) {
+        logger.warn('getPeerTutorSubjects called without resolvable facultyId — failing closed')
+        return []
+      }
+
+      const { data, error } = await supabase
         .from('scheduled_classes')
         .select('class:classes!inner(subject_name)')
         .eq('peer_tutor_id', peerTutorId)
-
-      if (resolvedFacultyId) {
-        query = query.eq('faculty_id', resolvedFacultyId)
-      }
-
-      const { data, error } = await query
+        .eq('faculty_id', resolvedFacultyId)
       
       if (error) {
         logger.error('Error getting peer tutor subjects:', error)
@@ -405,7 +405,12 @@ export class ReportService {
       const supabase = createClient()
       const resolvedFacultyId = await this.resolveTutorFacultyId(supabase, peerTutorId, facultyId)
 
-      let query = supabase
+      if (!resolvedFacultyId) {
+        logger.warn('getSubjectScheduledClasses called without resolvable facultyId — failing closed')
+        return []
+      }
+
+      const { data, error } = await supabase
         .from('scheduled_classes')
         .select(`
           *,
@@ -413,14 +418,8 @@ export class ReportService {
           peer_tutor:peer_tutors!peer_tutor_id(*)
         `)
         .eq('peer_tutor_id', peerTutorId)
+        .eq('faculty_id', resolvedFacultyId)
         .eq('class.subject_name', subjectName)
-
-      const filter = buildDepartmentFilter(deptName, resolvedFacultyId)
-      if (filter) {
-        query = query.or(filter)
-      }
-
-      const { data, error } = await query
         .order('scheduled_date', { ascending: false })
 
       if (error) {
@@ -451,7 +450,7 @@ export class ReportService {
           peer_tutor:peer_tutors(id, name, email)
         `)
         .eq('id', scheduledClassId)
-        .single()
+        .maybeSingle()
         
       if (classError || !classData) {
         logger.error('Error getting class details:', classError)
@@ -646,52 +645,95 @@ export class ReportService {
 
       if (!tutors || tutors.length === 0) return []
 
+      const tutorIds = tutors.map(t => t.id)
+      const resolvedBatchId = isValidUUID(facultyId) ? facultyId.trim() : undefined
+
+      // Batch-fetch additional classes and scheduled classes for all tutors (2 queries instead of 2N)
+      let addBatchQuery = supabase
+        .from('additional_classes')
+        .select('id, peer_tutor_id, subject_name, faculty_id')
+        .in('peer_tutor_id', tutorIds)
+
+      if (resolvedBatchId) {
+        addBatchQuery = addBatchQuery.eq('faculty_id', resolvedBatchId)
+      }
+
+      let schedBatchQuery = supabase
+        .from('scheduled_classes')
+        .select(`
+          id,
+          peer_tutor_id,
+          faculty_id,
+          completion_status,
+          attendance_completed,
+          topics_completed,
+          class:classes!inner(id, subject_name)
+        `)
+        .in('peer_tutor_id', tutorIds)
+
+      if (resolvedBatchId) {
+        schedBatchQuery = schedBatchQuery.eq('faculty_id', resolvedBatchId)
+      } else if (filter) {
+        schedBatchQuery = schedBatchQuery.or(filter)
+      }
+
+      const [
+        { data: allAdditionalClasses, error: additionalError },
+        { data: allScheduledClasses, error: classesSubjectError }
+      ] = await Promise.all([addBatchQuery, schedBatchQuery])
+
+      if (additionalError) {
+        logger.error('Error batch-fetching additional classes for reports:', additionalError)
+      }
+      if (classesSubjectError) {
+        logger.error('Error batch-fetching scheduled classes for reports:', classesSubjectError)
+      }
+
+      interface AdditionalClassResult {
+        id: string
+        peer_tutor_id: string
+        subject_name: string
+        faculty_id?: string | null
+      }
+
+      interface ScheduledClassWithSubject {
+        id: string
+        peer_tutor_id: string
+        faculty_id?: string | null
+        completion_status: string
+        attendance_completed: boolean
+        topics_completed: boolean
+        class: {
+          id: string
+          subject_name: string
+        } | null
+      }
+
+      const addByTutor = new Map<string, AdditionalClassResult[]>()
+      for (const ac of ((allAdditionalClasses as unknown as AdditionalClassResult[]) || [])) {
+        const list = addByTutor.get(ac.peer_tutor_id) || []
+        list.push(ac)
+        addByTutor.set(ac.peer_tutor_id, list)
+      }
+
+      const schedByTutor = new Map<string, ScheduledClassWithSubject[]>()
+      for (const sc of ((allScheduledClasses as unknown as ScheduledClassWithSubject[]) || [])) {
+        const list = schedByTutor.get(sc.peer_tutor_id) || []
+        list.push(sc)
+        schedByTutor.set(sc.peer_tutor_id, list)
+      }
+
       const reports: peertutorsReportData[] = []
 
       for (const tutor of tutors) {
+        const tutorBatchId = resolvedBatchId || (isValidUUID(tutor.faculty_id) ? tutor.faculty_id : undefined)
+        const additionalClasses = (addByTutor.get(tutor.id) || []).filter(
+          ac => !tutorBatchId || ac.faculty_id === tutorBatchId
+        )
+        const classesWithSubject = (schedByTutor.get(tutor.id) || []).filter(
+          sc => !tutorBatchId || sc.faculty_id === tutorBatchId
+        )
 
-        // Get additional classes strictly scoped to batch
-        let addQuery = supabase
-          .from('additional_classes')
-          .select('id, subject_name')
-          .eq('peer_tutor_id', tutor.id)
-
-        if (isValidUUID(facultyId)) {
-          addQuery = addQuery.eq('faculty_id', facultyId.trim())
-        } else if (isValidUUID(tutor.faculty_id)) {
-          addQuery = addQuery.eq('faculty_id', tutor.faculty_id)
-        }
-
-        const { data: additionalClasses, error: additionalError } = await addQuery
-
-        if (additionalError) {
-          logger.error(`Error getting additional classes for tutor ${tutor.id}:`, additionalError)
-          continue
-        }
-
-        // Get scheduled classes with subject info
-        let classQuery = supabase
-          .from('scheduled_classes')
-          .select(`
-            id, 
-            completion_status, 
-            attendance_completed, 
-            topics_completed,
-            class:classes(id, subject_name)
-          `)
-          .eq('peer_tutor_id', tutor.id)
-
-        if (filter) {
-          classQuery = classQuery.or(filter)
-        }
-
-        const { data: classesWithSubject, error: classesSubjectError } = await classQuery
-
-        if (classesSubjectError) {
-             logger.error(`Error getting classes with subject for tutor ${tutor.id}:`, classesSubjectError)
-             continue
-        }
-        
         const subjectStats = new Map<string, {
             subject_name: string
             class_id: string
@@ -701,22 +743,11 @@ export class ReportService {
             additional_classes: number
         }>()
 
-        interface ScheduledClassWithSubject {
-          id: string
-          completion_status: string
-          attendance_completed: boolean
-          topics_completed: boolean
-          class: {
-            id: string
-            subject_name: string
-          } | null
-        }
-
         // Process scheduled classes
-        ((classesWithSubject as unknown as ScheduledClassWithSubject[]) || [])?.forEach((cls) => {
+        classesWithSubject.forEach((cls) => {
             const subjectName = cls.class?.subject_name || 'Unknown Subject'
             const classId = cls.class?.id || ''
-            
+
             if (!subjectStats.has(subjectName)) {
                 subjectStats.set(subjectName, {
                     subject_name: subjectName,
@@ -727,18 +758,17 @@ export class ReportService {
                     additional_classes: 0
                 })
             }
-            
+
             const stats = subjectStats.get(subjectName)!
-            // If we found a valid class ID and didn't have one before (e.g. from dummy init), update it
             if (classId && !stats.class_id) {
                 stats.class_id = classId
             }
-            
+
             stats.total_classes++
-            
-            const isCompleted = cls.completion_status === 'completed' || 
+
+            const isCompleted = cls.completion_status === 'completed' ||
                               (cls.attendance_completed && cls.topics_completed)
-            
+
             if (isCompleted) {
                 stats.completed_classes++
             } else {
@@ -746,20 +776,15 @@ export class ReportService {
             }
         })
 
-        interface AdditionalClassResult {
-          id: string
-          subject_name: string
-        }
-
         // Process additional classes
-        ((additionalClasses as unknown as AdditionalClassResult[]) || [])?.forEach((cls) => {
+        additionalClasses.forEach((cls) => {
             const subjectName = cls.subject_name || 'Unknown Subject'
-             if (!subjectStats.has(subjectName)) {
+            if (!subjectStats.has(subjectName)) {
                 subjectStats.set(subjectName, {
                     subject_name: subjectName,
-                    class_id: '', // Additional classes might not link to 'classes' table directly in this context
+                    class_id: '',
                     total_classes: 0,
-                    completed_classes: 0, // Additional classes are usually considered completed/extra
+                    completed_classes: 0,
                     pending_classes: 0,
                     additional_classes: 0
                 })
@@ -798,7 +823,7 @@ export class ReportService {
         .from('peer_tutors')
         .select('*')
         .eq('id', peerTutorId)
-        .single()
+        .maybeSingle()
 
       if (tutorError || !tutor) {
         logger.error('Error getting peer tutor:', tutorError)
@@ -951,19 +976,19 @@ export class ReportService {
     try {
       const supabase = createClient()
       const resolvedFacultyId = await this.resolveTutorFacultyId(supabase, peerTutorId, facultyId)
+
+      if (!resolvedFacultyId) {
+        logger.warn('getSubjectFullClassReport called without resolvable facultyId — failing closed')
+        return null
+      }
       
       // Get all scheduled classes for this subject strictly within the active batch
-      let classesQuery = supabase
+      const { data: classesData, error: classesError } = await supabase
         .from('scheduled_classes')
         .select('*, class:classes!inner(subject_name)')
         .eq('peer_tutor_id', peerTutorId)
+        .eq('faculty_id', resolvedFacultyId)
         .eq('class.subject_name', subjectName)
-
-      if (resolvedFacultyId) {
-        classesQuery = classesQuery.eq('faculty_id', resolvedFacultyId)
-      }
-
-      const { data: classesData, error: classesError } = await classesQuery
         .order('scheduled_date', { ascending: true })
 
       if (classesError) {
@@ -975,13 +1000,12 @@ export class ReportService {
         cls.completion_status === 'completed' || (cls.attendance_completed && cls.topics_completed)
       )
 
-      // We don't return early here if classes is empty, because there might be additional classes to add later.
-
-      // Get all students for this peer tutor
+      // Get all students for this peer tutor strictly scoped to active batch
       const { data: students, error: studentsError } = await supabase
         .from('peer_students')
         .select('*')
         .eq('assigned_peer_tutor_id', peerTutorId)
+        .eq('faculty_id', resolvedFacultyId)
         .order('name')
 
       if (studentsError) {
@@ -1172,17 +1196,17 @@ export class ReportService {
       const supabase = createClient()
       const resolvedFacultyId = await this.resolveTutorFacultyId(supabase, peerTutorId, facultyId)
 
+      if (!resolvedFacultyId) {
+        logger.warn('getAttendanceSheetData called without resolvable facultyId — failing closed')
+        return []
+      }
+
       // Get all distinct subjects for this peer tutor strictly within the active batch
-      let classesQuery = supabase
+      const { data: classes, error: classesError } = await supabase
         .from('scheduled_classes')
         .select('class:classes!inner(subject_name)')
         .eq('peer_tutor_id', peerTutorId)
-
-      if (resolvedFacultyId) {
-        classesQuery = classesQuery.eq('faculty_id', resolvedFacultyId)
-      }
-
-      const { data: classes, error: classesError } = await classesQuery
+        .eq('faculty_id', resolvedFacultyId)
 
       if (classesError || !classes) {
         logger.error('Error getting classes for attendance sheet:', classesError)
@@ -1198,16 +1222,11 @@ export class ReportService {
       )
 
       // Also get additional classes strictly for this peer tutor's active batch
-      let addQuery = supabase
+      const { data: additionalClasses, error: acError } = await supabase
         .from('additional_classes')
         .select('id, subject_name, class_date, start_time, end_time')
         .eq('peer_tutor_id', peerTutorId)
-
-      if (resolvedFacultyId) {
-        addQuery = addQuery.eq('faculty_id', resolvedFacultyId)
-      }
-
-      const { data: additionalClasses, error: acError } = await addQuery
+        .eq('faculty_id', resolvedFacultyId)
         .order('class_date', { ascending: true })
 
       if (!acError && additionalClasses) {
@@ -1313,8 +1332,13 @@ export class ReportService {
       const supabase = createClient()
       const resolvedFacultyId = await this.resolveTutorFacultyId(supabase, peerTutorId, facultyId)
 
+      if (!resolvedFacultyId) {
+        logger.warn('getTopicSheetData called without resolvable facultyId — failing closed')
+        return []
+      }
+
       // Get all scheduled classes strictly within the active batch
-      let scQuery = supabase
+      const { data: scheduledClasses, error: scError } = await supabase
         .from('scheduled_classes')
         .select(`
           id,
@@ -1327,12 +1351,7 @@ export class ReportService {
           class:classes!inner(subject_name)
         `)
         .eq('peer_tutor_id', peerTutorId)
-
-      if (resolvedFacultyId) {
-        scQuery = scQuery.eq('faculty_id', resolvedFacultyId)
-      }
-
-      const { data: scheduledClasses, error: scError } = await scQuery
+        .eq('faculty_id', resolvedFacultyId)
         .order('scheduled_date', { ascending: true })
 
       if (scError) {
@@ -1341,16 +1360,11 @@ export class ReportService {
       }
 
       // Get additional classes strictly within the active batch
-      let acQuery = supabase
+      const { data: additionalClasses, error: acError } = await supabase
         .from('additional_classes')
         .select('id, subject_name, class_date, start_time, end_time, topic')
         .eq('peer_tutor_id', peerTutorId)
-
-      if (resolvedFacultyId) {
-        acQuery = acQuery.eq('faculty_id', resolvedFacultyId)
-      }
-
-      const { data: additionalClasses, error: acError } = await acQuery
+        .eq('faculty_id', resolvedFacultyId)
         .order('class_date', { ascending: true })
 
       if (acError) {
