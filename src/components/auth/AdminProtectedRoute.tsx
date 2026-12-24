@@ -46,8 +46,8 @@ export default function AdminProtectedRoute({ children }: AdminProtectedRoutePro
       }
     },
     enabled: !!user && !loading,
-    staleTime: 15 * 60 * 1000, // Cache for 15 minutes
-    retry: false,
+    staleTime: 2 * 60 * 1000, // Cache for 2 minutes
+    retry: 1,
   })
 
 

@@ -259,15 +259,6 @@ export class DepartmentService {
           await supabase.from('feedback_answers').delete().in('feedback_response_id', respIds)
           await supabase.from('feedback_responses').delete().in('id', respIds)
         }
-        const { data: versions } = await supabase
-          .from('feedback_form_versions')
-          .select('id')
-          .in('feedback_form_id', formIds)
-        if (versions && versions.length > 0) {
-          const verIds = versions.map(v => v.id)
-          await supabase.from('feedback_question_versions').delete().in('feedback_form_version_id', verIds)
-          await supabase.from('feedback_form_versions').delete().in('id', verIds)
-        }
         await supabase.from('feedback_questions').delete().in('feedback_form_id', formIds)
         await supabase.from('feedback_forms').delete().in('id', formIds)
       }
@@ -293,16 +284,7 @@ export class DepartmentService {
         await supabase.from('leaderboard_scoring_config').delete().eq('department', deptName)
       }
 
-      // 6. Notifications (optional column until migration runs)
-      const { error: notifErr } = await supabase
-        .from('notifications')
-        .delete()
-        .eq('department_id', id)
-      if (notifErr && !isMissingSchemaError(notifErr)) {
-        logger.warn('Warning deleting batch notifications:', notifErr)
-      }
-
-      // 7. Scheduled classes & classes for this batch strictly
+      // 6. Scheduled classes & classes for this batch strictly (notifications & class_topics tables do not exist)
       const { data: classes } = await supabase
         .from('classes')
         .select('id')
@@ -319,7 +301,6 @@ export class DepartmentService {
           await supabase.from('attendance').delete().in('scheduled_class_id', scIds)
         }
         await supabase.from('class_completion').delete().in('class_id', classIds)
-        await supabase.from('class_topics').delete().in('class_id', classIds)
         await supabase.from('scheduled_classes').delete().in('class_id', classIds)
         const { data: exSubj } = await supabase
           .from('exam_subjects')
@@ -358,7 +339,6 @@ export class DepartmentService {
         await supabase.from('exam_peer_tutor_summary').delete().in('peer_tutor_id', tutorIds)
         await supabase.from('attendance').delete().in('peer_tutor_id', tutorIds)
         await supabase.from('class_completion').delete().in('peer_tutor_id', tutorIds)
-        await supabase.from('class_topics').delete().in('peer_tutor_id', tutorIds)
         await supabase
           .from('peer_students')
           .update({ assigned_peer_tutor_id: null })

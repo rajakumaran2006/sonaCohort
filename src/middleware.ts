@@ -39,23 +39,39 @@ export async function middleware(request: NextRequest) {
   // This will refresh session if needed
   let user = null;
   let authExpired = false;
+  let transientAuthError = false;
   try {
     const { data, error } = await supabase.auth.getUser();
     if (error) {
-      authExpired = true;
-      // Clear stale auth cookies to prevent header bloat and 431 errors
-      allCookies.forEach((cookie) => {
-        if (cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token")) {
-          response.cookies.delete(cookie.name);
-        }
-      });
+      const msg = (error.message || "").toLowerCase();
+      const status = (error as { status?: number }).status;
+      const isTransient =
+        status === 500 ||
+        status === 502 ||
+        status === 503 ||
+        status === 504 ||
+        msg.includes("fetch failed") ||
+        msg.includes("network") ||
+        msg.includes("timeout") ||
+        msg.includes("econnreset");
+      if (isTransient) {
+        transientAuthError = true;
+      } else {
+        authExpired = true;
+        // Clear stale auth cookies to prevent header bloat and 431 errors
+        allCookies.forEach((cookie) => {
+          if (cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token")) {
+            response.cookies.delete(cookie.name);
+          }
+        });
+      }
     } else {
       user = data.user;
     }
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error("Middleware auth check failed:", err);
-    authExpired = hadSessionCookies;
+    transientAuthError = true;
   }
 
   // Check if the request is for protected routes (exact segment match to prevent matching /peers.ico etc)
@@ -76,8 +92,9 @@ export async function middleware(request: NextRequest) {
     pathname === "/incharge" ||
     pathname.startsWith("/incharge/");
 
-  // If accessing protected route without authenticated user, immediately log out stale state & redirect to login
-  if (isProtectedRoute && !user) {
+  // If accessing protected route without authenticated user, redirect to login
+  // (do not wipe cookies on transient network failures)
+  if (isProtectedRoute && !user && !transientAuthError) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set(
       "redirectTo",

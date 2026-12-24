@@ -102,7 +102,7 @@ function SubjectReportsContent() {
         .from('peer_tutors')
         .select('*')
         .eq('id', tutorId)
-        .single()
+        .maybeSingle()
 
       if (tutorError || !peertutors) {
         logger.error('Error getting peer tutor info:', tutorError)
@@ -116,7 +116,7 @@ function SubjectReportsContent() {
         .from('classes')
         .select('subject_name')
         .eq('id', subjectId)
-        .single()
+        .maybeSingle()
 
       if (classError || !classData) {
         logger.error('Error getting class info:', classError)

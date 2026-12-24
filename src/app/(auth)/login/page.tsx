@@ -50,6 +50,12 @@ function LoginPageContent() {
       ? "No active peer tutor batch allocation found for your account."
       : errorParam === 'faculty_access_denied'
       ? "No active faculty batch allocation found for your account."
+      : errorParam === 'role_detection_failed'
+      ? "Could not verify your batch access. Please try signing in again."
+      : errorParam === 'auth_failed'
+      ? "Authentication failed. Please try signing in again."
+      : errorParam === 'no_email'
+      ? "No email address was returned by your sign-in provider."
       : errorParam || localError
 
   const handleManualLogin = async (e: React.FormEvent) => {
@@ -84,9 +90,12 @@ function LoginPageContent() {
         router.push(detectRoleUrl)
         return
       } catch (primaryErr) {
-        const error = primaryErr as { code?: string };
+        const error = primaryErr as { code?: string; message?: string };
+        const isInvalidCreds =
+          error?.code === 'invalid_credentials' ||
+          (error?.message || '').toLowerCase().includes('invalid login credentials')
         // If credentials are invalid, try alternate domain
-        if (error?.code === 'invalid_credentials') {
+        if (isInvalidCreds) {
           try {
             const altEmail = `${cleanInput}@sonacas.edu.in`
             await signInWithPassword(altEmail, password)

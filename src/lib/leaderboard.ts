@@ -29,7 +29,7 @@ export async function calculateLeaderboard(
     .from("departments")
     .select("name")
     .eq("id", departmentId)
-    .single();
+    .maybeSingle();
 
   if (!deptData) return [];
 

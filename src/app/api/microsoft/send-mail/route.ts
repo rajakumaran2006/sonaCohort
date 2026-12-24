@@ -193,7 +193,7 @@ export async function POST(request: NextRequest) {
       if (graphResponse.status === 401 || graphResponse.status === 403) {
         logger.info('[send-mail] Token expired during send, attempting refresh...')
         
-        const tokenData = await MicrosoftTokenService.refreshAccessToken(userId)
+        const tokenData = await MicrosoftTokenService.refreshAccessToken(userId, supabase)
         
         if (tokenData) {
           // Retry the send with new token

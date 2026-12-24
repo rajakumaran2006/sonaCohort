@@ -64,8 +64,8 @@ export default function TransferModal({
   // Get validation for selected section
   const selectedSectionValidation = selectedSection ? sectionValidations.get(selectedSection) : null
   const conflictingItems = selectedSectionValidation?.conflictingItems ?? []
-  const transferableItems = validItems.filter(item => 
-    !conflictingItems.some(c => c.email === item.email)
+  const transferableItems = validItems.filter(item =>
+    !conflictingItems.some(c => c.id === item.id)
   )
 
   const loadSections = React.useCallback(async () => {
@@ -127,21 +127,25 @@ export default function TransferModal({
           .filter(email => email !== '')
         validation.existingEmails = existingEmails
         
-        // Find conflicting items
-        validation.conflictingItems = validItems.filter(item =>
-          existingEmails.includes(item.email.toLowerCase())
-        )
+        // Find conflicting items (null-safe, case-insensitive)
+        validation.conflictingItems = validItems.filter(item => {
+          const email = item.email?.toLowerCase() || ''
+          return email !== '' && existingEmails.includes(email)
+        })
         
         validation.canTransfer = validation.conflictingItems.length === 0
       } else {
         const existingPeerTutors = await PeerTutorService.getpeerTutorBySection(dept, year, section, effectiveFacultyId)
-        const existingEmails = existingPeerTutors.map((pt: { email: string }) => pt.email.toLowerCase())
+        const existingEmails = existingPeerTutors
+          .map((pt: { email?: string | null }) => pt.email?.toLowerCase() || '')
+          .filter(email => email !== '')
         validation.existingEmails = existingEmails
         
-        // Find conflicting items
-        validation.conflictingItems = validItems.filter(item =>
-          existingEmails.includes(item.email.toLowerCase())
-        )
+        // Find conflicting items (null-safe, case-insensitive)
+        validation.conflictingItems = validItems.filter(item => {
+          const email = item.email?.toLowerCase() || ''
+          return email !== '' && existingEmails.includes(email)
+        })
         
         validation.canTransfer = validation.conflictingItems.length === 0
       }

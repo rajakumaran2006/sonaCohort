@@ -138,7 +138,7 @@ function PeerSubjectDetailsContent() {
       queryFn: async () => {
          if (!tutorId || !user?.email) return null
          const allocations = await peertutorsAuthService.getAllpeertutorsByEmail(user.email)
-         return allocations.find(a => a.id === tutorId) || allocations[0] || null
+         return allocations.find(a => a.id === tutorId) || null
       },
       enabled: !!tutorId && !!user?.email,
       staleTime: 10 * 60 * 1000,

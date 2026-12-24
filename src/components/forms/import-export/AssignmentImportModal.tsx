@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth/AuthContext'
 import { useFacultyDepartment } from '@/lib/contexts/FacultyDepartmentContext'
 import MicrosoftSessionBanner from '@/components/auth/MicrosoftSessionBanner'
 import { useMicrosoftSession } from '@/lib/hooks/useMicrosoftSession'
+import { normalizeYearValue, normalizeSectionValue } from '@/lib/utils/departmentFilter'
 import { toast } from 'sonner'
 import { logger } from '@/lib/logger'
 
@@ -121,8 +122,8 @@ export default function AssignmentImportModal({
         let peertutorsEmail = (getValue(row, 'Peer Tutor Email') as string | undefined)?.toString().trim() || undefined
         const studentName = (getValue(row, 'Student Name') as string | undefined)?.toString().trim() || undefined
         const studentEmail = (getValue(row, 'Student Email') as string | undefined)?.toString().trim() || undefined
-        const rowYear = (getValue(row, 'Year') as string | number | undefined)?.toString().trim() || undefined
-        const rowSection = (getValue(row, 'Section') as string | undefined)?.toString().trim() || undefined
+        const rowYear = normalizeYearValue((getValue(row, 'Year') as string | number | undefined) || undefined) || undefined
+        const rowSection = normalizeSectionValue((getValue(row, 'Section') as string | undefined) || undefined) || undefined
 
         // Handle merged cells (fill down)
         // If peer tutor info is missing but we have student info, use the last seen peer tutor
@@ -524,6 +525,8 @@ export default function AssignmentImportModal({
 
       let successCount = 0
       let skipCount = 0
+      let failedCount = 0
+      const failedItems: string[] = []
 
       for (const group of processedData) {
         if (group.status !== 'valid') continue
@@ -537,19 +540,29 @@ export default function AssignmentImportModal({
               group.microsoftpeertutors,
               effectiveFacultyId,
               dept,
-              group.year || year, // Use group year or default to current import context
-              group.section || section // Use group section or default to current import context
+              normalizeYearValue(group.year || year),
+              normalizeSectionValue(group.section || section)
             )
+            if (!currentpeertutors) {
+              failedCount++
+              failedItems.push(`Tutor: ${group.peertutorsEmail || group.peertutorsName}`)
+              continue
+            }
           } catch (err) {
             logger.error(`Failed to create peer tutor ${group.peertutorsName}:`, err)
-            continue // Skip this group if critical creation fails
+            failedCount++
+            failedItems.push(`Tutor: ${group.peertutorsEmail || group.peertutorsName}`)
+            continue
           }
         }
 
-        if (!currentpeertutors) continue // Should not happen if validation works
+        if (!currentpeertutors) {
+          failedCount++
+          failedItems.push(`Tutor: ${group.peertutorsEmail || group.peertutorsName}`)
+          continue
+        }
 
         for (const studentData of group.students) {
-          // Skip if student already assigned or missing
           if (studentData.isAlreadyAssigned) {
             skipCount++
             continue
@@ -559,27 +572,48 @@ export default function AssignmentImportModal({
 
           let currentStudent = studentData.student
 
-          // Create Student if needed (from Microsoft)
           if (!currentStudent && studentData.microsoftStudent) {
             try {
               currentStudent = await StudentService.createFromMicrosoftUser(
                 studentData.microsoftStudent,
                 effectiveFacultyId,
                 dept,
-                studentData.year || year, // Use row year/sem or default
-                studentData.section || section
+                normalizeYearValue(studentData.year || year),
+                normalizeSectionValue(studentData.section || section)
               )
+              if (!currentStudent) {
+                failedCount++
+                failedItems.push(`Student: ${studentData.studentEmail || studentData.studentName}`)
+                continue
+              }
             } catch (err) {
               logger.error(`Failed to create student ${studentData.studentName}:`, err)
+              failedCount++
+              failedItems.push(`Student: ${studentData.studentEmail || studentData.studentName}`)
               continue
             }
           }
 
           if (currentStudent) {
-            await AssignmentService.assignStudent(currentStudent.id, currentpeertutors.id)
-            successCount++
+            const assigned = await AssignmentService.assignStudent(currentStudent.id, currentpeertutors.id)
+            if (assigned) {
+              successCount++
+            } else {
+              failedCount++
+              failedItems.push(`Assign: ${studentData.studentEmail || studentData.studentName}`)
+            }
           }
         }
+      }
+
+      if (failedCount > 0) {
+        const preview = failedItems.slice(0, 3).join(', ')
+        const more = failedItems.length > 3 ? ` (+${failedItems.length - 3} more)` : ''
+        toast.error(`${failedCount} item(s) failed: ${preview}${more}. Assigned ${successCount}, skipped ${skipCount}.`)
+        if (successCount > 0) {
+          onSuccess()
+        }
+        return
       }
 
       toast.success(`Successfully assigned ${successCount} student(s). Skipped ${skipCount} existing assignment(s).`)

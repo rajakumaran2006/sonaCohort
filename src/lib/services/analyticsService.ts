@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
-import { buildDepartmentFilter } from '@/lib/utils/departmentFilter'
+import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
 
 import { AdditionalClass } from './additionalClassService'
 
@@ -223,12 +223,11 @@ export class AnalyticsService {
       if (excludeAdditionalClasses) {
         let addQuery = supabase
           .from('additional_classes')
-          .select('id, class_date, subject_name, peer_tutors!inner(dept, faculty_id)')
+          .select('id, class_date, subject_name')
           .eq('peer_tutor_id', peertutorsId)
 
-        const filter = buildDepartmentFilter(dept, facultyId)
-        if (filter) {
-          addQuery = addQuery.or(filter, { referencedTable: 'peer_tutors' })
+        if (isValidUUID(facultyId)) {
+          addQuery = addQuery.eq('faculty_id', facultyId.trim())
         }
 
         const { data: addClasses, error: addError } = await addQuery

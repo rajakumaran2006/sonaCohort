@@ -73,16 +73,21 @@ export function useClassStats(peertutorsId: string | undefined, deptName?: strin
 }
 
 // 5. Student Attendance Stats Hook (Complex)
-export function useStudentAttendanceStats(students: Student[] | undefined, peertutorsId: string | undefined) {
+export function useStudentAttendanceStats(students: Student[] | undefined, peertutorsId: string | undefined, facultyId?: string) {
   return useQuery({
-    queryKey: ['studentAttendance', peertutorsId, students?.length],
+    queryKey: ['studentAttendance', peertutorsId, facultyId, students?.length],
     queryFn: async () => {
       if (!students || !peertutorsId) return []
       
       const studentsWithStats = await Promise.all(
         students.map(async (student) => {
           try {
-            const attendanceRecords = await AttendanceService.getStudentAttendanceHistory(student.id, peertutorsId)
+            const attendanceRecords = await AttendanceService.getStudentAttendanceHistory(
+              student.id,
+              peertutorsId,
+              student.dept,
+              facultyId || student.faculty_id
+            )
             
             const presentCount = attendanceRecords.filter(record => record.status === 'present').length
             const absentCount = attendanceRecords.filter(record => record.status === 'absent').length
@@ -363,16 +368,23 @@ export function usePeerLeaderboard(peertutorsInfo: { id?: string, dept?: string,
         const tutorsWithScores = await Promise.all(
           rpcTutors.map(async (tutor) => {
             try {
-              // Fetch class stats
-              const { data: classData } = await supabase
+              // Fetch class stats strictly scoped to tutor's batch
+              let scQuery = supabase
                 .from('scheduled_classes')
                 .select('id, completion_status')
                 .eq('peer_tutor_id', tutor.id)
 
-              const { data: additionalData } = await supabase
+              let acQuery = supabase
                 .from('additional_classes')
                 .select('id')
                 .eq('peer_tutor_id', tutor.id)
+
+              if (targetFacultyId) {
+                scQuery = scQuery.eq('faculty_id', targetFacultyId)
+                acQuery = acQuery.eq('faculty_id', targetFacultyId)
+              }
+
+              const [{ data: classData }, { data: additionalData }] = await Promise.all([scQuery, acQuery])
 
               const totalClasses = classData?.length || 0
               const completedClasses = classData?.filter(c => c.completion_status === 'completed').length || 0

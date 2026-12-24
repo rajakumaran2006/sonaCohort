@@ -26,8 +26,8 @@ export default function IndividualFacultyProtectedRoute({ children }: Individual
       return await FacultyService.hasFacultyAccess(user.email)
     },
     enabled: !!user?.email && !loading,
-    staleTime: 5 * 60 * 1000, 
-    retry: false
+    staleTime: 2 * 60 * 1000,
+    retry: 1
   })
 
   useEffect(() => {

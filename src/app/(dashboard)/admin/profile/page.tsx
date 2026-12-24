@@ -51,7 +51,7 @@ function AdminProfileContent() {
           .from('superadmin')
           .select('*')
           .ilike('email', user.email)
-          .single()
+          .maybeSingle()
         setProfile(admin as AdminProfile)
         setCollegeName((admin as AdminProfile)?.college_name || '')
       } catch (error) {

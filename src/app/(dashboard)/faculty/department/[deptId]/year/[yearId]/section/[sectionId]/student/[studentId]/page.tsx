@@ -200,28 +200,16 @@ export default function StudentClassesPage() {
                               <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">Topic</p>
                               <p className="text-sm font-medium text-black">{topic}</p>
                             </div>
-                            {(record.scheduled_classes?.link || record.scheduled_classes?.image_link) && (
+                            {record.scheduled_classes?.link && (
                               <div className="flex gap-2 pt-2">
-                                {record.scheduled_classes?.link && (
-                                  <a
-                                    href={record.scheduled_classes.link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50 px-2 py-1 rounded"
-                                  >
-                                    <ArrowSquareOut className="w-3.5 h-3.5" /> Class Link
-                                  </a>
-                                )}
-                                {record.scheduled_classes?.image_link && (
-                                  <a
-                                    href={record.scheduled_classes.image_link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 text-xs font-medium text-purple-600 hover:text-purple-800 bg-purple-50 px-2 py-1 rounded"
-                                  >
-                                    <ImageIcon className="w-3.5 h-3.5" /> Image Proof
-                                  </a>
-                                )}
+                                <a
+                                  href={record.scheduled_classes.link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50 px-2 py-1 rounded"
+                                >
+                                  <ArrowSquareOut className="w-3.5 h-3.5" /> Class Link
+                                </a>
                               </div>
                             )}
                           </div>
@@ -307,21 +295,9 @@ export default function StudentClassesPage() {
                                       <ArrowSquareOut className="w-4 h-4" />
                                     </span>
                                   )}
-                                  {record.scheduled_classes?.image_link ? (
-                                    <a
-                                      href={record.scheduled_classes.image_link}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="p-1.5 text-purple-600 hover:text-purple-800 hover:bg-purple-50 rounded transition-colors"
-                                      title="View Image Proof"
-                                    >
-                                      <ImageIcon className="w-4 h-4" />
-                                    </a>
-                                  ) : (
-                                    <span className="p-1.5 text-gray-300">
-                                      <ImageIcon className="w-4 h-4" />
-                                    </span>
-                                  )}
+                                  <span className="p-1.5 text-gray-300">
+                                    <ImageIcon className="w-4 h-4" />
+                                  </span>
                                 </div>
                               </td>
                             </tr>

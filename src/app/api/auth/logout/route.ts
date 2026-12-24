@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { clearMicrosoftSessionCookies } from '@/lib/auth/microsoftServerToken'
+import { MicrosoftTokenService } from '@/lib/auth/microsoftTokenService'
 import { logger } from '@/lib/logger'
 
 /**
@@ -15,12 +16,25 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({ success: true })
 
     if (scope === 'microsoft') {
+      try {
+        const supabase = await createClient()
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user?.id) {
+          await MicrosoftTokenService.deleteRefreshToken(user.id)
+        }
+      } catch (err) {
+        logger.warn('Failed to delete stored Microsoft refresh token during scope disconnect:', err)
+      }
       clearMicrosoftSessionCookies(response)
       return response
     }
 
     try {
       const supabase = await createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user?.id) {
+        await MicrosoftTokenService.deleteRefreshToken(user.id)
+      }
       await supabase.auth.signOut()
     } catch (err) {
       logger.warn('Supabase signOut during /api/auth/logout failed (clearing cookies anyway):', err)

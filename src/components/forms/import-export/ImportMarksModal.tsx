@@ -318,7 +318,7 @@ export default function ImportMarksModal({
             .from('peer_tutors')
             .select('year')
             .eq('id', student.assigned_peer_tutor_id)
-            .single()
+            .maybeSingle()
 
           if (peertutorsError || !peertutors) {
             result.skipped++

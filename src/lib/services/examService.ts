@@ -159,7 +159,7 @@ export class ExamService {
         .from('exams')
         .select('*')
         .eq('id', id)
-        .single()
+        .maybeSingle()
 
       if (error) {
         logger.error('Error getting exam by ID:', error)

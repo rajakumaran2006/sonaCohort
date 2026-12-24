@@ -289,32 +289,22 @@ export class RenumerationService {
         return []
       }
 
-      // Enrich submissions with template and peer tutor details
-      const enrichedSubmissions = await Promise.all(
-        (submissions || []).map(async (submission) => {
-          // Get template from our map (no additional query needed)
-          const template = templateMap.get(submission.template_id)
+      // Batch-fetch peer tutor details in a single query (eliminates N+1)
+      const tutorIds = Array.from(new Set((submissions || []).map(s => s.peer_tutor_id).filter(Boolean)))
+      const tutorMap = new Map<string, { id: string; name: string; email: string; dept?: string; year?: string; section?: string }>()
+      if (tutorIds.length > 0) {
+        const { data: tutors } = await supabase
+          .from('peer_tutors')
+          .select('id, name, email, dept, year, section')
+          .in('id', tutorIds)
+        ;(tutors || []).forEach(t => tutorMap.set(t.id, t))
+      }
 
-          // Get peer tutor details (note: this might fail due to schema mismatch)
-          let peertutors = null
-          try {
-            const { data: tutor } = await supabase
-              .from('peer_tutors')
-              .select('id, name, email, dept, year, section')
-              .eq('id', submission.peer_tutor_id)
-              .single()
-            peertutors = tutor
-          } catch (error) {
-            logger.warn('Could not fetch peer tutor details:', error)
-          }
-
-          return {
-            ...submission,
-            template,
-            peer_tutor: peertutors
-          }
-        })
-      )
+      const enrichedSubmissions = (submissions || []).map(submission => ({
+        ...submission,
+        template: templateMap.get(submission.template_id),
+        peer_tutor: tutorMap.get(submission.peer_tutor_id) || undefined
+      }))
 
       return enrichedSubmissions
     } catch (error) {
@@ -363,24 +353,24 @@ export class RenumerationService {
         return []
       }
 
-      // Get template details separately and strictly isolate to the tutor's active batch
-      const enrichedRenumerations = await Promise.all(
-        (renumeration || []).map(async (renum) => {
-          const { data: template } = await supabase
-            .from('renumeration_templates')
-            .select(`
-              *,
-              fields:renumeration_fields(*)
-            `)
-            .eq('id', renum.template_id)
-            .single()
+      // Batch-fetch template details in a single query (eliminates N+1)
+      const templateIds = Array.from(new Set((renumeration || []).map(r => r.template_id).filter(Boolean)))
+      const templateMap = new Map<string, RenumerationTemplate>()
+      if (templateIds.length > 0) {
+        const { data: templates } = await supabase
+          .from('renumeration_templates')
+          .select(`
+            *,
+            fields:renumeration_fields(*)
+          `)
+          .in('id', templateIds)
+        ;(templates || []).forEach(t => templateMap.set(t.id, t as RenumerationTemplate))
+      }
 
-          return {
-            ...renum,
-            template
-          }
-        })
-      )
+      const enrichedRenumerations = (renumeration || []).map(renum => ({
+        ...renum,
+        template: templateMap.get(renum.template_id)
+      }))
 
       if (resolvedFacultyId) {
         return enrichedRenumerations.filter(
@@ -566,7 +556,7 @@ export class RenumerationService {
           fields:renumeration_fields(*)
         `)
         .eq('id', templateId)
-        .single()
+        .maybeSingle()
 
       if (templateError) {
         logger.error('Error getting template details:', {
@@ -578,30 +568,22 @@ export class RenumerationService {
         })
       }
 
-      // Get peer tutor details for each submission
-      const enrichedSubmissions = await Promise.all(
-        (submissions || []).map(async (submission) => {
-          let peertutors = null
-          try {
-            const { data: tutor } = await supabase
-              .from('peer_tutors')
-              .select('id, name, email, dept, year, section')
-              .eq('id', submission.peer_tutor_id)
-              .single()
-            peertutors = tutor
-          } catch (error) {
-            logger.warn('Could not fetch peer tutor details:', error)
-          }
+      // Batch-fetch peer tutor details in a single query (eliminates N+1)
+      const tutorIds = Array.from(new Set((submissions || []).map(s => s.peer_tutor_id).filter(Boolean)))
+      const tutorMap = new Map<string, { id: string; name: string; email: string; dept?: string; year?: string; section?: string }>()
+      if (tutorIds.length > 0) {
+        const { data: tutors } = await supabase
+          .from('peer_tutors')
+          .select('id, name, email, dept, year, section')
+          .in('id', tutorIds)
+        ;(tutors || []).forEach(t => tutorMap.set(t.id, t))
+      }
 
-          return {
-            ...submission,
-            template,
-            peer_tutor: peertutors
-          }
-        })
-      )
-
-      return enrichedSubmissions
+      return (submissions || []).map(submission => ({
+        ...submission,
+        template: template || undefined,
+        peer_tutor: tutorMap.get(submission.peer_tutor_id) || undefined
+      }))
     } catch (error) {
       logger.error('Error in getRenumerationSubmissionsByTemplate:', {
         message: error instanceof Error ? error.message : 'Unknown error',

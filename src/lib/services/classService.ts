@@ -291,22 +291,7 @@ export class ClassService {
         }
       }
 
-      // 4) Delete class topics linked to this class
-      const { error: topicsError } = await supabase
-        .from('class_topics')
-        .delete()
-        .eq('class_id', classId)
-
-      if (topicsError) {
-        logger.warn('Warning: could not delete class topics. Proceeding with class delete.', {
-          message: topicsError.message,
-          details: topicsError.details,
-          hint: topicsError.hint,
-          code: topicsError.code
-        })
-      }
-
-      // 5) Delete scheduled classes for this class
+      // 4) Delete scheduled classes for this class (class_topics table does not exist)
       const { error: scheduledDeleteError } = await supabase
         .from('scheduled_classes')
         .delete()
@@ -831,45 +816,23 @@ export class ClassService {
     try {
       const supabase = createClient()
       
-      // If scheduledClassId is provided, we need to get the actual class_id from scheduled_classes table
-      let actualClassId = classId
-      
+      // class_topics table does not exist; topics are stored on scheduled_classes.topics
       if (scheduledClassId) {
         const { data: scheduledClass, error: scheduledError } = await supabase
           .from('scheduled_classes')
           .select('class_id')
           .eq('id', scheduledClassId)
-          .single()
-        
-        if (scheduledError) {
+          .maybeSingle()
+
+        if (scheduledError || !scheduledClass) {
           logger.error('Error getting scheduled class:', scheduledError)
           return false
         }
-        
-        actualClassId = scheduledClass.class_id
-      }
-      
-      const { error } = await supabase
-        .from('class_topics')
-        .insert([{
-          class_id: actualClassId,
-          peer_tutor_id: peertutorsId,
-          topic_name: topicName,
-          description: description
-        }])
-
-      if (error) {
-        logger.error('Error adding class topic:', error)
-        logger.error('Error details:', {
-          message: error.message,
-          details: error.details,
-          hint: error.hint,
-          code: error.code
-        })
-        return false
       }
 
-      return true
+      // class_topics table does not exist; topics are stored on scheduled_classes.topics
+      logger.warn('addClassTopic skipped: class_topics table does not exist in schema')
+      return false
     } catch (error) {
       logger.error('Error in addClassTopic:', error)
       return false

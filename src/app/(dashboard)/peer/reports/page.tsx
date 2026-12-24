@@ -544,9 +544,9 @@ function PeerReportsContent() {
                     </div>
                   </div>
                 ) : activeTab === 'topic-sheet' ? (
-                  peertutorsInfo && <PeerTopicSheet peertutorId={peertutorsInfo.id} headerInfo={sheetHeaderInfo} />
+                  peertutorsInfo && <PeerTopicSheet peertutorId={peertutorsInfo.id} facultyId={peertutorsInfo.faculty_id} headerInfo={sheetHeaderInfo} />
                 ) : activeTab === 'attendance-sheet' ? (
-                  peertutorsInfo && <PeerAttendanceSheet peertutorId={peertutorsInfo.id} headerInfo={sheetHeaderInfo} />
+                  peertutorsInfo && <PeerAttendanceSheet peertutorId={peertutorsInfo.id} facultyId={peertutorsInfo.faculty_id} headerInfo={sheetHeaderInfo} />
                 ) : (
                   <div className="text-center py-12">
                     <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">

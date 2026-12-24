@@ -75,12 +75,24 @@ export function useFacultyDashboardData(userEmail: string | undefined | null) {
       // 4. Get Additional Classes Stats strictly for active batch
       const additionalClasses = await AdditionalClassService.getAllAdditionalClassesForDepartment(dept.name, dept.id)
       const totalAdditionalClasses = additionalClasses.length
+
+      // 5. Get Tutor/Student Counts strictly for active batch
+      const allpeerTutor = await peertutorservice.getpeerTutorByDepartment(dept.name, dept.id)
+      const totalpeerTutor = allpeerTutor.length
+
+      const allStudents = await StudentService.getStudentsByDepartment(dept.name, dept.id)
+      const totalStudents = allStudents.length
+
+      // Map peer_tutor_id -> year since additional_classes has no year column
+      const tutorYearMap = new Map<string, string>()
+      allpeerTutor.forEach(t => {
+        if (t.id && t.year) tutorYearMap.set(t.id, String(t.year))
+      })
       
       const addClassCounts: Record<string, number> = { '2': 0, '3': 0, '4': 0 }
       
       additionalClasses.forEach(cls => {
-           // Normalize year
-           let y = cls.year ? cls.year.toString() : ''
+           let y = tutorYearMap.get(cls.peer_tutor_id) || (cls.year ? cls.year.toString() : '')
            if (y.includes('2')) y = '2'
            else if (y.includes('3')) y = '3'
            else if (y.includes('4')) y = '4'
@@ -93,13 +105,6 @@ export function useFacultyDashboardData(userEmail: string | undefined | null) {
         { year: '3', count: addClassCounts['3'] },
         { year: '4', count: addClassCounts['4'] }
       ]
-
-      // 5. Get Tutor/Student Counts strictly for active batch
-      const allpeerTutor = await peertutorservice.getpeerTutorByDepartment(dept.name, dept.id)
-      const totalpeerTutor = allpeerTutor.length
-
-      const allStudents = await StudentService.getStudentsByDepartment(dept.name, dept.id)
-      const totalStudents = allStudents.length
 
       // Weekly Activity & Comparison Logic
       const today = new Date()

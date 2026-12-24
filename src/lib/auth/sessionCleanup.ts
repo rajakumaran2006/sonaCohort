@@ -58,8 +58,9 @@ export function clearClientAuthStorage(): void {
     'ms_connect_return_to',
   ]
 
+  const secureFlag = window.location.protocol === 'https:' ? '; Secure' : ''
   for (const name of cookiesToClear) {
-    document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax`
+    document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax${secureFlag}`
   }
 
   // Clear any non-httpOnly Supabase cookies that might remain on document.cookie
@@ -71,7 +72,7 @@ export function clearClientAuthStorage(): void {
       ((cookieName.startsWith('sb-') && cookieName.includes('-auth-token')) ||
         cookieName.startsWith('sb-ms-connect-auth'))
     ) {
-      document.cookie = `${cookieName}=; path=/; max-age=0; SameSite=Lax`
+      document.cookie = `${cookieName}=; path=/; max-age=0; SameSite=Lax${secureFlag}`
     }
   }
 }
@@ -109,5 +110,6 @@ export function getLoginMethodCookie(): 'azure' | 'password' | null {
 
 export function setLoginMethodCookie(method: 'azure' | 'password'): void {
   if (typeof document === 'undefined') return
-  document.cookie = `auth_login_method=${method}; path=/; max-age=2592000; SameSite=Lax`
+  const secureFlag = window.location.protocol === 'https:' ? '; Secure' : ''
+  document.cookie = `auth_login_method=${method}; path=/; max-age=2592000; SameSite=Lax${secureFlag}`
 }

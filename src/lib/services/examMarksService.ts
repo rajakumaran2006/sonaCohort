@@ -162,7 +162,7 @@ export class ExamMarksService {
         .eq('peer_tutor_id', peertutorsId)
         .eq('student_id', studentId)
         .eq('exam_subject_id', examSubjectId)
-        .single()
+        .maybeSingle()
 
       if (error && error.code !== 'PGRST116') {
         logger.error('Error getting exam mark:', error)

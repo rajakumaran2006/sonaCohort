@@ -10,14 +10,15 @@ import { SheetHeaderInfo } from './PeerTopicSheet'
 
 interface PeerAttendanceSheetProps {
   peertutorId: string
+  facultyId?: string
   headerInfo?: SheetHeaderInfo
 }
 
-export default function PeerAttendanceSheet({ peertutorId, headerInfo }: PeerAttendanceSheetProps) {
+export default function PeerAttendanceSheet({ peertutorId, facultyId, headerInfo }: PeerAttendanceSheetProps) {
   const { data: attendanceData, isLoading } = useCachedData({
-    queryKey: ['peer-attendance-sheet', peertutorId],
+    queryKey: ['peer-attendance-sheet', peertutorId, facultyId],
     queryFn: async () => {
-      return await ReportService.getAttendanceSheetData(peertutorId)
+      return await ReportService.getAttendanceSheetData(peertutorId, facultyId)
     },
     enabled: !!peertutorId
   })

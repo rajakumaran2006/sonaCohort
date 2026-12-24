@@ -931,30 +931,11 @@ export class ScheduledClassService {
   }
 
   /**
-   * Update image link for a scheduled class
+   * Update image link for a scheduled class (column does not exist in schema)
    */
-  static async updateScheduledClassImageLink(scheduledClassId: string, imageLink: string): Promise<boolean> {
-    try {
-      const supabase = createClient()
-
-      const { error } = await supabase
-        .from('scheduled_classes')
-        .update({
-          image_link: imageLink,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', scheduledClassId)
-
-      if (error) {
-        logger.error('Error updating scheduled class image link:', error)
-        return false
-      }
-
-      return true
-    } catch (error) {
-      logger.error('Error in updateScheduledClassImageLink:', error)
-      return false
-    }
+  static async updateScheduledClassImageLink(_scheduledClassId: string, _imageLink: string): Promise<boolean> {
+    logger.warn('updateScheduledClassImageLink skipped: scheduled_classes.image_link column does not exist')
+    return false
   }
 
   /**

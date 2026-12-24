@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
 import { CircleNotch, CheckCircle, WarningCircle } from '@phosphor-icons/react'
@@ -15,6 +15,7 @@ function ConnectMicrosoftContent() {
   const returnTo = searchParams.get('returnTo') || '/'
 
   const [statusText, setStatusText] = useState('Connecting to Microsoft...')
+  const oauthStartedRef = useRef(false)
 
   useEffect(() => {
     if (isConnected) {
@@ -56,6 +57,9 @@ function ConnectMicrosoftContent() {
       return
     }
 
+    if (oauthStartedRef.current) return
+    oauthStartedRef.current = true
+
     const startOAuth = async () => {
       try {
         setStatusText('Redirecting to Microsoft sign-in...')
@@ -86,7 +90,7 @@ function ConnectMicrosoftContent() {
           provider: 'azure',
           options: {
             redirectTo: callbackUrl.toString(),
-            scopes: 'email openid profile User.Read offline_access',
+            scopes: 'email openid profile User.Read User.ReadBasic.All Mail.Send offline_access',
             queryParams: {
               prompt: 'select_account',
               access_type: 'offline',

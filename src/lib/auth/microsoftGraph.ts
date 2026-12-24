@@ -195,6 +195,7 @@ export class MicrosoftGraphService {
         window.location.replace(loginUrl.toString())
       }
     } catch (error) {
+      this.isExpiring = false
       logger.error('Error handling token expiration:', error)
       if (typeof window !== 'undefined') {
         window.location.replace('/login?session_expired=true')

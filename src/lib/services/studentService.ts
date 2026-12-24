@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger'
 import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '../auth/microsoftGraph'
 import { peertutorservice } from './peerTutorService'
 import { buildDepartmentFilter, isValidUUID } from '@/lib/utils/departmentFilter'
-import { getEmailVariants } from '@/lib/utils/emailUtils'
+import { getEmailVariants, buildEmailIlikeOrFilter } from '@/lib/utils/emailUtils'
 
 import { MicrosoftUser } from '@/lib/types'
 
@@ -355,8 +355,7 @@ export class StudentService {
       const cleanEmail = (email || '').trim().toLowerCase()
       if (!cleanEmail) return []
 
-      const variants = getEmailVariants(cleanEmail)
-      const orFilter = variants.map(v => `email.ilike.${v}`).join(',')
+      const orFilter = buildEmailIlikeOrFilter('email', cleanEmail)
 
       const [{ data, error }, { data: deptRows }] = await Promise.all([
         supabase
@@ -511,15 +510,6 @@ export class StudentService {
         logger.warn('Error deleting active exam marks (or records not found):', activeExamMarksError)
       }
 
-      const { error: examMarksError } = await supabase
-        .from('peer_tutor_exam_marks')
-        .delete()
-        .eq('student_id', id)
-
-      if (examMarksError) {
-        logger.warn('Error deleting exam marks (or records not found):', examMarksError)
-      }
-
       // Delete feedback responses & answers for this student
       const { data: fbResps } = await supabase
         .from('feedback_responses')
@@ -531,23 +521,13 @@ export class StudentService {
         await supabase.from('feedback_responses').delete().in('id', respIds)
       }
 
-      // Delete exam allocations
-      const { error: examAllocError } = await supabase
-        .from('peer_tutor_exam_allocations')
-        .delete()
-        .eq('student_id', id)
-
-      if (examAllocError) {
-        logger.warn('Error deleting exam allocations (or records not found):', examAllocError)
-      }
-
       // 2. Snapshot student name into attendance records before deletion
       // The DB FK is SET NULL, so student_id will become null — but we preserve the name
       const { data: studentData } = await supabase
         .from('peer_students')
         .select('name')
         .eq('id', id)
-        .single()
+        .maybeSingle()
 
       if (studentData) {
         // Snapshot name into attendance records that don't already have student_name

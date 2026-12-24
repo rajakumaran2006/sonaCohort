@@ -55,7 +55,7 @@ export class MicrosoftTokenService {
         .select('refresh_token')
         .eq('user_id', userId)
         .eq('provider', 'azure')
-        .single()
+        .maybeSingle()
 
       if (error || !data) {
         logger.warn('No refresh token found for user:', userId)

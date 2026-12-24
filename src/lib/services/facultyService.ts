@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/client'
 import { logger } from '@/lib/logger'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MicrosoftGraphService, MicrosoftConnectRequiredError } from '../auth/microsoftGraph'
-import { getEmailVariants } from '@/lib/utils/emailUtils'
+import { getEmailVariants, buildEmailIlikeOrFilter } from '@/lib/utils/emailUtils'
 import { buildDepartmentFilter, isMissingSchemaError, isValidUUID } from '@/lib/utils/departmentFilter'
 export interface FacultyDepartment {
   id: string
@@ -94,7 +94,7 @@ export class FacultyService {
       const supabase = supabaseClient || createClient()
       const normalizedEmail = email.trim().toLowerCase()
       const variants = getEmailVariants(normalizedEmail)
-      const orFilter = variants.map(v => `faculty_email.ilike.${v}`).join(',')
+      const orFilter = buildEmailIlikeOrFilter('faculty_email', normalizedEmail)
 
       const { data, error } = await supabase
         .from('departments')
@@ -276,8 +276,7 @@ export class FacultyService {
   static async isFacultyMember(email: string, supabaseClient?: SupabaseClient): Promise<boolean> {
     try {
       const supabase = supabaseClient || createClient()
-      const variants = getEmailVariants(email.trim().toLowerCase())
-      const orFilter = variants.map(v => `faculty_email.ilike.${v}`).join(',')
+      const orFilter = buildEmailIlikeOrFilter('faculty_email', email.trim().toLowerCase())
 
       const { data: allocs, error } = await supabase
         .from('faculty_allocations')
@@ -463,7 +462,7 @@ export class FacultyService {
         .from('faculty_allocations')
         .select('*')
         .eq('id', allocationId)
-        .single()
+        .maybeSingle()
 
       if (error) {
         logger.error('Error fetching faculty allocation:', error)

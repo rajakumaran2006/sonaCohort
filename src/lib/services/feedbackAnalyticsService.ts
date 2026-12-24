@@ -70,31 +70,7 @@ export class FeedbackAnalyticsService {
     try {
       const supabase = createClient()
       
-      // Try versioning schema first
-      try {
-        const { data: formData, error: formError } = await supabase
-          .from('feedback_forms')
-          .select(`
-            *,
-            current_version:feedback_form_versions!inner (
-              *,
-              questions:feedback_question_versions (
-                *
-              )
-            )
-          `)
-          .eq('id', formId)
-          .eq('current_version.is_active', true)
-          .single()
-
-        if (!formError && formData) {
-          return await this.processVersionedAnalytics(formData, formId, filters)
-        }
-      } catch {
-        logger.info('Versioning tables not available, falling back to legacy schema')
-      }
-
-      // Fallback to legacy schema
+      // Query feedback_forms directly with feedback_questions (versioning tables do not exist)
       const { data: formData, error: formError } = await supabase
         .from('feedback_forms')
         .select(`
@@ -104,7 +80,7 @@ export class FeedbackAnalyticsService {
           )
         `)
         .eq('id', formId)
-        .single()
+        .maybeSingle()
 
       if (formError || !formData) {
         logger.error('Error getting form data:', formError)
